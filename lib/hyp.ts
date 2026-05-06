@@ -56,7 +56,7 @@ export async function createPaymentUrl(input: PaySignInput): Promise<string> {
     Sign: "True",
     MoreData: "True",
     PageLang: input.locale === "he" ? "HEB" : input.locale === "fr" ? "FRA" : "ENG",
-    tmp: "1",
+    tmp: "13",
     Coin: "1",
     successUrl: `${input.baseUrl}/${input.locale}/success`,
     cancelUrl: `${input.baseUrl}/${input.locale}/cart`,
