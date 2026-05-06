@@ -10,7 +10,7 @@ import HypPayIframe from "@/components/HypPayIframe";
 import CountrySelect from "@/components/CountrySelect";
 import type { Customer, ShippingChoice } from "@/lib/hyp";
 
-type Step = "review" | "info" | "shipping" | "pay";
+type Step = "info" | "shipping" | "pay";
 type PickupCity = "Jerusalem" | "Ashdod" | "Netanya";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -20,7 +20,7 @@ export default function CartPage() {
   const t = useTranslations("Cart");
   const locale = useLocale();
 
-  const [step, setStep] = useState<Step>("review");
+  const [step, setStep] = useState<Step>("info");
 
   const [info, setInfo] = useState({
     firstName: "",
@@ -104,7 +104,7 @@ export default function CartPage() {
     );
   }
 
-  const itemsLocked = step !== "review";
+  const itemsLocked = step !== "info";
 
   return (
     <div className="min-h-screen bg-white pt-24">
@@ -182,7 +182,7 @@ export default function CartPage() {
             <span className="text-[#7a5c45]">{t("subtotal")}</span>
             <span className="text-[#1c0f08]">₪{totalPrice}</span>
           </div>
-          {step !== "review" && shippingChoice && (
+          {shippingChoice && (
             <div className="flex justify-between items-center mb-2">
               <span className="text-[#7a5c45]">{t("shipping")}</span>
               <span className="text-[#1c0f08]">
@@ -199,15 +199,6 @@ export default function CartPage() {
               ₪{grandTotal}
             </span>
           </div>
-
-          {step === "review" && (
-            <button
-              onClick={() => setStep("info")}
-              className="w-full py-5 rounded-full text-sm tracking-widest uppercase font-bold btn-gold"
-            >
-              {t("checkout")}
-            </button>
-          )}
 
           {step === "info" && (
             <div className="space-y-4">
@@ -283,21 +274,13 @@ export default function CartPage() {
                 />
               )}
 
-              <div className="flex gap-3 pt-4">
-                <button
-                  onClick={() => setStep("review")}
-                  className="px-6 py-3 rounded-full text-xs tracking-widest uppercase font-bold border border-[rgba(196,82,26,0.3)] text-[#c4521a] hover:bg-[#c4521a]/5 transition"
-                >
-                  {t("back")}
-                </button>
-                <button
-                  onClick={() => setStep("shipping")}
-                  disabled={!infoValid}
-                  className="flex-1 py-3 rounded-full text-xs tracking-widest uppercase font-bold btn-gold disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {t("nextShipping")}
-                </button>
-              </div>
+              <button
+                onClick={() => setStep("shipping")}
+                disabled={!infoValid}
+                className="w-full py-3 rounded-full text-xs tracking-widest uppercase font-bold btn-gold disabled:opacity-50 disabled:cursor-not-allowed mt-4"
+              >
+                {t("nextShipping")}
+              </button>
             </div>
           )}
 

@@ -30,6 +30,12 @@ export default function HypPayIframe({ total, customer, shipping }: Props) {
     setError("");
     (async () => {
       try {
+        try {
+          localStorage.setItem(
+            "shabespresso:pending-order",
+            JSON.stringify({ items, customer, shipping, total, locale }),
+          );
+        } catch {}
         const res = await fetch("/api/hyp/create-payment", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

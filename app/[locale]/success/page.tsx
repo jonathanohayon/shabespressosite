@@ -39,7 +39,23 @@ export default function SuccessPage() {
       .then((data) => {
         if (data.ok) {
           setStatus("ok");
+          let pending: unknown = null;
+          try {
+            const raw = localStorage.getItem("shabespresso:pending-order");
+            if (raw) {
+              pending = JSON.parse(raw);
+              localStorage.removeItem("shabespresso:pending-order");
+            }
+          } catch {}
           clearCart();
+          if (pending) {
+            const orderId = params.Order || params.OrderId || "";
+            fetch("/api/yeshinvoice/send", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ...(pending as object), orderId }),
+            }).catch(() => {});
+          }
         } else {
           setStatus("failed");
           setErrorCode(data.ccode ?? "unknown");
