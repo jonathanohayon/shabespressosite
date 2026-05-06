@@ -10,14 +10,12 @@
   },
   "dependencies": {
     "@remotion/player": "^4.0.454",
-    "@stripe/stripe-js": "^9.3.1",
     "framer-motion": "^12.38.0",
     "next": "16.2.4",
     "next-intl": "^4.11.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "remotion": "^4.0.454",
-    "stripe": "^22.1.0"
+    "remotion": "^4.0.454"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

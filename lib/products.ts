@@ -11,7 +11,6 @@ export type Product = {
   images: string[];
   features: string[];
   specs: { label: string; value: string }[];
-  stripePriceId: string;
 };
 
 export const products: Product[] = [
@@ -46,7 +45,6 @@ export const products: Product[] = [
       { label: "Dimensions", value: "7cm × 7cm × 24.5cm" },
       { label: "Couleur", value: "Noir" },
     ],
-    stripePriceId: "price_REMPLACER_PAR_VOTRE_PRICE_ID",
   },
   {
     id: "tenor-shabespresso",
@@ -79,7 +77,6 @@ export const products: Product[] = [
       { label: "Matériau", value: "Acier inoxydable sans BPA" },
       { label: "Compatibilité", value: "Capsules Nespresso + café moulu" },
     ],
-    stripePriceId: "price_REMPLACER_PAR_VOTRE_PRICE_ID_TENOR",
   },
   {
     id: "platinium-shabespresso",
@@ -110,7 +107,6 @@ export const products: Product[] = [
       { label: "Capacité chambre", value: "80ml" },
       { label: "Système", value: "Levier à main 51mm" },
     ],
-    stripePriceId: "price_REMPLACER_PAR_VOTRE_PRICE_ID_PLATINIUM",
   },
 ];
 
