@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Playfair_Display, Inter } from "next/font/google";
 import "../globals.css";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
@@ -38,6 +39,12 @@ export default async function LocaleLayout({
 
   return (
     <html lang={locale} dir={dir} className={`${playfair.variable} ${inter.variable} h-full`}>
+      <head>
+        <Script
+          src="https://pps.creditguard.co.il/plugins/applePayOnIframe.js"
+          strategy="beforeInteractive"
+        />
+      </head>
       <body className="min-h-full flex flex-col bg-white text-[#1c0f08]">
         <NextIntlClientProvider messages={messages}>
           <CartProvider>
