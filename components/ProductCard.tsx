@@ -1,0 +1,114 @@
+"use client";
+
+import { Link } from "@/lib/navigation";
+import Image from "next/image";
+import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
+import { useRef, useState } from "react";
+import { Product } from "@/lib/products";
+import { useCart } from "@/context/CartContext";
+
+export default function ProductCard({ product, index = 0 }: { product: Product; index?: number }) {
+  const { addItem } = useCart();
+  const [added, setAdded] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+  const rotateX = useSpring(useTransform(mouseY, [-0.5, 0.5], [8, -8]), { stiffness: 300, damping: 30 });
+  const rotateY = useSpring(useTransform(mouseX, [-0.5, 0.5], [-8, 8]), { stiffness: 300, damping: 30 });
+
+  function handleMouseMove(e: React.MouseEvent<HTMLDivElement>) {
+    if (!ref.current) return;
+    const rect = ref.current.getBoundingClientRect();
+    mouseX.set((e.clientX - rect.left) / rect.width - 0.5);
+    mouseY.set((e.clientY - rect.top) / rect.height - 0.5);
+  }
+
+  function handleMouseLeave() {
+    mouseX.set(0);
+    mouseY.set(0);
+  }
+
+  function handleAdd() {
+    addItem(product);
+    setAdded(true);
+    setTimeout(() => setAdded(false), 1500);
+  }
+
+  const discount = Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 60 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-60px" }}
+      transition={{ duration: 0.7, delay: index * 0.15, ease: [0.25, 0.46, 0.45, 0.94] }}
+      style={{ perspective: 1000 }}
+    >
+      <motion.div
+        ref={ref}
+        style={{ rotateX, rotateY, transformStyle: "preserve-3d" }}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        className="card-luxury rounded-2xl overflow-hidden group cursor-pointer"
+      >
+        {/* Image */}
+        <Link href={`/products/${product.slug}`}>
+          <div className="relative h-64 overflow-hidden bg-[#f0e4d4]">
+            <Image
+              src={product.image}
+              alt={product.name}
+              fill
+              className="object-cover transition-transform duration-700 group-hover:scale-110"
+            />
+            {/* Gradient overlay */}
+            <div className="absolute inset-0 bg-gradient-to-t from-[#ffffff] via-transparent to-transparent opacity-60" />
+
+            {/* Discount badge */}
+            {discount > 0 && (
+              <div className="absolute top-4 right-4 bg-[#c4521a] text-[#fdf6ee] text-xs font-bold px-2 py-1 rounded-full">
+                -{discount}%
+              </div>
+            )}
+
+            {/* Gold shine on hover */}
+            <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+              style={{ background: "linear-gradient(135deg, rgba(200,169,110,0.08) 0%, transparent 60%)" }} />
+          </div>
+        </Link>
+
+        {/* Content */}
+        <div className="p-6" style={{ transform: "translateZ(20px)" }}>
+          <Link href={`/products/${product.slug}`}>
+            <h3 className="font-[family-name:var(--font-playfair)] text-xl font-bold text-[#2c1a0e] mb-2 group-hover:text-[#c4521a] transition-colors duration-300">
+              {product.name}
+            </h3>
+          </Link>
+
+          <p className="text-[#9a7255] text-sm mb-5 line-clamp-2 leading-relaxed">{product.description}</p>
+
+          {/* Price + CTA */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-baseline gap-2">
+              <span className="shimmer font-[family-name:var(--font-playfair)] text-2xl font-bold">₪{product.price}</span>
+              {product.originalPrice > product.price && (
+                <span className="text-[#9a7255] text-sm line-through">₪{product.originalPrice}</span>
+              )}
+            </div>
+
+            <motion.button
+              onClick={handleAdd}
+              whileTap={{ scale: 0.95 }}
+              className={`btn-gold px-5 py-2 rounded-full text-xs tracking-widest uppercase transition-all duration-300 ${added ? "bg-emerald-600 !text-white" : ""}`}
+            >
+              {added ? "✓ Ajouté" : "Ajouter"}
+            </motion.button>
+          </div>
+        </div>
+
+        {/* Bottom gold line on hover */}
+        <div className="h-[2px] bg-gradient-to-r from-transparent via-[#c4521a] to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-500 origin-center" />
+      </motion.div>
+    </motion.div>
+  );
+}

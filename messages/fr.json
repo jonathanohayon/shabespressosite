@@ -1,0 +1,103 @@
+{
+  "Metadata": {
+    "title": "Shabespresso — Machine à café pour le Shabbat",
+    "description": "Machines à espresso manuelles portables, certifiées Kosher. Parfaites pour le Shabbat. Fabriquées à Jérusalem."
+  },
+  "Nav": {
+    "home": "Accueil",
+    "machines": "Machines",
+    "cart": "Panier"
+  },
+  "Hero": {
+    "badge": "מכונת קפה לשבת",
+    "line1": "VOTRE",
+    "line2": "SHABBAT",
+    "line3": "VOTRE",
+    "line4": "ESPRESSO",
+    "subtitle": "Machines à espresso manuelles d'exception, certifiées Kosher. Fabriquées à Jérusalem par Aromesso.",
+    "ctaPrimary": "Découvrir les machines",
+    "ctaSecondary": "En savoir plus",
+    "stat1Value": "9–18",
+    "stat1Label": "Bars de pression",
+    "stat2Value": "100%",
+    "stat2Label": "Certifié Kosher",
+    "stat3Value": "0W",
+    "stat3Label": "Sans électricité",
+    "scroll": "Défiler"
+  },
+  "Features": {
+    "tag": "Pourquoi Shabespresso",
+    "title": "L'art du café,",
+    "highlight": "sans compromis",
+    "item0_icon": "⚡",
+    "item0_title": "Sans électricité",
+    "item0_desc": "Fonctionne sans batterie ni courant. Idéal pour le Shabbat et les voyages.",
+    "item1_icon": "✡",
+    "item1_title": "Certifié Kosher",
+    "item1_desc": "Certifié par Mahon Technologia VaHalacha Rav Alperin, Badatz Ohel Moshe et Tsomet.",
+    "item2_icon": "☕",
+    "item2_title": "Espresso d'exception",
+    "item2_desc": "Jusqu'à 18 bars de pression. Crème de 9mm. Comme au meilleur café de Tel Aviv.",
+    "item3_icon": "🎖",
+    "item3_title": "Fait à Jérusalem",
+    "item3_desc": "Chaque machine est conçue et fabriquée à Jérusalem par Aromesso."
+  },
+  "Products": {
+    "tag": "Notre collection",
+    "title": "Choisissez votre machine"
+  },
+  "CTA": {
+    "title": "Offrez l'espresso",
+    "highlight": "parfait",
+    "desc": "Livraison en 5 jours en Israël. Expédition internationale disponible. Garantie 12 mois.",
+    "button": "Commander maintenant"
+  },
+  "Cart": {
+    "emptyTitle": "Votre panier est vide",
+    "emptyDesc": "Découvrez nos machines à espresso d'exception.",
+    "seeMachines": "Voir les machines",
+    "tag": "Récapitulatif",
+    "title": "Votre panier",
+    "perUnit": "/ unité",
+    "subtotal": "Sous-total",
+    "shipping": "Livraison",
+    "shippingNote": "Calculée à la commande",
+    "total": "Total",
+    "pay": "Payer maintenant →",
+    "paying": "Redirection vers Stripe…",
+    "secure": "Paiement 100% sécurisé via Stripe · SSL",
+    "remove": "Supprimer",
+    "orderByEmail": "Commander par email",
+    "orderByWhatsapp": "Commander via WhatsApp",
+    "orderNote": "Nous vous répondrons sous 24h pour confirmer et organiser la livraison."
+  },
+  "ProductDetail": {
+    "brand": "Shabespresso by Aromesso",
+    "back": "Retour aux machines",
+    "specs_tag": "Technique",
+    "specs_title": "Caractéristiques",
+    "add": "Ajouter au panier",
+    "added": "✓ Ajouté au panier",
+    "delivery": "Livraison 5 jours en Israël · International disponible · Garantie 12 mois"
+  },
+  "ProductsPage": {
+    "title": "Nos machines",
+    "subtitle": "Machines à espresso manuelles portables, certifiées Kosher."
+  },
+  "Success": {
+    "icon": "✅",
+    "title": "Commande confirmée !",
+    "desc": "Merci pour votre achat. Vous recevrez un email de confirmation.",
+    "delivery": "Livraison sous 5 jours en Israël · International calculé à la commande",
+    "back": "Retour à l'accueil"
+  },
+  "Footer": {
+    "tagline": "L'espresso d'exception pour votre Shabbat. Machines artisanales certifiées Kosher, fabriquées à Jérusalem.",
+    "navTitle": "Navigation",
+    "contactTitle": "Contact & Certifications",
+    "email": "jonathan@shabespresso.com",
+    "location": "Jérusalem, Israël",
+    "copyright": "Shabespresso by Aromesso. Tous droits réservés.",
+    "tagline_he": "מכונת קפה לשבת"
+  }
+}

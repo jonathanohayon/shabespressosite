@@ -1,26 +1,145 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg:          #ffffff;
+  --surface:     #ffffff;
+  --surface-2:   #faf7f4;
+  --copper:      #c4521a;
+  --copper-light:#e06830;
+  --copper-dark: #8a3510;
+  --gold:        #b8920a;
+  --gold-light:  #d4aa30;
+  --gold-dark:   #7a6008;
+  --mahogany:    #6b3520;
+  --text:        #1c0f08;
+  --muted:       #7a5c45;
+  --border:      rgba(196, 82, 26, 0.12);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+* { box-sizing: border-box; }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+html { scroll-behavior: smooth; }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-inter), sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
+
+/* Copper-gold gradient text */
+.gold-text {
+  background: linear-gradient(135deg, #d4aa30 0%, #f5e8d0 50%, #c4521a 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Shimmer animation */
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+.shimmer {
+  background: linear-gradient(90deg, #c4521a 0%, #e8c84a 30%, #f5e8d0 50%, #d4aa30 70%, #c4521a 100%);
+  background-size: 250% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: shimmer 3.5s linear infinite;
+}
+
+/* Particle float */
+@keyframes float {
+  0%, 100% { transform: translateY(0px) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 0.6; }
+  100% { transform: translateY(-120px) rotate(15deg); opacity: 0; }
+}
+
+/* Copper glow */
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 20px rgba(196, 82, 26, 0.4); }
+  50% { box-shadow: 0 0 50px rgba(196, 82, 26, 0.7), 0 0 100px rgba(212, 170, 48, 0.2); }
+}
+
+/* Scan line */
+@keyframes scan {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+/* Noise texture overlay */
+.noise::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #f5ede0; }
+::-webkit-scrollbar-thumb { background: #c4521a; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #e06830; }
+
+/* Button shine */
+@keyframes btn-shine {
+  0% { left: -100%; }
+  100% { left: 200%; }
+}
+
+.btn-gold {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #c4521a, #8a3510);
+  color: #f5e8d0;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  transition: all 0.3s ease;
+  border: 1px solid rgba(212, 170, 48, 0.3);
+}
+
+.btn-gold::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(245,232,208,0.25), transparent);
+  transform: skewX(-20deg);
+  animation: btn-shine 2.5s ease-in-out infinite;
+}
+
+.btn-gold:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 30px rgba(196, 82, 26, 0.5), 0 0 20px rgba(212, 170, 48, 0.2);
+  background: linear-gradient(135deg, #d4621a, #c4521a);
+}
+
+/* Card copper border */
+.card-luxury {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.card-luxury:hover {
+  border-color: rgba(196, 82, 26, 0.4);
+  box-shadow: 0 12px 40px rgba(196, 82, 26, 0.12), 0 2px 8px rgba(0,0,0,0.06);
+}
+
+/* Horizontal copper-gold line */
+.gold-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--copper), var(--gold), transparent);
+}
+
+/* Custom scrollbar — copper */
+::-webkit-scrollbar-thumb { background: var(--copper-dark); }
+::-webkit-scrollbar-thumb:hover { background: var(--copper); }

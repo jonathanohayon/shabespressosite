@@ -1,65 +1,105 @@
-import Image from "next/image";
+import { products } from "@/lib/products";
+import ProductCard from "@/components/ProductCard";
+import HeroSection from "@/components/HeroSection";
+import AnimatedSection from "@/components/AnimatedSection";
+import Link from "next/link";
+
+const features = [
+  {
+    icon: "⚡",
+    title: "Sans électricité",
+    desc: "Fonctionne sans batterie ni courant. Idéal pour le Shabbat et les voyages.",
+  },
+  {
+    icon: "✡",
+    title: "Certifié Kosher",
+    desc: "Certifié par Mahon Technologia VaHalacha Rav Alperin, Badatz Ohel Moshe et Tsomet.",
+  },
+  {
+    icon: "☕",
+    title: "Espresso d'exception",
+    desc: "Jusqu'à 18 bars de pression. Crème de 9mm. Comme au meilleur café de Tel Aviv.",
+  },
+  {
+    icon: "🎖",
+    title: "Fait à Jérusalem",
+    desc: "Chaque machine est conçue et fabriquée à Jérusalem par Aromesso.",
+  },
+];
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <>
+      <HeroSection />
+
+      {/* Features */}
+      <section id="features" className="py-28 bg-white">
+        <div className="max-w-6xl mx-auto px-6">
+          <AnimatedSection className="text-center mb-16">
+            <p className="text-[#c4521a] text-xs tracking-[0.3em] uppercase mb-4">Pourquoi Shabespresso</p>
+            <h2 className="font-[family-name:var(--font-playfair)] text-4xl md:text-5xl font-bold text-[#2c1a0e]">
+              L&apos;art du café,<br />
+              <span className="shimmer">sans compromis</span>
+            </h2>
+          </AnimatedSection>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {features.map((f, i) => (
+              <AnimatedSection key={f.title} delay={i * 0.1}>
+                <div className="card-luxury rounded-2xl p-6 h-full group hover:bg-[#ffffff] transition-all duration-300">
+                  <div className="text-3xl mb-4 group-hover:scale-110 transition-transform duration-300 inline-block">
+                    {f.icon}
+                  </div>
+                  <h3 className="font-[family-name:var(--font-playfair)] text-lg font-bold text-[#2c1a0e] mb-2">
+                    {f.title}
+                  </h3>
+                  <p className="text-[#9a7255] text-sm leading-relaxed">{f.desc}</p>
+                </div>
+              </AnimatedSection>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </section>
+
+      {/* Products */}
+      <section className="py-28 bg-[#faf7f4]">
+        <div className="max-w-6xl mx-auto px-6">
+          <AnimatedSection className="text-center mb-16">
+            <p className="text-[#c4521a] text-xs tracking-[0.3em] uppercase mb-4">Notre collection</p>
+            <h2 className="font-[family-name:var(--font-playfair)] text-4xl md:text-5xl font-bold text-[#2c1a0e]">
+              Choisissez votre machine
+            </h2>
+            <div className="h-px w-24 mx-auto mt-6 bg-gradient-to-r from-transparent via-[#c4521a] to-transparent" />
+          </AnimatedSection>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {products.map((product, i) => (
+              <ProductCard key={product.id} product={product} index={i} />
+            ))}
+          </div>
         </div>
-      </main>
-    </div>
+      </section>
+
+      {/* CTA Banner */}
+      <section className="py-24 bg-white relative overflow-hidden">
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full"
+            style={{ background: "radial-gradient(ellipse, rgba(200,169,110,0.06) 0%, transparent 70%)" }} />
+        </div>
+        <div className="relative z-10 max-w-2xl mx-auto px-6 text-center">
+          <AnimatedSection>
+            <p className="font-[family-name:var(--font-playfair)] text-5xl font-bold text-[#2c1a0e] mb-6 leading-tight">
+              Offrez l&apos;espresso <span className="shimmer">parfait</span>
+            </p>
+            <p className="text-[#9a7255] mb-10 leading-relaxed">
+              Livraison en 5 jours en Israël. Expédition internationale disponible. Garantie 12 mois.
+            </p>
+            <Link href="/products" className="btn-gold inline-block px-12 py-4 rounded-full text-sm tracking-widest uppercase">
+              Commander maintenant
+            </Link>
+          </AnimatedSection>
+        </div>
+      </section>
+    </>
   );
 }
