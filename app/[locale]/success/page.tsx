@@ -16,6 +16,11 @@ export default function SuccessPage() {
   const [errorCode, setErrorCode] = useState<string | null>(null);
 
   useEffect(() => {
+    if (typeof window !== "undefined" && window.top && window.top !== window.self) {
+      window.top.location.href = window.location.href;
+      return;
+    }
+
     const params: Record<string, string> = {};
     searchParams.forEach((v, k) => (params[k] = v));
 

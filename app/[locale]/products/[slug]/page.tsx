@@ -3,26 +3,24 @@
 import { useParams } from "next/navigation";
 import { getProductBySlug } from "@/lib/products";
 import { useCart } from "@/context/CartContext";
-import { Link } from "@/lib/navigation";
+import { Link, useRouter } from "@/lib/navigation";
 import { notFound } from "next/navigation";
 import ProductCarousel from "@/components/ProductCarousel";
 import { motion } from "framer-motion";
-import { useState } from "react";
 import { useTranslations } from "next-intl";
 
 export default function ProductPage() {
   const params = useParams();
   const product = getProductBySlug(params.slug as string);
   const { addItem } = useCart();
-  const [added, setAdded] = useState(false);
+  const router = useRouter();
   const t = useTranslations("ProductDetail");
 
   if (!product) return notFound();
 
-  function handleAdd() {
+  function handleOrder() {
     addItem(product!);
-    setAdded(true);
-    setTimeout(() => setAdded(false), 2000);
+    router.push("/cart");
   }
 
   const discount = Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100);
@@ -87,13 +85,11 @@ export default function ProductPage() {
             </ul>
 
             <motion.button
-              onClick={handleAdd}
+              onClick={handleOrder}
               whileTap={{ scale: 0.97 }}
-              className={`w-full py-5 rounded-full text-sm tracking-widest uppercase font-bold transition-all duration-500 ${
-                added ? "bg-emerald-600 text-white" : "btn-gold"
-              }`}
+              className="w-full py-5 rounded-full text-sm tracking-widest uppercase font-bold transition-all duration-500 btn-gold"
             >
-              {added ? t("added") : t("add")}
+              {t("order")}
             </motion.button>
 
             <p className="text-[#9a7255] text-xs text-center tracking-wide">{t("delivery")}</p>

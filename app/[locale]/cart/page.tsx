@@ -3,31 +3,84 @@
 import { useCart } from "@/context/CartContext";
 import { Link } from "@/lib/navigation";
 import Image from "next/image";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useTranslations } from "next-intl";
-import HypCheckoutButton from "@/components/HypCheckoutButton";
-import GooglePayButton from "@/components/GooglePayButton";
+import { useLocale, useTranslations } from "next-intl";
+import HypPayIframe from "@/components/HypPayIframe";
+import CountrySelect from "@/components/CountrySelect";
+import type { Customer, ShippingChoice } from "@/lib/hyp";
+
+type Step = "review" | "info" | "shipping" | "pay";
+type PickupCity = "Jerusalem" | "Ashdod" | "Netanya";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function CartPage() {
   const { items, totalPrice, removeItem, updateQty } = useCart();
   const t = useTranslations("Cart");
+  const locale = useLocale();
 
-  function buildOrderEmail() {
-    const lines = items.map(
-      ({ product, quantity }) => `• ${product.name} x${quantity} — ₪${product.price * quantity}`
-    );
-    const body = `Bonjour,\n\nJe souhaite commander :\n\n${lines.join("\n")}\n\nTotal : ₪${totalPrice}\n\nMerci de me contacter pour finaliser la commande.`;
-    return `mailto:jonathan@shabespresso.com?subject=Commande Shabespresso&body=${encodeURIComponent(body)}`;
-  }
+  const [step, setStep] = useState<Step>("review");
 
-  function buildWhatsApp() {
-    const lines = items.map(
-      ({ product, quantity }) => `• ${product.name} x${quantity} — ₪${product.price * quantity}`
-    );
-    const msg = `Bonjour, je souhaite commander :\n\n${lines.join("\n")}\n\nTotal : ₪${totalPrice}`;
-    return `https://wa.me/972000000000?text=${encodeURIComponent(msg)}`;
-  }
+  const [info, setInfo] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    address: "",
+    city: "",
+    countryCode: "IL",
+    zip: "",
+  });
+  const isIsrael = info.countryCode === "IL";
+
+  const [shippingMethod, setShippingMethod] = useState<"pickup" | "home" | null>(null);
+  const [pickupCity, setPickupCity] = useState<PickupCity | "">("");
+
+  const shippingCost = useMemo(() => {
+    if (shippingMethod === "pickup") return 0;
+    if (shippingMethod === "home") return isIsrael ? 35 : 75;
+    return 0;
+  }, [shippingMethod, isIsrael]);
+
+  const grandTotal = totalPrice + shippingCost;
+
+  const infoErrors = useMemo(() => {
+    const e: Record<string, string> = {};
+    const req = t("errorRequired");
+    if (!info.firstName.trim()) e.firstName = req;
+    if (!info.lastName.trim()) e.lastName = req;
+    if (!info.email.trim()) e.email = req;
+    else if (!EMAIL_RE.test(info.email)) e.email = t("errorEmail");
+    if (!info.phone.trim()) e.phone = req;
+    if (!info.address.trim()) e.address = req;
+    if (!info.city.trim()) e.city = req;
+    if (!info.countryCode) e.country = req;
+    if (!isIsrael && !info.zip.trim()) e.zip = t("errorZipNonIL");
+    return e;
+  }, [info, isIsrael, t]);
+
+  const infoValid = Object.keys(infoErrors).length === 0;
+  const shippingValid =
+    shippingMethod === "home" || (shippingMethod === "pickup" && pickupCity !== "");
+
+  const customer: Customer = {
+    firstName: info.firstName.trim(),
+    lastName: info.lastName.trim(),
+    email: info.email.trim(),
+    phone: info.phone.trim(),
+    address: info.address.trim(),
+    city: info.city.trim(),
+    country: info.countryCode,
+    zip: info.zip.trim() || undefined,
+  };
+
+  const shippingChoice: ShippingChoice | null =
+    shippingMethod === "pickup" && pickupCity
+      ? { method: "pickup", pickupCity, cost: 0 }
+      : shippingMethod === "home"
+        ? { method: "home", cost: shippingCost }
+        : null;
 
   if (items.length === 0) {
     return (
@@ -50,6 +103,8 @@ export default function CartPage() {
       </div>
     );
   }
+
+  const itemsLocked = step !== "review";
 
   return (
     <div className="min-h-screen bg-white pt-24">
@@ -84,23 +139,33 @@ export default function CartPage() {
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <button onClick={() => updateQty(product.id, quantity - 1)}
-                    className="w-8 h-8 rounded-full border border-[rgba(196,82,26,0.2)] text-[#c4521a] flex items-center justify-center hover:bg-[#c4521a]/10 transition-colors">
+                  <button
+                    onClick={() => updateQty(product.id, quantity - 1)}
+                    disabled={itemsLocked}
+                    className="w-8 h-8 rounded-full border border-[rgba(196,82,26,0.2)] text-[#c4521a] flex items-center justify-center hover:bg-[#c4521a]/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
                     −
                   </button>
                   <span className="text-[#1c0f08] font-medium w-6 text-center">{quantity}</span>
-                  <button onClick={() => updateQty(product.id, quantity + 1)}
-                    className="w-8 h-8 rounded-full border border-[rgba(196,82,26,0.2)] text-[#c4521a] flex items-center justify-center hover:bg-[#c4521a]/10 transition-colors">
+                  <button
+                    onClick={() => updateQty(product.id, quantity + 1)}
+                    disabled={itemsLocked}
+                    className="w-8 h-8 rounded-full border border-[rgba(196,82,26,0.2)] text-[#c4521a] flex items-center justify-center hover:bg-[#c4521a]/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
                     +
                   </button>
                 </div>
 
                 <div className="text-right min-w-[90px]">
                   <p className="shimmer font-[family-name:var(--font-playfair)] font-bold text-xl">₪{product.price * quantity}</p>
-                  <button onClick={() => removeItem(product.id)}
-                    className="text-xs text-[#9a7255] hover:text-red-400 mt-1 transition-colors">
-                    {t("remove")}
-                  </button>
+                  {!itemsLocked && (
+                    <button
+                      onClick={() => removeItem(product.id)}
+                      className="text-xs text-[#9a7255] hover:text-red-400 mt-1 transition-colors"
+                    >
+                      {t("remove")}
+                    </button>
+                  )}
                 </div>
               </motion.div>
             ))}
@@ -117,42 +182,261 @@ export default function CartPage() {
             <span className="text-[#7a5c45]">{t("subtotal")}</span>
             <span className="text-[#1c0f08]">₪{totalPrice}</span>
           </div>
-          <div className="flex justify-between items-center mb-8">
-            <span className="text-[#7a5c45] text-sm">{t("shipping")}</span>
-            <span className="text-[#c4521a] text-sm">{t("shippingNote")}</span>
-          </div>
-          <div className="h-px bg-gradient-to-r from-transparent via-[#c4521a]/20 to-transparent mb-8" />
+          {step !== "review" && shippingChoice && (
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-[#7a5c45]">{t("shipping")}</span>
+              <span className="text-[#1c0f08]">
+                {shippingChoice.method === "pickup"
+                  ? t("pickupSummary", { city: shippingChoice.pickupCity })
+                  : t("homeSummary", { cost: shippingChoice.cost })}
+              </span>
+            </div>
+          )}
+          <div className="h-px bg-gradient-to-r from-transparent via-[#c4521a]/20 to-transparent my-6" />
           <div className="flex justify-between items-center mb-8">
             <span className="text-[#1c0f08] font-bold text-lg">{t("total")}</span>
-            <span className="shimmer font-[family-name:var(--font-playfair)] font-bold text-3xl">₪{totalPrice}</span>
+            <span className="shimmer font-[family-name:var(--font-playfair)] font-bold text-3xl">
+              ₪{grandTotal}
+            </span>
           </div>
 
-          <HypCheckoutButton />
-          <div className="mt-3">
-            <GooglePayButton />
-          </div>
-          <p className="text-[#9a7255] text-xs text-center mt-3 tracking-wide">
-            Google Pay · Apple Pay · Carte — Paiement sécurisé
-          </p>
-          <div className="flex gap-3 mt-4">
-            <a
-              href={buildOrderEmail()}
-              className="flex-1 py-3 rounded-full text-xs tracking-widest uppercase font-bold text-center block border border-[rgba(196,82,26,0.3)] text-[#c4521a] hover:bg-[#c4521a]/5 transition-all duration-300"
+          {step === "review" && (
+            <button
+              onClick={() => setStep("info")}
+              className="w-full py-5 rounded-full text-sm tracking-widest uppercase font-bold btn-gold"
             >
-              {t("orderByEmail")}
-            </a>
-            <a
-              href={buildWhatsApp()}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex-1 py-3 rounded-full text-xs tracking-widest uppercase font-bold text-center block border border-[#25D366] text-[#25D366] hover:bg-[#25D366]/8 transition-all duration-300"
-            >
-              {t("orderByWhatsapp")}
-            </a>
-          </div>
-          <p className="text-[#9a7255] text-xs text-center mt-3 tracking-wide">{t("orderNote")}</p>
+              {t("checkout")}
+            </button>
+          )}
+
+          {step === "info" && (
+            <div className="space-y-4">
+              <h2 className="font-[family-name:var(--font-playfair)] text-2xl font-bold text-[#1c0f08] mb-4">
+                {t("yourInfo")}
+              </h2>
+              <div className="grid grid-cols-2 gap-3">
+                <Field
+                  label={t("firstName")}
+                  value={info.firstName}
+                  onChange={(v) => setInfo({ ...info, firstName: v })}
+                  error={infoErrors.firstName}
+                  required
+                />
+                <Field
+                  label={t("lastName")}
+                  value={info.lastName}
+                  onChange={(v) => setInfo({ ...info, lastName: v })}
+                  error={infoErrors.lastName}
+                  required
+                />
+              </div>
+              <Field
+                label={t("emailLabel")}
+                type="email"
+                value={info.email}
+                onChange={(v) => setInfo({ ...info, email: v })}
+                error={infoErrors.email}
+                required
+              />
+              <Field
+                label={t("phone")}
+                type="tel"
+                value={info.phone}
+                onChange={(v) => setInfo({ ...info, phone: v })}
+                error={infoErrors.phone}
+                required
+              />
+              <Field
+                label={t("address")}
+                value={info.address}
+                onChange={(v) => setInfo({ ...info, address: v })}
+                error={infoErrors.address}
+                required
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <Field
+                  label={t("city")}
+                  value={info.city}
+                  onChange={(v) => setInfo({ ...info, city: v })}
+                  error={infoErrors.city}
+                  required
+                />
+                <CountrySelect
+                  locale={locale}
+                  value={info.countryCode}
+                  onChange={(code) =>
+                    setInfo({
+                      ...info,
+                      countryCode: code,
+                      zip: code === "IL" ? "" : info.zip,
+                    })
+                  }
+                />
+              </div>
+              {!isIsrael && (
+                <Field
+                  label={t("zip")}
+                  value={info.zip}
+                  onChange={(v) => setInfo({ ...info, zip: v })}
+                  error={infoErrors.zip}
+                  required
+                />
+              )}
+
+              <div className="flex gap-3 pt-4">
+                <button
+                  onClick={() => setStep("review")}
+                  className="px-6 py-3 rounded-full text-xs tracking-widest uppercase font-bold border border-[rgba(196,82,26,0.3)] text-[#c4521a] hover:bg-[#c4521a]/5 transition"
+                >
+                  {t("back")}
+                </button>
+                <button
+                  onClick={() => setStep("shipping")}
+                  disabled={!infoValid}
+                  className="flex-1 py-3 rounded-full text-xs tracking-widest uppercase font-bold btn-gold disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {t("nextShipping")}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {step === "shipping" && (
+            <div className="space-y-4">
+              <h2 className="font-[family-name:var(--font-playfair)] text-2xl font-bold text-[#1c0f08] mb-4">
+                {t("shippingMode")}
+              </h2>
+
+              {isIsrael && (
+                <div
+                  className={`p-5 rounded-2xl border transition ${
+                    shippingMethod === "pickup"
+                      ? "border-[#c4521a] bg-[#c4521a]/5"
+                      : "border-[rgba(196,82,26,0.2)] hover:border-[#c4521a]/50"
+                  }`}
+                >
+                  <div
+                    className="flex justify-between items-start cursor-pointer"
+                    onClick={() => setShippingMethod("pickup")}
+                  >
+                    <p className="font-bold text-[#1c0f08]">{t("pickup")}</p>
+                    <span className="text-[#c4521a] font-bold">{t("free")}</span>
+                  </div>
+                  <select
+                    value={pickupCity}
+                    onChange={(e) => {
+                      setPickupCity(e.target.value as PickupCity);
+                      setShippingMethod("pickup");
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="mt-3 w-full px-4 py-2 rounded-xl border border-[rgba(196,82,26,0.2)] bg-white text-[#1c0f08] focus:outline-none focus:border-[#c4521a]"
+                  >
+                    <option value="">{t("selectCity")}</option>
+                    <option value="Jerusalem">Jerusalem</option>
+                    <option value="Ashdod">Ashdod</option>
+                    <option value="Netanya">Netanya</option>
+                  </select>
+                </div>
+              )}
+
+              <div
+                className={`p-5 rounded-2xl border cursor-pointer transition ${
+                  shippingMethod === "home"
+                    ? "border-[#c4521a] bg-[#c4521a]/5"
+                    : "border-[rgba(196,82,26,0.2)] hover:border-[#c4521a]/50"
+                }`}
+                onClick={() => setShippingMethod("home")}
+              >
+                <div className="flex justify-between items-start">
+                  <div>
+                    <p className="font-bold text-[#1c0f08]">{t("homeDelivery")}</p>
+                    <p className="text-[#7a5c45] text-sm">
+                      {isIsrael ? t("inIsrael") : t("outsideIsrael")}
+                    </p>
+                  </div>
+                  <span className="text-[#c4521a] font-bold">
+                    ₪{isIsrael ? 35 : 75}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-4">
+                <button
+                  onClick={() => setStep("info")}
+                  className="px-6 py-3 rounded-full text-xs tracking-widest uppercase font-bold border border-[rgba(196,82,26,0.3)] text-[#c4521a] hover:bg-[#c4521a]/5 transition"
+                >
+                  {t("back")}
+                </button>
+                <button
+                  onClick={() => setStep("pay")}
+                  disabled={!shippingValid}
+                  className="flex-1 py-3 rounded-full text-xs tracking-widest uppercase font-bold btn-gold disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {t("payAmount", { amount: grandTotal })}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {step === "pay" && shippingChoice && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between mb-2">
+                <h2 className="font-[family-name:var(--font-playfair)] text-2xl font-bold text-[#1c0f08]">
+                  {t("securePayment")}
+                </h2>
+                <button
+                  onClick={() => setStep("shipping")}
+                  className="text-xs text-[#c4521a] hover:underline"
+                >
+                  {t("edit")}
+                </button>
+              </div>
+              <p className="text-[#9a7255] text-xs tracking-wide mb-4">
+                {t("paymentMethods")}
+              </p>
+              <HypPayIframe total={grandTotal} customer={customer} shipping={shippingChoice} />
+            </div>
+          )}
         </motion.div>
       </div>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+  error,
+  type = "text",
+  required = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
+  type?: string;
+  required?: boolean;
+}) {
+  const [touched, setTouched] = useState(false);
+  const showError = touched && !!error;
+  return (
+    <div>
+      <label className="block text-xs uppercase tracking-widest text-[#7a5c45] mb-2">
+        {label} {required && <span className="text-[#c4521a]">*</span>}
+      </label>
+      <input
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={() => setTouched(true)}
+        className={`w-full px-4 py-3 rounded-xl border bg-white text-[#1c0f08] focus:outline-none ${
+          showError
+            ? "border-red-400 focus:border-red-500"
+            : "border-[rgba(196,82,26,0.2)] focus:border-[#c4521a]"
+        }`}
+      />
+      {showError && <p className="text-red-500 text-xs mt-1">{error}</p>}
     </div>
   );
 }

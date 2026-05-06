@@ -1,15 +1,17 @@
 "use client";
 
-import { Link } from "@/lib/navigation";
+import { Link, useRouter } from "@/lib/navigation";
 import Image from "next/image";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { useRef, useState } from "react";
+import { useRef } from "react";
+import { useTranslations } from "next-intl";
 import { Product } from "@/lib/products";
 import { useCart } from "@/context/CartContext";
 
 export default function ProductCard({ product, index = 0 }: { product: Product; index?: number }) {
   const { addItem } = useCart();
-  const [added, setAdded] = useState(false);
+  const router = useRouter();
+  const t = useTranslations("ProductDetail");
   const ref = useRef<HTMLDivElement>(null);
 
   const mouseX = useMotionValue(0);
@@ -29,10 +31,9 @@ export default function ProductCard({ product, index = 0 }: { product: Product; 
     mouseY.set(0);
   }
 
-  function handleAdd() {
+  function handleOrder() {
     addItem(product);
-    setAdded(true);
-    setTimeout(() => setAdded(false), 1500);
+    router.push("/cart");
   }
 
   const discount = Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100);
@@ -97,11 +98,11 @@ export default function ProductCard({ product, index = 0 }: { product: Product; 
             </div>
 
             <motion.button
-              onClick={handleAdd}
+              onClick={handleOrder}
               whileTap={{ scale: 0.95 }}
-              className={`btn-gold px-5 py-2 rounded-full text-xs tracking-widest uppercase transition-all duration-300 ${added ? "bg-emerald-600 !text-white" : ""}`}
+              className="btn-gold px-5 py-2 rounded-full text-xs tracking-widest uppercase transition-all duration-300"
             >
-              {added ? "✓ Ajouté" : "Ajouter"}
+              {t("orderShort")}
             </motion.button>
           </div>
         </div>

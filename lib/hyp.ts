@@ -20,12 +20,29 @@ export type CartLine = {
   quantity: number;
 };
 
+export type Customer = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  country: string;
+  zip?: string;
+};
+
+export type ShippingChoice =
+  | { method: "pickup"; pickupCity: string; cost: 0 }
+  | { method: "home"; cost: number };
+
 export type PaySignInput = {
   total: number;
   items: CartLine[];
   locale: string;
   baseUrl: string;
   order?: string;
+  customer?: Customer;
+  shipping?: ShippingChoice;
 };
 
 /**
@@ -36,11 +53,15 @@ export async function createPaymentUrl(input: PaySignInput): Promise<string> {
   const { Masof, PassP, KEY } = creds();
   const order = input.order ?? `SB${Date.now()}`;
 
-  const info =
-    input.items
-      .map((i) => `${i.product.name} x${i.quantity}`)
-      .join(", ")
-      .slice(0, 100) || "Shabespresso";
+  const itemsLabel = input.items
+    .map((i) => `${i.product.name} x${i.quantity}`)
+    .join(", ");
+  const shippingLabel = input.shipping
+    ? input.shipping.method === "pickup"
+      ? ` | Retrait ${input.shipping.pickupCity}`
+      : ` | Livraison ${input.shipping.cost}₪`
+    : "";
+  const info = (itemsLabel + shippingLabel).slice(0, 160) || "Shabespresso";
 
   const params = new URLSearchParams({
     action: "APISign",
@@ -55,12 +76,23 @@ export async function createPaymentUrl(input: PaySignInput): Promise<string> {
     UTF8out: "True",
     Sign: "True",
     MoreData: "True",
-    PageLang: input.locale === "he" ? "HEB" : input.locale === "fr" ? "FRA" : "ENG",
-    tmp: "13",
+    PageLang: input.locale === "he" ? "HEB" : "ENG",
+    tmp: "7",
     Coin: "1",
     successUrl: `${input.baseUrl}/${input.locale}/success`,
     cancelUrl: `${input.baseUrl}/${input.locale}/cart`,
   });
+
+  if (input.customer) {
+    const c = input.customer;
+    if (c.firstName) params.set("ClientName", c.firstName);
+    if (c.lastName) params.set("ClientLName", c.lastName);
+    if (c.email) params.set("email", c.email);
+    if (c.phone) params.set("cell", c.phone);
+    if (c.address) params.set("street", c.address);
+    if (c.city) params.set("city", c.city);
+    if (c.zip) params.set("zip", c.zip);
+  }
 
   const res = await fetch(`${HYP_BASE}?${params.toString()}`);
   const body = (await res.text()).trim();
