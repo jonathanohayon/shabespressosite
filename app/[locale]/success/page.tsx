@@ -50,10 +50,16 @@ export default function SuccessPage() {
           clearCart();
           if (pending) {
             const orderId = params.Order || params.OrderId || "";
+            const payload = JSON.stringify({ ...(pending as object), orderId });
             fetch("/api/yeshinvoice/send", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ ...(pending as object), orderId }),
+              body: payload,
+            }).catch(() => {});
+            fetch("/api/email/order-confirmation", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: payload,
             }).catch(() => {});
           }
         } else {
