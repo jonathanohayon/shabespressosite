@@ -1,9 +1,12 @@
 /**
  * Hyp / YaadPay Pay-Protocol helpers (HMAC-SHA256 server-side via APISign).
  * Docs: https://hypay.docs.apiary.io/introduction/pay-protocol
+ *
+ * Magic numbers (template ID, currency, page-lang map) live in `config/`.
  */
 
-const HYP_BASE = process.env.HYP_API_URL || "https://icom.yaad.net/p/";
+import { HYP_BASE_URL, HYP_CURRENCY_CODE, HYP_TEMPLATE_ID } from "@/config/payment";
+import { HYP_PAGE_LANG, pickLocale } from "@/config/locales";
 
 function creds() {
   const Masof = process.env.HYP_TERMINAL;
@@ -76,9 +79,9 @@ export async function createPaymentUrl(input: PaySignInput): Promise<string> {
     UTF8out: "True",
     Sign: "True",
     MoreData: "True",
-    PageLang: input.locale === "he" ? "HEB" : "ENG",
-    tmp: "7",
-    Coin: "1",
+    PageLang: HYP_PAGE_LANG[pickLocale(input.locale)],
+    tmp: HYP_TEMPLATE_ID,
+    Coin: HYP_CURRENCY_CODE,
     successUrl: `${input.baseUrl}/${input.locale}/success`,
     cancelUrl: `${input.baseUrl}/${input.locale}/cart`,
   });
@@ -94,14 +97,14 @@ export async function createPaymentUrl(input: PaySignInput): Promise<string> {
     if (c.zip) params.set("zip", c.zip);
   }
 
-  const res = await fetch(`${HYP_BASE}?${params.toString()}`);
+  const res = await fetch(`${HYP_BASE_URL}?${params.toString()}`);
   const body = (await res.text()).trim();
 
   if (!res.ok || !body.includes("signature=")) {
     throw new Error(`Hyp APISign failed: ${body.slice(0, 300)}`);
   }
 
-  return `${HYP_BASE}?${body}`;
+  return `${HYP_BASE_URL}?${body}`;
 }
 
 /**
@@ -126,7 +129,7 @@ export async function verifyPayment(
     ...redirectParams,
   });
 
-  const res = await fetch(`${HYP_BASE}?${params.toString()}`);
+  const res = await fetch(`${HYP_BASE_URL}?${params.toString()}`);
   const body = (await res.text()).trim();
   const parsed: Record<string, string> = {};
   for (const [k, v] of new URLSearchParams(body)) parsed[k] = v;

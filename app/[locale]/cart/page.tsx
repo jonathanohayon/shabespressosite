@@ -9,9 +9,13 @@ import { useLocale, useTranslations } from "next-intl";
 import HypPayIframe from "@/components/HypPayIframe";
 import CountrySelect from "@/components/CountrySelect";
 import type { Customer, ShippingChoice } from "@/lib/hyp";
+import {
+  PICKUP_CITIES,
+  homeDeliveryCost,
+  type PickupCity,
+} from "@/config/shipping";
 
 type Step = "info" | "shipping" | "pay";
-type PickupCity = "Jerusalem" | "Ashdod" | "Netanya";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -39,7 +43,7 @@ export default function CartPage() {
 
   const shippingCost = useMemo(() => {
     if (shippingMethod === "pickup") return 0;
-    if (shippingMethod === "home") return isIsrael ? 35 : 75;
+    if (shippingMethod === "home") return homeDeliveryCost(isIsrael);
     return 0;
   }, [shippingMethod, isIsrael]);
 
@@ -315,9 +319,11 @@ export default function CartPage() {
                     className="mt-3 w-full px-4 py-2 rounded-xl border border-[rgba(196,82,26,0.2)] bg-white text-[#1c0f08] focus:outline-none focus:border-[#c4521a]"
                   >
                     <option value="">{t("selectCity")}</option>
-                    <option value="Jerusalem">Jerusalem</option>
-                    <option value="Ashdod">Ashdod</option>
-                    <option value="Netanya">Netanya</option>
+                    {PICKUP_CITIES.map((city) => (
+                      <option key={city} value={city}>
+                        {city}
+                      </option>
+                    ))}
                   </select>
                 </div>
               )}
@@ -338,7 +344,7 @@ export default function CartPage() {
                     </p>
                   </div>
                   <span className="text-[#c4521a] font-bold">
-                    ₪{isIsrael ? 35 : 75}
+                    ₪{homeDeliveryCost(isIsrael)}
                   </span>
                 </div>
               </div>

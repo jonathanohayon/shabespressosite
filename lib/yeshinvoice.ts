@@ -1,16 +1,22 @@
 /**
- * Yeshinvoice (יש חשבונית) — auto-emit a tax invoice/receipt by email after a paid order.
- * Endpoint: POST https://api.yeshinvoice.co.il/api/v1/wcOrder
+ * Yeshinvoice (יש חשבונית) — auto-emit a tax invoice/receipt by email
+ * after a paid order. Endpoint, magic IDs and per-locale lang map live in
+ * `config/payment.ts` + `config/locales.ts`.
+ *
+ * Endpoint: POST `YESHINVOICE_BASE_URL` (defaults to /api/v1/wcOrder)
  * Auth: SecretKey + UserKey in body.
  */
 
+import { BRAND } from "@/config/brand";
+import { YESHINVOICE_LANG_ID, pickLocale } from "@/config/locales";
+import { INVOICE_DEFAULTS, YESHINVOICE_BASE_URL } from "@/config/payment";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
 
-const ENDPOINT =
-  process.env.YESHINVOICE_API_URL ||
-  "https://api.yeshinvoice.co.il/api/v1/wcOrder";
-
-const LANG_ID: Record<string, number> = { fr: 282, en: 139, he: 359 };
+const SHIPPING_LABEL: Record<"fr" | "en" | "he", string> = {
+  fr: "Livraison",
+  en: "Shipping",
+  he: "משלוח",
+};
 
 export type SendInvoiceInput = {
   items: CartLine[];
@@ -27,6 +33,60 @@ export type YeshinvoiceResult = {
   raw: unknown;
 };
 
+type YeshinvoiceProduct = {
+  description: string;
+  quantity: number;
+  price: number;
+  sku: string;
+  taxable: boolean;
+  tax: number;
+  busid: number;
+};
+
+function buildProducts(input: SendInvoiceInput): YeshinvoiceProduct[] {
+  const locale = pickLocale(input.locale);
+  const products: YeshinvoiceProduct[] = input.items.map((line) => ({
+    description: line.product.name,
+    quantity: line.quantity,
+    price: line.product.price,
+    sku: line.product.id,
+    taxable: true,
+    tax: 0,
+    busid: 0,
+  }));
+
+  if (input.shipping?.method === "home" && input.shipping.cost > 0) {
+    products.push({
+      description: SHIPPING_LABEL[locale],
+      quantity: 1,
+      price: input.shipping.cost,
+      sku: "shipping",
+      taxable: true,
+      tax: 0,
+      busid: 0,
+    });
+  }
+
+  return products;
+}
+
+function buildOrderDetails(input: SendInvoiceInput) {
+  const c = input.customer;
+  return {
+    id: input.orderId ?? "",
+    billing_first_name: c.firstName,
+    billing_last_name: c.lastName,
+    billing_email: c.email,
+    billing_phone: c.phone,
+    billing_address_1: c.address,
+    billing_city: c.city,
+    billing_country: c.country,
+    billing_postcode: c.zip ?? "",
+    total: Number(input.total).toFixed(2),
+    payment_method: "Hyp Credit Card",
+  };
+}
+
 export async function sendInvoice(
   input: SendInvoiceInput,
 ): Promise<YeshinvoiceResult> {
@@ -38,57 +98,23 @@ export async function sendInvoice(
     );
   }
 
-  const Products = input.items.map((line) => ({
-    description: line.product.name,
-    quantity: line.quantity,
-    price: line.product.price,
-    sku: line.product.id,
-    taxable: true,
-    tax: 0,
-    busid: 0,
-  }));
-
-  if (input.shipping && input.shipping.method === "home" && input.shipping.cost > 0) {
-    Products.push({
-      description: `Livraison · ${input.locale === "he" ? "משלוח" : input.locale === "en" ? "Shipping" : "Livraison"}`,
-      quantity: 1,
-      price: input.shipping.cost,
-      sku: "shipping",
-      taxable: true,
-      tax: 0,
-      busid: 0,
-    });
-  }
-
   const body = {
     SecretKey,
     UserKey,
-    InvoiceTitle: "Shabespresso",
-    CurrencyID: 1,
-    LangID: LANG_ID[input.locale] ?? LANG_ID.fr,
-    DocumentType: 9,
-    includeVat: "1",
-    sendinvoice: "0",
-    sendemail: "1",
-    OrderDetails: {
-      id: input.orderId ?? "",
-      billing_first_name: input.customer.firstName,
-      billing_last_name: input.customer.lastName,
-      billing_email: input.customer.email,
-      billing_phone: input.customer.phone,
-      billing_address_1: input.customer.address,
-      billing_city: input.customer.city,
-      billing_country: input.customer.country,
-      billing_postcode: input.customer.zip ?? "",
-      total: Number(input.total).toFixed(2),
-      payment_method: "Hyp Credit Card",
-    },
-    Products,
+    InvoiceTitle: BRAND.name,
+    CurrencyID: INVOICE_DEFAULTS.currencyId,
+    LangID: YESHINVOICE_LANG_ID[pickLocale(input.locale)],
+    DocumentType: INVOICE_DEFAULTS.documentType,
+    includeVat: INVOICE_DEFAULTS.includeVat,
+    sendinvoice: INVOICE_DEFAULTS.sendSms,
+    sendemail: INVOICE_DEFAULTS.sendEmail,
+    OrderDetails: buildOrderDetails(input),
+    Products: buildProducts(input),
     Coupons: [],
     Businesses: [],
   };
 
-  const res = await fetch(ENDPOINT, {
+  const res = await fetch(YESHINVOICE_BASE_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -102,15 +128,15 @@ export async function sendInvoice(
     parsed = { raw: text };
   }
 
-  const success =
+  const ok =
     typeof parsed === "object" &&
     parsed !== null &&
     (parsed as { Success?: boolean }).Success === true;
 
   const pdfUrl =
-    typeof parsed === "object" &&
-    parsed !== null &&
-    (parsed as { ReturnValue?: { pdfurl?: string } }).ReturnValue?.pdfurl;
+    typeof parsed === "object" && parsed !== null
+      ? (parsed as { ReturnValue?: { pdfurl?: string } }).ReturnValue?.pdfurl
+      : undefined;
 
-  return { ok: success, pdfUrl: pdfUrl || undefined, raw: parsed };
+  return { ok, pdfUrl: pdfUrl || undefined, raw: parsed };
 }
