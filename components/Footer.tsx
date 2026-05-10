@@ -17,7 +17,7 @@ export default async function Footer() {
           </div>
 
           <div>
-            <p className="text-[#c4521a] text-xs tracking-widest uppercase mb-4">{t("navTitle")}</p>
+            <p className="text-[#e06830] text-xs tracking-widest uppercase mb-4">{t("navTitle")}</p>
             <div className="space-y-2">
               {([
                 [tNav("home"),     "/"],
@@ -34,14 +34,14 @@ export default async function Footer() {
           </div>
 
           <div>
-            <p className="text-[#c4521a] text-xs tracking-widest uppercase mb-4">{t("contactTitle")}</p>
+            <p className="text-[#e06830] text-xs tracking-widest uppercase mb-4">{t("contactTitle")}</p>
             <div className="space-y-2 text-[#b8906a] text-sm">
               <p>{t("email")}</p>
               <p>{t("location")}</p>
               <div className="pt-2 space-y-1">
-                <p className="text-[#f5e8d0]/40 text-xs">✦ Mahon Technologia VaHalacha Rav Alperin</p>
-                <p className="text-[#f5e8d0]/40 text-xs">✦ Badatz Ohel Moshe</p>
-                <p className="text-[#f5e8d0]/40 text-xs">✦ Tsomet</p>
+                <p className="text-[#f5e8d0]/60 text-xs">✦ Mahon Technologia VaHalacha Rav Alperin</p>
+                <p className="text-[#f5e8d0]/60 text-xs">✦ Badatz Ohel Moshe</p>
+                <p className="text-[#f5e8d0]/60 text-xs">✦ Tsomet</p>
               </div>
             </div>
           </div>
@@ -51,7 +51,7 @@ export default async function Footer() {
 
         <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-[#b8906a] text-xs">
           <p>© {new Date().getFullYear()} {t("copyright")}</p>
-          <p className="font-[family-name:var(--font-playfair)] text-[#c4521a]/50 italic">{t("tagline_he")}</p>
+          <p className="font-[family-name:var(--font-playfair)] text-[#e06830] italic">{t("tagline_he")}</p>
         </div>
       </div>
     </footer>
