@@ -7,6 +7,7 @@ import { useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Product } from "@/lib/products";
 import { useCart } from "@/context/CartContext";
+import MagneticButton from "@/components/MagneticButton";
 
 export default function ProductCard({ product, index = 0 }: { product: Product; index?: number }) {
   const { addItem } = useCart();
@@ -97,13 +98,15 @@ export default function ProductCard({ product, index = 0 }: { product: Product; 
               )}
             </div>
 
-            <motion.button
-              onClick={handleOrder}
-              whileTap={{ scale: 0.95 }}
-              className="btn-gold px-5 py-2 rounded-full text-xs tracking-widest uppercase transition-all duration-300"
-            >
-              {t("orderShort")}
-            </motion.button>
+            <MagneticButton>
+              <motion.button
+                onClick={handleOrder}
+                whileTap={{ scale: 0.95 }}
+                className="btn-gold px-5 py-2 rounded-full text-xs tracking-widest uppercase transition-all duration-300"
+              >
+                {t("orderShort")}
+              </motion.button>
+            </MagneticButton>
           </div>
         </div>
 

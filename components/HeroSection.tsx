@@ -4,6 +4,7 @@ import { motion, useScroll, useTransform, useMotionValue, useSpring } from "fram
 import { useRef, useEffect } from "react";
 import { Link } from "@/lib/navigation";
 import { useTranslations } from "next-intl";
+import MagneticButton from "@/components/MagneticButton";
 
 export default function HeroSection() {
   const ref = useRef<HTMLElement>(null);
@@ -130,12 +131,16 @@ export default function HeroSection() {
           transition={{ duration: 0.6, delay: 1.5 }}
           className="flex flex-col sm:flex-row gap-4 justify-center items-center"
         >
-          <Link href="/products" className="btn-gold px-10 py-4 rounded-full text-sm tracking-widest uppercase shadow-lg">
-            {t("ctaPrimary")}
-          </Link>
-          <Link href="/#features" className="text-[#c4521a] text-sm tracking-widest uppercase border border-[#c4521a]/30 px-10 py-4 rounded-full hover:border-[#c4521a]/60 hover:bg-[#c4521a]/5 transition-all duration-300">
-            {t("ctaSecondary")}
-          </Link>
+          <MagneticButton testId="magnetic-hero-primary">
+            <Link href="/products" className="btn-gold inline-block px-10 py-4 rounded-full text-sm tracking-widest uppercase shadow-lg">
+              {t("ctaPrimary")}
+            </Link>
+          </MagneticButton>
+          <MagneticButton testId="magnetic-hero-secondary">
+            <Link href="/#features" className="inline-block text-[#c4521a] text-sm tracking-widest uppercase border border-[#c4521a]/30 px-10 py-4 rounded-full hover:border-[#c4521a]/60 hover:bg-[#c4521a]/5 transition-all duration-300">
+              {t("ctaSecondary")}
+            </Link>
+          </MagneticButton>
         </motion.div>
 
         <motion.div

@@ -4,6 +4,7 @@ import ProductCard from "@/components/ProductCard";
 import HeroSection from "@/components/HeroSection";
 import AnimatedSection from "@/components/AnimatedSection";
 import { Link } from "@/lib/navigation";
+import MagneticButton from "@/components/MagneticButton";
 
 export default async function Home() {
   const t = await getTranslations();
@@ -76,9 +77,11 @@ export default async function Home() {
               {t("CTA.title")} <span className="shimmer">{t("CTA.highlight")}</span>
             </p>
             <p className="text-[#7a5c45] mb-10 leading-relaxed">{t("CTA.desc")}</p>
-            <Link href="/products" className="btn-gold inline-block px-12 py-4 rounded-full text-sm tracking-widest uppercase">
-              {t("CTA.button")}
-            </Link>
+            <MagneticButton testId="magnetic-cta-final">
+              <Link href="/products" className="btn-gold inline-block px-12 py-4 rounded-full text-sm tracking-widest uppercase">
+                {t("CTA.button")}
+              </Link>
+            </MagneticButton>
           </AnimatedSection>
         </div>
       </section>
