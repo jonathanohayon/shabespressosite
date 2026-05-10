@@ -143,3 +143,16 @@ body {
 /* Custom scrollbar — copper */
 ::-webkit-scrollbar-thumb { background: var(--copper-dark); }
 ::-webkit-scrollbar-thumb:hover { background: var(--copper); }
+
+/* ── Magnetic cursor visibility ── */
+@media (hover: hover) and (pointer: fine) {
+  body.has-magnetic-cursor,
+  body.has-magnetic-cursor a,
+  body.has-magnetic-cursor button {
+    cursor: none;
+  }
+}
+
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .magnetic-cursor { display: none !important; }
+}

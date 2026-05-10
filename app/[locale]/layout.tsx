@@ -9,6 +9,7 @@ import { routing } from "@/i18n/routing";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import WhatsAppButton from "@/components/WhatsAppButton";
+import MagneticCursor from "@/components/MagneticCursor";
 import { CartProvider } from "@/context/CartContext";
 
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"] });
@@ -46,6 +47,7 @@ export default async function LocaleLayout({
         />
       </head>
       <body className="min-h-full flex flex-col bg-white text-[#1c0f08]">
+        <MagneticCursor />
         <NextIntlClientProvider messages={messages}>
           <CartProvider>
             <Navbar />
