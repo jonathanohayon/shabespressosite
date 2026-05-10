@@ -11,6 +11,7 @@ export type Product = {
   images: string[];
   features: string[];
   specs: { label: string; value: string }[];
+  accentColor: string;
 };
 
 export const products: Product[] = [
@@ -45,6 +46,7 @@ export const products: Product[] = [
       { label: "Dimensions", value: "7cm × 7cm × 24.5cm" },
       { label: "Couleur", value: "Noir" },
     ],
+    accentColor: "#c4521a",
   },
   {
     id: "tenor-shabespresso",
@@ -77,6 +79,7 @@ export const products: Product[] = [
       { label: "Matériau", value: "Acier inoxydable sans BPA" },
       { label: "Compatibilité", value: "Capsules Nespresso + café moulu" },
     ],
+    accentColor: "#8a3510",
   },
   {
     id: "platinium-shabespresso",
@@ -107,6 +110,7 @@ export const products: Product[] = [
       { label: "Capacité chambre", value: "80ml" },
       { label: "Système", value: "Levier à main 51mm" },
     ],
+    accentColor: "#9ca3af",
   },
 ];
 
