@@ -39,6 +39,11 @@ yarn-error.log*
 # superpowers visual companion
 .superpowers
 
+# playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
