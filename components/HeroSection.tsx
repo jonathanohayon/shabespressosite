@@ -1,39 +1,57 @@
 "use client";
 
-import { motion, useScroll, useTransform, useMotionValue, useSpring } from "framer-motion";
+import { motion, useScroll, useTransform, useMotionValue } from "framer-motion";
 import { useRef, useEffect } from "react";
 import { Link } from "@/lib/navigation";
 import { useTranslations } from "next-intl";
 import MagneticButton from "@/components/MagneticButton";
 
+const VIDEO_END_SECONDS = 8;
+
 export default function HeroSection() {
   const ref = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const videoMobileRef = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    const desktop = videoRef.current;
-    if (desktop) { desktop.playbackRate = 0.6; desktop.play().catch(() => {}); }
-    const mobile = videoMobileRef.current;
-    if (mobile) { mobile.playbackRate = 0.4; mobile.play().catch(() => {}); }
-  }, []);
   const t = useTranslations("Hero");
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
 
-  const scrollY_img    = useTransform(scrollYProgress, [0, 1], ["0%", "20%"]);
-  const scrollScale    = useTransform(scrollYProgress, [0, 1], [1, 1.08]);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
+  const videoTime = useTransform(scrollYProgress, [0, 0.5], [0, VIDEO_END_SECONDS]);
+
   const contentOpacity = useTransform(scrollYProgress, [0, 0.6], [1, 0]);
-  const contentY       = useTransform(scrollYProgress, [0, 1], ["0%", "10%"]);
+
+  // 3-layer parallax: background slowest, video reference (no transform), content fastest
+  const bgY = useTransform(scrollYProgress, [0, 1], ["0%", "-12%"]);
+  const contentY = useTransform(scrollYProgress, [0, 1], ["0%", "-30%"]);
 
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
-  const imgParX = useSpring(useTransform(mouseX, [0, 1], [-12, 12]), { stiffness: 60, damping: 20 });
-  const imgParY = useSpring(useTransform(mouseY, [0, 1], [-8, 8]),   { stiffness: 60, damping: 20 });
 
   function onMouseMove(e: React.MouseEvent) {
     mouseX.set(e.clientX / window.innerWidth);
     mouseY.set(e.clientY / window.innerHeight);
   }
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const desktop = window.matchMedia("(min-width: 768px) and (hover: hover) and (pointer: fine)").matches;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const desktopVideo = videoRef.current;
+    const mobileVideo = videoMobileRef.current;
+
+    if (desktop && !reducedMotion && desktopVideo) {
+      // Scrub mode: pause the video, react to scroll
+      desktopVideo.pause();
+      desktopVideo.currentTime = 0;
+      const unsub = videoTime.on("change", (val) => {
+        if (Number.isFinite(val)) desktopVideo.currentTime = Math.max(0, Math.min(VIDEO_END_SECONDS, val));
+      });
+      return unsub;
+    }
+    // Mobile / reduced-motion: autoplay loop (existing behavior)
+    if (desktopVideo) { desktopVideo.playbackRate = 0.6; desktopVideo.play().catch(() => {}); }
+    if (mobileVideo) { mobileVideo.playbackRate = 0.4; mobileVideo.play().catch(() => {}); }
+  }, [videoTime]);
 
   const words = [t("line1"), t("line2"), t("line3"), t("line4")];
 
@@ -43,50 +61,36 @@ export default function HeroSection() {
       onMouseMove={onMouseMove}
       className="relative min-h-screen flex items-center justify-center overflow-hidden bg-[#fdf6ee]"
     >
-      {/* ── VIDEO BACKGROUND ── */}
+      {/* PARALLAX LAYER 1: BACKGROUND */}
+      <motion.div style={{ y: bgY }} className="absolute inset-0 pointer-events-none">
+        <div className="absolute inset-0 bg-gradient-to-b from-[#fdf6ee] via-transparent to-[#1c0f08]/20" />
+      </motion.div>
+
+      {/* PARALLAX LAYER 2: VIDEO */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        {/* Desktop */}
         <video
           ref={videoRef}
           src="/bg.mp4"
-          autoPlay
           muted
           playsInline
           className="hidden md:block absolute inset-0 w-full h-full"
           style={{ objectFit: "cover", objectPosition: "top center" }}
-          onTimeUpdate={(e) => {
-            if (e.currentTarget.currentTime >= 8) e.currentTarget.currentTime = 8;
-          }}
-          onEnded={(e) => {
-            const vid = e.currentTarget;
-            vid.currentTime = 0;
-            vid.play().catch(() => {});
-          }}
         />
-        {/* Mobile */}
         <video
           ref={videoMobileRef}
           src="/bg-mobile.mp4"
           autoPlay
           muted
           playsInline
+          loop
           className="block md:hidden absolute inset-0 w-full h-full"
           style={{ objectFit: "cover", objectPosition: "50% top" }}
-          onTimeUpdate={(e) => {
-            if (e.currentTarget.currentTime >= 8) e.currentTarget.currentTime = 8;
-          }}
-          onEnded={(e) => {
-            const vid = e.currentTarget;
-            vid.currentTime = 0;
-            vid.play().catch(() => {});
-          }}
         />
       </div>
 
-      {/* Ligne cuivrée en haut */}
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c4521a]/40 to-transparent" />
 
-      {/* ── CONTENT ── */}
+      {/* PARALLAX LAYER 3: CONTENT (fastest) */}
       <motion.div
         style={{ opacity: contentOpacity, y: contentY }}
         className="relative z-10 text-center px-4 max-w-5xl mx-auto"
