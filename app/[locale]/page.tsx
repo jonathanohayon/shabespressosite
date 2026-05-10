@@ -32,7 +32,7 @@ export default async function Home() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {features.map((f, i) => (
-              <AnimatedSection key={i} delay={i * 0.1}>
+              <AnimatedSection key={i} delay={i * 0.08} distance={40} blur={12} duration={0.7}>
                 <div className="card-luxury rounded-2xl p-6 h-full group hover:bg-white transition-all duration-300">
                   <div className="text-3xl mb-4 group-hover:scale-110 transition-transform duration-300 inline-block">
                     {f.icon}
