@@ -92,6 +92,7 @@ export default function ProductCard({ product, index = 0 }: { product: Product; 
               src={product.image}
               alt={product.name}
               fill
+              sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
               className={`object-cover transition-opacity duration-300 group-hover:scale-110 ${enabled3D && hovered ? "opacity-0" : "opacity-100"}`}
             />
             {enabled3D && (
