@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useContext, useReducer, ReactNode } from "react";
-import { Product } from "@/lib/products";
+import { createContext, useContext, useEffect, useReducer, useState, ReactNode } from "react";
+import { Product, products } from "@/lib/products";
 
 type CartItem = {
   product: Product;
@@ -16,7 +16,27 @@ type CartAction =
   | { type: "ADD"; product: Product }
   | { type: "REMOVE"; productId: string }
   | { type: "UPDATE_QTY"; productId: string; quantity: number }
-  | { type: "CLEAR" };
+  | { type: "CLEAR" }
+  | { type: "HYDRATE"; items: CartItem[] };
+
+const STORAGE_KEY = "shabespresso-cart-v1";
+
+// On ne stocke que {id, quantity} : les prix sont toujours relus depuis le catalogue.
+function loadStoredItems(): CartItem[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as { id: string; quantity: number }[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap(({ id, quantity }) => {
+      const product = products.find((p) => p.id === id);
+      const qty = Math.floor(Number(quantity));
+      return product && qty > 0 ? [{ product, quantity: qty }] : [];
+    });
+  } catch {
+    return [];
+  }
+}
 
 function cartReducer(state: CartState, action: CartAction): CartState {
   switch (action.type) {
@@ -44,6 +64,8 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       };
     case "CLEAR":
       return { items: [] };
+    case "HYDRATE":
+      return { items: action.items };
     default:
       return state;
   }
@@ -53,6 +75,8 @@ type CartContextType = {
   items: CartItem[];
   totalItems: number;
   totalPrice: number;
+  /** false tant que le panier n'a pas été relu depuis le navigateur */
+  hydrated: boolean;
   addItem: (product: Product) => void;
   removeItem: (productId: string) => void;
   updateQty: (productId: string, quantity: number) => void;
@@ -63,6 +87,24 @@ const CartContext = createContext<CartContextType | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(cartReducer, { items: [] });
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    dispatch({ type: "HYDRATE", items: loadStoredItems() });
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(state.items.map((i) => ({ id: i.product.id, quantity: i.quantity })))
+      );
+    } catch {
+      // stockage indisponible (navigation privée) : le panier reste en mémoire
+    }
+  }, [state.items, hydrated]);
 
   const totalItems = state.items.reduce((sum, i) => sum + i.quantity, 0);
   const totalPrice = state.items.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
@@ -73,6 +115,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         items: state.items,
         totalItems,
         totalPrice,
+        hydrated,
         addItem: (product) => dispatch({ type: "ADD", product }),
         removeItem: (productId) => dispatch({ type: "REMOVE", productId }),
         updateQty: (productId, quantity) => dispatch({ type: "UPDATE_QTY", productId, quantity }),
