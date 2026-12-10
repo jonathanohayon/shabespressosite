@@ -12,17 +12,17 @@ type Props = {
 
 export default function AnimatedSection({ children, className = "", delay = 0, direction = "up" }: Props) {
   const ref = useRef(null);
-  const isInView = useInView(ref, { once: true, margin: "-80px" });
+  const isInView = useInView(ref, { once: true, margin: "-40px" });
 
   const initial = {
-    up: { opacity: 0, y: 50, filter: "blur(4px)" },
-    left: { opacity: 0, x: -50, filter: "blur(4px)" },
-    right: { opacity: 0, x: 50, filter: "blur(4px)" },
+    up: { opacity: 0, y: 24 },
+    left: { opacity: 0, x: -24 },
+    right: { opacity: 0, x: 24 },
     none: { opacity: 0 },
   }[direction];
 
   const animate = isInView
-    ? { opacity: 1, y: 0, x: 0, filter: "blur(0px)" }
+    ? { opacity: 1, y: 0, x: 0 }
     : initial;
 
   return (
@@ -30,7 +30,7 @@ export default function AnimatedSection({ children, className = "", delay = 0, d
       ref={ref}
       initial={initial}
       animate={animate}
-      transition={{ duration: 0.8, delay, ease: [0.25, 0.46, 0.45, 0.94] }}
+      transition={{ duration: 0.4, delay, ease: [0.25, 0.46, 0.45, 0.94] }}
       className={className}
     >
       {children}
