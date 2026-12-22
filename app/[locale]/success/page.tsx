@@ -1,125 +1,102 @@
 "use client";
 
 import { Link } from "@/lib/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/context/CartContext";
 import { useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
-
-type Status = "verifying" | "ok" | "failed";
+import { confirmPayment, type SuccessScreen } from "@/lib/payment/checkout-client";
 
 export default function SuccessPage() {
   const { clearCart } = useCart();
   const t = useTranslations("Success");
-  const searchParams = useSearchParams();
-  const [status, setStatus] = useState<Status>("verifying");
-  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [screen, setScreen] = useState<SuccessScreen | null>(null);
+  const started = useRef(false);
+  const cleared = useRef(false);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.top && window.top !== window.self) {
+    // Hyp redirects inside the payment iframe: continue in the whole window.
+    if (window.top && window.top !== window.self) {
       window.top.location.href = window.location.href;
       return;
     }
+    if (started.current) return;
+    started.current = true;
+    // The raw query string: Hyp's signature depends on order and duplicates.
+    confirmPayment(window.location.search.slice(1), () => window.localStorage).then(
+      setScreen,
+    );
+  }, []);
 
-    const params: Record<string, string> = {};
-    searchParams.forEach((v, k) => (params[k] = v));
+  const confirmed = screen === "confirmed" || screen === "confirmed_follow_up";
+  useEffect(() => {
+    // Once only: clearCart is a new function after every cart change.
+    if (!confirmed || cleared.current) return;
+    cleared.current = true;
+    clearCart();
+  }, [confirmed, clearCart]);
 
-    if (Object.keys(params).length === 0) {
-      setStatus("ok");
-      clearCart();
-      return;
-    }
-
-    fetch("/api/hyp/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(params),
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.ok) {
-          setStatus("ok");
-          let pending: unknown = null;
-          try {
-            const raw = localStorage.getItem("shabespresso:pending-order");
-            if (raw) {
-              pending = JSON.parse(raw);
-              localStorage.removeItem("shabespresso:pending-order");
-            }
-          } catch {}
-          clearCart();
-          if (pending) {
-            const orderId = params.Order || params.OrderId || "";
-            const payload = JSON.stringify({ ...(pending as object), orderId });
-            fetch("/api/yeshinvoice/send", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: payload,
-            }).catch(() => {});
-            fetch("/api/email/order-confirmation", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: payload,
-            }).catch(() => {});
-          }
-        } else {
-          setStatus("failed");
-          setErrorCode(data.ccode ?? "unknown");
-        }
-      })
-      .catch(() => {
-        setStatus("failed");
-        setErrorCode("network");
-      });
-  }, [searchParams, clearCart]);
-
-  if (status === "verifying") {
+  if (screen === null) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-24 text-center">
         <div className="text-6xl mb-6 animate-pulse">⏳</div>
         <h1 className="font-[family-name:var(--font-playfair)] text-3xl font-bold text-[#1c0f08] mb-4">
-          Vérification du paiement…
+          {t("verifying")}
         </h1>
       </div>
     );
   }
 
-  if (status === "failed") {
-    return (
-      <div className="max-w-2xl mx-auto px-4 py-24 text-center">
-        <div className="text-6xl mb-6">❌</div>
-        <h1 className="font-[family-name:var(--font-playfair)] text-4xl font-bold text-[#1c0f08] mb-4">
-          Paiement non confirmé
-        </h1>
-        <p className="text-[#7a5c45] mb-2">
-          La signature Hyp n&apos;a pas pu être validée (code {errorCode}).
-        </p>
-        <p className="text-[#9a7255] text-sm mb-10">
-          Aucun débit n&apos;a été effectué si le code est différent de 0.
-        </p>
-        <Link
-          href="/cart"
-          className="btn-gold inline-block px-10 py-4 rounded-full text-sm tracking-widest uppercase"
-        >
-          Retour au panier
-        </Link>
-      </div>
-    );
-  }
+  const view = confirmed
+    ? {
+        icon: t("icon"),
+        title: t("title"),
+        // The usual text promises a confirmation e-mail, so it is not shown with
+        // the notice that something could not be sent.
+        desc: screen === "confirmed" ? t("desc") : t("followUp"),
+        hint: t("delivery"),
+        href: "/",
+        link: t("back"),
+      }
+    : screen === "not_completed"
+      ? {
+          icon: "❌",
+          title: t("notCompletedTitle"),
+          desc: t("notCompletedDesc"),
+          hint: t("notCompletedHint"),
+          href: "/cart",
+          link: t("backToCart"),
+        }
+      : screen === "not_confirmed"
+        ? {
+            icon: "❌",
+            title: t("notConfirmedTitle"),
+            desc: t("notConfirmedDesc"),
+            hint: t("notConfirmedHint"),
+            href: "/cart",
+            link: t("backToCart"),
+          }
+        : {
+            icon: "☕",
+            title: t("nothingTitle"),
+            desc: t("nothingDesc"),
+            hint: "",
+            href: "/",
+            link: t("back"),
+          };
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-24 text-center">
-      <div className="text-6xl mb-6">{t("icon")}</div>
+      <div className="text-6xl mb-6">{view.icon}</div>
       <h1 className="font-[family-name:var(--font-playfair)] text-4xl font-bold text-[#1c0f08] mb-4">
-        {t("title")}
+        {view.title}
       </h1>
-      <p className="text-[#7a5c45] mb-2">{t("desc")}</p>
-      <p className="text-[#9a7255] text-sm mb-10">{t("delivery")}</p>
+      <p className="text-[#7a5c45] mb-2">{view.desc}</p>
+      <p className="text-[#9a7255] text-sm mb-10">{view.hint}</p>
       <Link
-        href="/"
+        href={view.href}
         className="btn-gold inline-block px-10 py-4 rounded-full text-sm tracking-widest uppercase"
       >
-        {t("back")}
+        {view.link}
       </Link>
     </div>
   );

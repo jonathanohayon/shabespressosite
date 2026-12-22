@@ -119,7 +119,22 @@
     "title": "Commande confirmée !",
     "desc": "Merci pour votre achat. Vous recevrez un email de confirmation.",
     "delivery": "Livraison sous 5 jours en Israël · International calculé à la commande",
-    "back": "Retour à l'accueil"
+    "back": "Retour à l'accueil",
+    "verifying": "Vérification du paiement…",
+    "followUp": "Votre facture ou votre email de confirmation n'a pas pu être envoyé. Nous vous recontacterons pour vous le faire parvenir.",
+    "notCompletedTitle": "Paiement non finalisé",
+    "notCompletedDesc": "Le paiement n'est pas allé jusqu'au bout et la commande n'est pas enregistrée.",
+    "notCompletedHint": "Vous pouvez reprendre votre commande depuis le panier.",
+    "notConfirmedTitle": "Paiement non confirmé",
+    "notConfirmedDesc": "Nous n'avons pas pu vérifier votre paiement. Il est possible que votre carte ait été débitée.",
+    "notConfirmedHint": "Avant de payer à nouveau, vérifiez votre relevé bancaire ou contactez-nous.",
+    "nothingTitle": "Aucun paiement à confirmer",
+    "nothingDesc": "Cette page s'affiche après un paiement. Si vous venez de payer et la voyez, contactez-nous avant de payer à nouveau.",
+    "backToCart": "Retour au panier",
+    "payLoading": "Chargement du paiement sécurisé…",
+    "payUnavailable": "Le paiement est indisponible pour le moment. Réessayez dans quelques minutes.",
+    "payInvalid": "Vérifiez votre panier, votre adresse et le mode de livraison.",
+    "payFrameTitle": "Paiement sécurisé"
   },
   "Footer": {
     "tagline": "L'espresso d'exception pour votre Shabbat. Machines artisanales certifiées Kosher, fabriquées à Jérusalem.",
