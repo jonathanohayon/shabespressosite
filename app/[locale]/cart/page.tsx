@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useLocale, useTranslations } from "next-intl";
 import HypPayIframe from "@/components/HypPayIframe";
 import CountrySelect from "@/components/CountrySelect";
+import Price from "@/components/Price";
 import type { Customer, ShippingChoice } from "@/lib/hyp";
 import {
   PICKUP_CITIES,
@@ -20,7 +21,7 @@ type Step = "info" | "shipping" | "pay";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function CartPage() {
-  const { items, totalPrice, removeItem, updateQty } = useCart();
+  const { items, totalPrice, removeItem, updateQty, hydrated } = useCart();
   const t = useTranslations("Cart");
   const locale = useLocale();
 
@@ -85,6 +86,9 @@ export default function CartPage() {
       : shippingMethod === "home"
         ? { method: "home", cost: shippingCost }
         : null;
+
+  // Évite d'afficher « panier vide » avant la relecture du panier enregistré
+  if (!hydrated) return <div className="min-h-screen bg-white" />;
 
   if (items.length === 0) {
     return (
@@ -161,7 +165,7 @@ export default function CartPage() {
                 </div>
 
                 <div className="text-right min-w-[90px]">
-                  <p className="shimmer font-[family-name:var(--font-playfair)] font-bold text-xl">₪{product.price * quantity}</p>
+                  <p className="shimmer font-[family-name:var(--font-playfair)] font-bold text-xl"><Price amount={product.price * quantity} /></p>
                   {!itemsLocked && (
                     <button
                       onClick={() => removeItem(product.id)}
@@ -200,7 +204,7 @@ export default function CartPage() {
           <div className="flex justify-between items-center mb-8">
             <span className="text-[#1c0f08] font-bold text-lg">{t("total")}</span>
             <span className="shimmer font-[family-name:var(--font-playfair)] font-bold text-3xl">
-              ₪{grandTotal}
+              <Price amount={grandTotal} />
             </span>
           </div>
 

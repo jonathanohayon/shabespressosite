@@ -8,6 +8,7 @@ import { notFound } from "next/navigation";
 import ProductCarousel from "@/components/ProductCarousel";
 import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
+import Price from "@/components/Price";
 
 export default function ProductPage() {
   const params = useParams();
@@ -58,9 +59,9 @@ export default function ProductPage() {
                 {product.name}
               </h1>
               <div className="flex items-baseline gap-4">
-                <span className="shimmer font-[family-name:var(--font-playfair)] text-4xl font-bold">₪{product.price}</span>
+                <span className="shimmer font-[family-name:var(--font-playfair)] text-4xl font-bold"><Price amount={product.price} /></span>
                 {product.originalPrice > product.price && (
-                  <span className="text-[#9a7255] line-through text-xl">₪{product.originalPrice}</span>
+                  <span className="text-[#9a7255] line-through text-xl"><Price amount={product.originalPrice} /></span>
                 )}
               </div>
             </div>
