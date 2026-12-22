@@ -84,5 +84,16 @@
     "serviceTitle": "Livraison et garantie",
     "service": "Nous livrons en Israël en 5 jours environ, et aussi à l'international. Les machines sont garanties 12 mois.",
     "cta": "Voir les machines"
+  },
+  "PickupPoint": {
+    "title": "Points de retrait",
+    "metaTitle": "Points de retrait | Shabespresso",
+    "metaDescription": "Où retirer votre commande Shabespresso : adresses et horaires.",
+    "intro": "Le retrait est gratuit. Choisissez votre ville dans le panier.",
+    "address": "Adresse",
+    "hours": "Horaires",
+    "contact": "Contact",
+    "phone": "Téléphone",
+    "instructions": "Consignes"
   }
 }

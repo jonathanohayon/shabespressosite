@@ -5,7 +5,9 @@ import { useState } from "react";
 import type { SaveResult, SettingsSaveError, ShopSettings } from "@/lib/admin/types";
 import { NO_PICKUP_DETAILS } from "@/lib/catalog/base";
 import type { PickupPoint } from "@/lib/catalog/types";
+import { hasPartialText } from "@/lib/pickup";
 import { adminRequest, saveFailure } from "./api";
+import PickupFields from "./PickupFields";
 import Switch from "./Switch";
 
 const LANGUAGES = [
@@ -16,7 +18,7 @@ const LANGUAGES = [
 
 const ERRORS: Record<SettingsSaveError, string> = {
   invalid_delivery_fee: "Les frais de livraison doivent être des nombres entiers, 0 ou plus.",
-  invalid_pickup_point: "Chaque ville de retrait a besoin de son nom dans les trois langues.",
+  invalid_pickup_point: "Villes de retrait : le nom est obligatoire dans les trois langues, le téléphone ne contient que des chiffres (6 au moins).",
   invalid_order_copy_email: "L’adresse e-mail pour la copie des commandes n’est pas valide.",
   invalid_banner: "Un bandeau affiché a besoin de son texte dans les trois langues.",
 };
@@ -63,9 +65,14 @@ export default function SettingsForm({ settings }: { settings: ShopSettings }) {
       tipsEmail: settings.tipsEmail,
       reviewEmail: settings.reviewEmail,
     };
-    setBusy(true);
     setErrors([]);
     setDone(false);
+    const partial = cities.filter(hasPartialText).map((c) => c.name.fr || "Nouvelle ville");
+    if (partial.length > 0) {
+      setErrors([`${partial.join(", ")} : adresse, horaires et consignes se remplissent dans les trois langues, ou restent vides.`]);
+      return;
+    }
+    setBusy(true);
     const { status, data } = await adminRequest<SaveResult<ShopSettings, SettingsSaveError>>("settings", "PUT", next);
     setBusy(false);
     if (!data || !("ok" in data)) return setErrors([saveFailure(status)]);
@@ -110,6 +117,7 @@ export default function SettingsForm({ settings }: { settings: ShopSettings }) {
                   </label>
                 ))}
               </div>
+              <PickupFields city={city} languages={LANGUAGES} onChange={(change) => editCity(city.key, change)} />
               <div className="mt-2 flex items-center justify-between gap-4">
                 <Switch label="Proposée au client" checked={city.active} onChange={(active) => editCity(city.key, { active })} />
                 {city.added && (
