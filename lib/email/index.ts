@@ -24,7 +24,13 @@ export async function sendOrderEmail(
  * Resend sends an e-mail once per key, for 24 hours.
  */
 export async function sendEmail(
-  message: { to: string; subject: string; html: string },
+  message: {
+    to: string;
+    subject: string;
+    html: string;
+    replyTo?: string;
+    headers?: Record<string, string>;
+  },
   idempotencyKey: string,
 ): Promise<SendOutcome> {
   const apiKey = process.env.RESEND_API_KEY;

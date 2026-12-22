@@ -11,6 +11,8 @@ const FIELDS: Record<string, string> = {
   pickupPoints: "Villes de retrait",
   orderCopyEmail: "Copie des commandes",
   banner: "Bandeau",
+  tipsEmail: "E-mail de conseils",
+  reviewEmail: "E-mail de demande d’avis",
 };
 
 function describe(entry: AuditEntry, value: unknown): string {
@@ -40,6 +42,9 @@ function describe(entry: AuditEntry, value: unknown): string {
       const banner = value as ShopSettings["banner"];
       return banner.enabled ? `« ${banner.text.fr} »` : "masqué";
     }
+    case "tipsEmail":
+    case "reviewEmail":
+      return value ? "activé" : "désactivé";
     default:
       return "modifié";
   }

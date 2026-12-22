@@ -92,4 +92,22 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
         ADD CHECK (NOT marketing_accepted OR marketing_version IS NOT NULL);
     `,
   },
+  {
+    // One row per e-mail sent after a purchase; the token is its unsubscribe
+    // link. An address that opted out gets none, whatever it orders later.
+    id: "007-follow-ups",
+    sql: `
+      CREATE TABLE follow_ups (
+        order_id text NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+        kind text NOT NULL CHECK (kind IN ('tips', 'review')),
+        token uuid NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+        at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (order_id, kind)
+      );
+      CREATE TABLE email_opt_outs (
+        email text PRIMARY KEY,
+        at timestamptz NOT NULL DEFAULT now()
+      );
+    `,
+  },
 ];

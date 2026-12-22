@@ -9,7 +9,8 @@ import { getOrderCopyEmail } from "@/lib/catalog";
 import { shopDate } from "@/lib/catalog/dates";
 import { transaction } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
-import { escape, money } from "@/lib/email/render";
+import { escape } from "@/lib/email/layout";
+import { money } from "@/lib/email/render";
 import type { Customer } from "@/lib/hyp";
 
 /** Any fixed number, the same in every container. */
