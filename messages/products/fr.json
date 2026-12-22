@@ -27,12 +27,25 @@
     "tsomet_gauge": "Couvrir le manomètre avec le cache fourni.",
     "tsomet_idle": "Si vous ne comptez plus utiliser la machine pendant ce Shabbat et que le rangement ne l'exige pas, ne pas la démonter, la laver ni la remonter : ce serait préparer, pendant Shabbat, pour la semaine.",
     "tsomet_valid": "Approbation valable jusqu'au 31/01/2029.",
-    "metaTitle": "{name} : machine à espresso manuelle"
+    "metaTitle": "{name} : machine à espresso manuelle",
+    "certificate_link": "Détails du certificat"
   },
   "ProductsPage": {
     "title": "Nos machines",
     "subtitle": "Trois machines à espresso manuelles, sans électricité.",
     "metaTitle": "Machines à espresso manuelles | Shabespresso",
     "metaDescription": "Soprano, Tenor et Baryton : trois machines à espresso manuelles, sans électricité. Livraison en Israël et à l'international."
+  },
+  "SopranoGuide": {
+    "title": "Préparer un café avec la Soprano",
+    "warm": "Chauffez la machine : faites-la fonctionner une première fois avec de l'eau chaude seule, sans capsule.",
+    "capsule": "Placez la capsule dans le compartiment du bas, posez l'adaptateur dessus et appuyez fermement jusqu'au clic.",
+    "water": "Versez l'eau chaude dans le réservoir du haut, puis tournez la poignée de la pompe dans le sens des aiguilles d'une montre pour la déverrouiller.",
+    "pump": "Pompez 5 fois, attendez 10 secondes, puis continuez à pomper à un rythme régulier et modéré.",
+    "dose": "La Soprano utilise les capsules Nespresso Original. À la place d'une capsule, vous pouvez mettre 10 à 12 g de café moulu. Comptez 30 à 50 ml par tasse.",
+    "boxTitle": "Dans la boîte",
+    "machine": "La machine Soprano",
+    "manual": "Un mode d'emploi en anglais",
+    "hebrew": "Une page d'instructions en hébreu, avec le certificat de cacherout"
   }
 }

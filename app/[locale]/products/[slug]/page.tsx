@@ -7,6 +7,7 @@ import InstalmentsLine from "@/components/payment/InstalmentsLine";
 import PaymentMethods from "@/components/payment/PaymentMethods";
 import ProductPrice from "@/components/products/ProductPrice";
 import ShabbatUse from "@/components/products/ShabbatUse";
+import SopranoGuide from "@/components/products/SopranoGuide";
 import StickyBuyBar from "@/components/products/StickyBuyBar";
 import { Link } from "@/lib/navigation";
 import { getSellableProduct } from "@/lib/catalog";
@@ -116,6 +117,8 @@ export default async function ProductPage({ params }: Props) {
 
           <ShabbatUse tsometApproval={product.tsometApproval} />
         </div>
+
+        {slug === "soprano-shabespresso" && <SopranoGuide />}
       </div>
 
       <StickyBuyBar slug={slug} watchId={MAIN_BUTTON_ID} />
