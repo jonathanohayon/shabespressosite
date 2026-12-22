@@ -37,7 +37,7 @@ export default async function Hero() {
           <h1 className="hero-slide font-display text-4xl font-semibold leading-[1.12] text-balance text-paper sm:text-5xl lg:text-6xl">
             {t("title")}
           </h1>
-          <p className="hero-rise mt-3 max-w-md leading-relaxed text-line md:mt-5 md:text-lg" style={delay(1)}>
+          <p className="hero-rise mt-3 max-w-md leading-relaxed text-line max-lg:min-h-[3lh] md:mt-5 md:text-lg" style={delay(1)}>
             {t("text")}
           </p>
           <ul className="mt-3 max-w-md md:mt-6">
@@ -62,7 +62,12 @@ export default async function Hero() {
                     <span className="block font-semibold underline-offset-4 group-hover:underline">
                       {t(`highlights.${key}.title`)}
                     </span>
-                    <span className="block text-sm leading-snug text-balance text-line">{t(`highlights.${key}.text`)}</span>
+                    {/* Lines kept here and above on small screens: a late font must not move the photo. */}
+                    <span
+                      className={`block text-sm leading-snug text-balance text-line ${key === "shabbat" ? "" : "max-md:min-h-[2lh]"}`}
+                    >
+                      {t(`highlights.${key}.text`)}
+                    </span>
                   </span>
                 </a>
               </li>
