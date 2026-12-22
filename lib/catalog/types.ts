@@ -23,8 +23,8 @@ export type ProductOverride = {
 
 /**
  * A product at today's price. It is a `Product`, so existing components take it:
- * `price` is what the buyer pays, `originalPrice` is the struck-through price
- * when it is higher.
+ * `price` is what the buyer pays, `originalPrice` is the struck-through price,
+ * higher than `price` only while a sale runs.
  */
 export type SellableProduct = Product & {
   /** The price outside any sale. */
