@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
+import { PickupLink } from "@/components/pickup/PickupList";
 import { Link } from "@/lib/navigation";
 import { CONTACT_EMAIL, WHATSAPP_URL } from "@/components/info/contact";
 
@@ -37,6 +38,7 @@ export default async function Footer() {
               {links.map(({ href, label }) => (
                 <li key={href}><Link href={href} className={linkClass}>{label}</Link></li>
               ))}
+              {links === info && <li className="empty:hidden"><PickupLink className={linkClass} /></li>}
             </ul>
           </nav>
         ))}

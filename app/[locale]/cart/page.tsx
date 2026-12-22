@@ -12,6 +12,7 @@ import { pickLocale } from "@/config/locales";
 import { useCart } from "@/context/CartContext";
 import { useCatalog, useRefreshCatalog } from "@/context/CatalogContext";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
+import PickupDetails from "@/components/pickup/PickupDetails";
 import { Link } from "@/lib/navigation";
 import type { Refusal } from "@/lib/payment/checkout-client";
 
@@ -393,6 +394,10 @@ export default function CartPage() {
                           </option>
                         ))}
                       </select>
+                      <PickupDetails
+                        point={pickupPoints.find(({ id }) => id === pickupCity)}
+                        className="mt-3 rounded-lg border border-line bg-paper p-4"
+                      />
                     </div>
                   )}
                   <Choice
