@@ -242,7 +242,7 @@ export const products: Product[] = [
       fr: [
         { label: "Modèle", value: "SB1" },
         { label: "Poids", value: "5,5 kg" },
-        { label: "Dimensions", value: "20 × 33 × 43 cm" },
+        { label: "Dimensions", value: "14 × 30 × 36 cm" },
         { label: "Pression", value: "1–16 bars" },
         { label: "Capacité de la chambre", value: "80 ml" },
         { label: "Système", value: "Levier à main, 51 mm" },
@@ -250,7 +250,7 @@ export const products: Product[] = [
       en: [
         { label: "Model", value: "SB1" },
         { label: "Weight", value: "5.5 kg" },
-        { label: "Dimensions", value: "20 × 33 × 43 cm" },
+        { label: "Dimensions", value: "14 × 30 × 36 cm" },
         { label: "Pressure", value: "1–16 bar" },
         { label: "Chamber", value: "80 ml" },
         { label: "System", value: "Hand lever, 51 mm" },
@@ -258,7 +258,7 @@ export const products: Product[] = [
       he: [
         { label: "דגם", value: ltr("SB1") },
         { label: "משקל", value: "5.5 ק״ג" },
-        { label: "מידות", value: `${ltr("20 × 33 × 43")} ס״מ` },
+        { label: "מידות", value: `${ltr("14 × 30 × 36")} ס״מ` },
         { label: "לחץ", value: `${ltr("1–16")} בר` },
         { label: "נפח התא", value: "80 מ״ל" },
         { label: "מערכת", value: "ידית הפעלה, 51 מ״מ" },
