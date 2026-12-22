@@ -25,7 +25,7 @@ export type CreatePaymentRequest = {
    * never charged: the server's own amount is the only one sent to Hyp.
    */
   expectedTotal?: WholeShekels;
-  /** Next. Random id kept for the whole visit to the checkout; counts attempts. */
+  /** Random id kept until the order is paid, so that several links count as one attempt. */
   attemptId?: string;
 };
 
@@ -36,7 +36,6 @@ export type CreatePaymentReply = {
   subtotal: WholeShekels;
   shippingCost: WholeShekels;
   currency: "ILS";
-  orderToken: string;
 };
 
 export type CreatePaymentError =

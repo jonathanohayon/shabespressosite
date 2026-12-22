@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { fulfilOnce } from "@/lib/payment/fulfil";
-import { getPaidOrder, type PaymentError } from "@/lib/payment/paid-order";
+import { confirmOrder, type PaymentError } from "@/lib/orders/confirm";
 import { readJson } from "@/lib/payment/read-json";
 
 const STATUS: Record<PaymentError, number> = {
@@ -19,21 +18,12 @@ function refuse(error: PaymentError) {
 export async function POST(req: Request) {
   const body = await readJson(req);
   if (typeof body !== "object" || body === null) return refuse("invalid_request");
-  const { orderToken, query } = body as { orderToken?: unknown; query?: unknown };
-
   try {
-    const result = await getPaidOrder(orderToken, query);
-    if (!result.ok) return refuse(result.error);
-    const { id, shipping } = result.order;
-    const sent = await fulfilOnce(result.order);
-    return NextResponse.json({
-      ok: true,
-      orderId: id,
-      pickupCity: shipping.method === "pickup" ? shipping.pickupCity : null,
-      ...sent,
-    });
-  } catch {
-    console.error("[hyp] verify crashed (is HYP_KEY set?)");
+    const result = await confirmOrder((body as { query?: unknown }).query);
+    return result.ok ? NextResponse.json(result) : refuse(result.error);
+  } catch (error) {
+    // The code only: a database message can quote the customer's details.
+    console.error("[order] confirmation failed", { code: (error as { code?: string }).code });
     return refuse("verification_unavailable");
   }
 }

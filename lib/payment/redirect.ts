@@ -12,6 +12,8 @@ export type HypRedirect = {
   ccode: string;
   amountAgorot: number | null;
   order: string;
+  /** Hyp's own number for the transaction. */
+  id: string;
   /** Redirect parameters to append after ours, original order and encoding. */
   forwarded: string;
 };
@@ -63,13 +65,15 @@ export function parseRedirect(query: unknown): HypRedirect | null {
   const ccode = values.get("CCode");
   const amount = values.get("Amount");
   const order = values.get("Order");
-  if (!ccode || !amount || !order || !values.get("Id") || !values.get("Sign")) {
+  const id = values.get("Id");
+  if (!ccode || !amount || !order || !id || !values.get("Sign")) {
     return null;
   }
   return {
     ccode,
     amountAgorot: parseAgorot(amount),
     order,
+    id,
     forwarded: forwarded.join("&"),
   };
 }

@@ -15,4 +15,47 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
       CREATE INDEX admin_login_attempts_at ON admin_login_attempts (at);
     `,
   },
+  {
+    // `customer` is emptied after 30 days for orders that were never paid.
+    // `*_at` is the last change of the status next to it.
+    id: "002-orders",
+    sql: `
+      CREATE TABLE orders (
+        id text PRIMARY KEY,
+        attempt_id text NOT NULL,
+        status text NOT NULL DEFAULT 'created' CHECK (status IN ('created', 'paid', 'failed')),
+        locale text NOT NULL,
+        method text NOT NULL CHECK (method IN ('pickup', 'home')),
+        pickup_city text,
+        country text NOT NULL,
+        items jsonb NOT NULL,
+        subtotal_agorot integer NOT NULL CHECK (subtotal_agorot > 0),
+        shipping_agorot integer NOT NULL CHECK (shipping_agorot >= 0),
+        total_agorot integer NOT NULL CHECK (total_agorot = subtotal_agorot + shipping_agorot),
+        customer jsonb,
+        hyp_id text UNIQUE,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        paid_at timestamptz,
+        invoice text NOT NULL DEFAULT 'not_due'
+          CHECK (invoice IN ('not_due', 'pending', 'sent', 'failed', 'unknown')),
+        invoice_at timestamptz,
+        email text NOT NULL DEFAULT 'not_due'
+          CHECK (email IN ('not_due', 'pending', 'sent', 'failed', 'unknown')),
+        email_at timestamptz,
+        CHECK ((status = 'paid') = (paid_at IS NOT NULL))
+      );
+      CREATE INDEX orders_newest ON orders (created_at DESC, id DESC);
+      CREATE INDEX orders_paid_at ON orders (paid_at) WHERE status = 'paid';
+    `,
+  },
+  {
+    // One row at most. Sessions opened before this time are over.
+    id: "003-admin-sign-out",
+    sql: `
+      CREATE TABLE admin_sign_out (
+        only_row boolean PRIMARY KEY DEFAULT true CHECK (only_row),
+        at_ms bigint NOT NULL
+      );
+    `,
+  },
 ];

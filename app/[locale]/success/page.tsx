@@ -28,9 +28,7 @@ export default function SuccessPage() {
     if (started.current) return;
     started.current = true;
     // The raw query string: Hyp's signature depends on order and duplicates.
-    confirmPayment(window.location.search.slice(1), () => window.localStorage).then(
-      setResult,
-    );
+    confirmPayment(window.location.search.slice(1)).then(setResult);
   }, []);
 
   const confirmed = screen === "confirmed" || screen === "confirmed_follow_up";

@@ -46,15 +46,16 @@ export function newSession(config: AdminConfig, now = Date.now()) {
   return { value: `${expiresAt}.${signature}`, expiresAt: new Date(expiresAt) };
 }
 
-/** When the session ends, or null when the cookie does not open one. */
+/** Epoch milliseconds, or null when the cookie does not open a session. */
 export function readSession(
   cookie: string | undefined,
   config = adminConfig(),
   now = Date.now(),
-): Date | null {
+): { openedAt: number; expiresAt: number } | null {
   const parts = /^(\d{13})\.([\w-]{43})$/.exec(cookie ?? "");
   if (!config || !parts) return null;
   const [, expires, signature] = parts;
   if (!timingSafeEqual(sign(config, expires), Buffer.from(signature, "base64url"))) return null;
-  return Number(expires) > now ? new Date(Number(expires)) : null;
+  const expiresAt = Number(expires);
+  return expiresAt > now ? { openedAt: expiresAt - SESSION_MS, expiresAt } : null;
 }

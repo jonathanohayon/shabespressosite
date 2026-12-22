@@ -3,8 +3,9 @@ import en from "@/messages/en.json";
 import fr from "@/messages/fr.json";
 import he from "@/messages/he.json";
 import { createTranslator } from "next-intl";
-import { confirmPayment, handoverText, toCheckoutRequest } from "@/lib/payment/checkout-client";
-import { loadOrderToken, saveOrderToken } from "@/lib/payment/order-storage";
+import {
+  checkoutAttemptId, confirmPayment, handoverText, toCheckoutRequest,
+} from "@/lib/payment/checkout-client";
 import { buildOrderDraft } from "@/lib/payment/order";
 import { products } from "@/lib/products";
 import { customer } from "./helpers";
@@ -40,48 +41,58 @@ describe("checkout request", () => {
   });
 });
 
-describe("order storage", () => {
-  it("keeps orders apart and forgets old ones", () => {
-    const storage = memoryStorage();
-    saveOrderToken(storage, "A", "token-a", 0);
-    saveOrderToken(storage, "B", "token-b", 1000);
-    expect(loadOrderToken(storage, "A", 1000)).toBe("token-a");
-    expect(loadOrderToken(storage, "B", 1000)).toBe("token-b");
-    expect(loadOrderToken(storage, "A", 24 * 3600 * 1000)).toBeNull();
-    expect(loadOrderToken(storage, "toString", 1000)).toBeNull();
+const useStorage = (sessionStorage: unknown) => vi.stubGlobal("window", { sessionStorage });
+
+describe("checkout attempt", () => {
+  it("keeps one id until an order is paid", async () => {
+    useStorage(memoryStorage());
+    const id = checkoutAttemptId();
+    expect(id).toMatch(/^[\w-]{8,64}$/);
+    expect(checkoutAttemptId()).toBe(id);
+    const reply = (body: unknown) => vi.stubGlobal("fetch", async () => Response.json(body));
+    reply({ ok: false, error: "payment_not_completed" });
+    await confirmPayment("Order=A");
+    expect(checkoutAttemptId()).toBe(id);
+    reply({ ok: true });
+    await confirmPayment("Order=A");
+    expect(checkoutAttemptId()).not.toBe(id);
+  });
+
+  it("does without storage", async () => {
+    useStorage({ getItem() { throw new Error("blocked"); }, removeItem() { throw new Error("blocked"); } });
+    expect(checkoutAttemptId()).toBeUndefined();
+    vi.stubGlobal("fetch", async () => Response.json({ ok: true, invoice: "sent", email: "sent" }));
+    expect((await confirmPayment("Order=A")).screen).toBe("confirmed");
   });
 });
 
 describe("success page decision", () => {
   const query = "Id=1&CCode=0&Order=A&Fild1=a%20b&Sign=s";
-  let storage: Storage;
   let sent: unknown[];
   const answer = (reply: () => Response) =>
     vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
       sent.push(JSON.parse(String(init.body)));
       return reply();
     });
-  const ask = async (q = query) => (await confirmPayment(q, () => storage)).screen;
+  const ask = async (q = query) => (await confirmPayment(q)).screen;
 
   beforeEach(() => {
-    storage = memoryStorage();
-    saveOrderToken(storage, "A", "token-a");
+    useStorage(memoryStorage());
     sent = [];
   });
 
-  it("has nothing to confirm without parameters, token or storage", async () => {
+  it("has nothing to confirm without an order in the address", async () => {
     answer(() => Response.json({ ok: true }));
     expect(await ask("")).toBe("nothing_to_confirm");
-    expect(await ask("Order=other")).toBe("nothing_to_confirm");
-    expect(await confirmPayment(query, () => { throw new Error("blocked"); })).toEqual({ screen: "nothing_to_confirm" });
+    expect(await ask("CCode=0")).toBe("nothing_to_confirm");
     expect(sent).toEqual([]);
   });
 
   it("confirms only on ok: true and sends the raw query", async () => {
     answer(() => Response.json({ ok: true, invoice: "sent", email: "sent" }));
     expect(await ask()).toBe("confirmed");
-    expect(sent).toEqual([{ orderToken: "token-a", query }]);
-    answer(() => Response.json({ ok: true, invoice: "already", email: "already" }));
+    expect(sent).toEqual([{ query }]);
+    answer(() => Response.json({ ok: true, invoice: "pending", email: "pending" }));
     expect(await ask()).toBe("confirmed");
     answer(() => Response.json({ ok: "true" }));
     expect(await ask()).toBe("not_confirmed");
@@ -92,10 +103,12 @@ describe("success page decision", () => {
     expect(await ask()).toBe("confirmed_follow_up");
     answer(() => Response.json({ ok: true, invoice: "sent", email: "failed" }));
     expect(await ask()).toBe("confirmed_follow_up");
+    answer(() => Response.json({ ok: true, invoice: "unknown", email: "sent" }));
+    expect(await ask()).toBe("confirmed_follow_up");
   });
 
   it("names the pickup city for a pickup order only", async () => {
-    const full = () => confirmPayment(query, () => storage);
+    const full = () => confirmPayment(query);
     answer(() => Response.json({ ok: true, pickupCity: "Ashdod" }));
     expect(await full()).toEqual({ screen: "confirmed", pickupCity: "Ashdod" });
     for (const pickupCity of [null, "Nowhere"]) {
