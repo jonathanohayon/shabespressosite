@@ -36,16 +36,21 @@ export type Refusal =
   | { kind: "price_changed"; amount: number }
   | { kind: "unavailable"; productIds: string[] }
   | { kind: "invalid" }
+  /** This attempt was paid already, by any means. */
+  | { kind: "already_paid"; orderId: string }
   | { kind: "payment_unavailable" };
 
 /** `body` is null when the reply was not JSON, as from a server that is restarting. */
 export function readRefusal(status: number, body: unknown): Refusal {
-  const { error, amount, productIds } = (body ?? {}) as Record<string, unknown>;
+  const { error, amount, productIds, orderId } = (body ?? {}) as Record<string, unknown>;
   if (status === 409 && error === "price_changed" && typeof amount === "number") {
     return { kind: "price_changed", amount };
   }
   if (status === 409 && error === "unavailable" && Array.isArray(productIds)) {
     return { kind: "unavailable", productIds: productIds.filter((id) => typeof id === "string") };
+  }
+  if (status === 409 && error === "already_paid" && typeof orderId === "string") {
+    return { kind: "already_paid", orderId };
   }
   return { kind: status === 400 ? "invalid" : "payment_unavailable" };
 }

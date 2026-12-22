@@ -9,6 +9,7 @@ import Price from "@/components/Price";
 import Reassurance from "@/components/Reassurance";
 import CheckoutSteps from "@/components/payment/CheckoutSteps";
 import PaymentClosed from "@/components/payment/PaymentClosed";
+import AlreadyPaid from "@/components/payment/AlreadyPaid";
 import Choice from "@/components/payment/Choice";
 import PaymentMethods from "@/components/payment/PaymentMethods";
 import PayPalPayment, { type Means } from "@/components/payment/PayPalPayment";
@@ -21,7 +22,7 @@ import { homeDeliveryFee } from "@/lib/catalog/pricing";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
 import PickupDetails from "@/components/pickup/PickupDetails";
 import { Link } from "@/lib/navigation";
-import { toCheckoutRequest, type Refusal } from "@/lib/payment/checkout-client";
+import { forgetAttempt, toCheckoutRequest, type Refusal } from "@/lib/payment/checkout-client";
 
 type Step = "info" | "shipping" | "pay";
 type PayProps = ComponentProps<typeof HypPayIframe>;
@@ -197,7 +198,9 @@ export default function CartPage() {
   function refused(reason: Refusal) {
     // The page's own figures were out of date.
     if (reason.kind !== "payment_unavailable") void refreshCatalog();
-    if (reason.kind === "price_changed" || reason.kind === "unavailable") setRefusal(reason);
+    // The next purchase is another attempt.
+    if (reason.kind === "already_paid") forgetAttempt();
+    if (reason.kind !== "invalid" && reason.kind !== "payment_unavailable") setRefusal(reason);
   }
 
   function offSaleNames(reason: Refusal) {
@@ -495,13 +498,17 @@ export default function CartPage() {
                 </button>
               </div>
               {/* Hyp's page does not show the amount; on a wide screen the summary beside it does. */}
-              <p className="mb-2 flex items-baseline justify-between gap-4 rounded-lg bg-sand px-4 py-3 font-semibold lg:hidden">
-                {tp("toPay")}
-                <Price amount={total} className="text-3xl" />
-              </p>
+              {refusal?.kind !== "already_paid" && (
+                <p className="mb-2 flex items-baseline justify-between gap-4 rounded-lg bg-sand px-4 py-3 font-semibold lg:hidden">
+                  {tp("toPay")}
+                  <Price amount={total} className="text-3xl" />
+                </p>
+              )}
               {refusal ? (
                 <div role="alert" className="rounded-lg border border-line bg-paper p-6 text-center">
-                  {refusal.kind === "price_changed" ? (
+                  {refusal.kind === "already_paid" ? (
+                    <AlreadyPaid order={refusal.orderId} />
+                  ) : refusal.kind === "price_changed" ? (
                     <>
                       <p>{tp("priceChanged")}</p>
                       <Price amount={refusal.amount} className="mt-2 block text-3xl" />

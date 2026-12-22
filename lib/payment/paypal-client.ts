@@ -16,20 +16,11 @@ const post = (path: string, body: unknown) =>
     body: JSON.stringify(body),
   });
 
-/** The order is paid: the next purchase is another attempt. */
-function paidOrder(data: { error?: unknown; orderId?: unknown } | null): string | null {
-  if (data?.error !== "already_paid" || typeof data.orderId !== "string") return null;
-  forgetAttempt();
-  return data.orderId;
-}
-
 /** `request` is the body of a card payment too, so both means are priced and refused alike. */
-export async function createPayPalOrder(request: object): Promise<OpenPayment | { paid: string } | { refusal: Refusal }> {
+export async function createPayPalOrder(request: object): Promise<OpenPayment | { refusal: Refusal }> {
   try {
     const res = await post("create-order", request);
     const data = await res.json().catch(() => null);
-    const paid = paidOrder(data);
-    if (paid) return { paid };
     if (!res.ok) return { refusal: readRefusal(res.status, data) };
     if (typeof data?.paypalOrderId === "string" && typeof data.orderId === "string") {
       return { paypalOrderId: data.paypalOrderId, orderId: data.orderId };
@@ -49,8 +40,9 @@ export async function capturePayPal(paypalOrderId: string): Promise<Capture> {
       forgetAttempt();
       return { state: "paid", confirmation: readConfirmation(data) };
     }
-    const orderId = data?.ok === false && paidOrder(data);
-    if (orderId) return { state: "already_paid", orderId };
+    if (data?.ok === false && data.error === "already_paid" && typeof data.orderId === "string") {
+      return { state: "already_paid", orderId: data.orderId };
+    }
     if (data?.ok === false && (data.error === "declined" || data.error === "not_completed")) return { state: data.error };
   } catch {
     // The payment may have gone through all the same.

@@ -35,8 +35,6 @@ export default function PayPalPayment({ clientId, request, onRefused, means, onM
   const [notice, setNotice] = useState<Notice | null>(null);
   /** From the buyer's approval to a clear answer: no other means of payment on screen. */
   const [open, setOpen] = useState<OpenPayment | null>(openPayment);
-  /** Number of an order the shop already knows as paid. */
-  const [paidOrder, setPaidOrder] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   /** Reloaded on an unclear payment: no button until its end is known. */
   const [resumed, setResumed] = useState(open !== null);
@@ -70,7 +68,7 @@ export default function PayPalPayment({ clientId, request, onRefused, means, onM
     rememberOpenPayment(null);
     setOpen(null);
     if (result.state === "already_paid") {
-      setPaidOrder(result.orderId);
+      onRefused({ kind: "already_paid", orderId: result.orderId });
       return false;
     }
     setResumed(false);
@@ -97,10 +95,6 @@ export default function PayPalPayment({ clientId, request, onRefused, means, onM
             const result = body
               ? await createPayPalOrder({ ...body, attemptId: checkoutAttemptId() })
               : { refusal: { kind: "invalid" } as Refusal };
-            if ("paid" in result) {
-              setPaidOrder(result.paid);
-              throw new Error("already paid"); // closes PayPal's window, then onError
-            }
             if ("refusal" in result) {
               refuse(result.refusal);
               throw new Error("order refused"); // closes PayPal's window, then onError
@@ -130,9 +124,6 @@ export default function PayPalPayment({ clientId, request, onRefused, means, onM
     };
   }, [clientId, locale, resumed, asked]);
 
-  /** Nothing can be paid here any more, or not before a clear answer. */
-  const closed = open !== null || paidOrder !== null;
-
   return (
     <>
       {open && (
@@ -160,21 +151,7 @@ export default function PayPalPayment({ clientId, request, onRefused, means, onM
           )}
         </div>
       )}
-      {paidOrder && (
-        <div role="alert" className="mt-4 rounded-lg border border-line bg-paper p-6">
-          <p className="font-semibold">{t("alreadyPaidTitle")}</p>
-          <p className="mt-2">{t("alreadyPaidText", { order: paidOrder })}</p>
-          <a
-            href={`${WHATSAPP_URL}?text=${encodeURIComponent(t("alreadyPaidMessage", { order: paidOrder }))}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-primary mt-5 w-full sm:w-auto"
-          >
-            {t("write")}
-          </a>
-        </div>
-      )}
-      {!closed && (
+      {!open && (
         <fieldset className="mb-5 mt-4 space-y-3">
           <legend className="sr-only">{tp("methods")}</legend>
           <Choice name="payment-means" checked={means === "card"} onSelect={() => onMeans("card")} title={tp("card")} />
@@ -182,7 +159,7 @@ export default function PayPalPayment({ clientId, request, onRefused, means, onM
         </fieldset>
       )}
       {/* Hidden, not removed: after a refusal PayPal goes on in the same window. */}
-      <section aria-label="PayPal" hidden={closed || means !== "paypal"}>
+      <section aria-label="PayPal" hidden={open !== null || means !== "paypal"}>
         {/* Hyp's page is always opened first, and it does not tell the shop when it was paid. */}
         <p className="mb-4 text-sm">
           {t.rich("paidByCard", {
@@ -198,7 +175,7 @@ export default function PayPalPayment({ clientId, request, onRefused, means, onM
         <div ref={target} />
         <p role="status" className="mt-3 text-sm empty:hidden">{notice && t(notice)}</p>
       </section>
-      {!resumed && <div hidden={closed || means !== "card"}>{children}</div>}
+      {!resumed && <div hidden={open !== null || means !== "card"}>{children}</div>}
     </>
   );
 }
