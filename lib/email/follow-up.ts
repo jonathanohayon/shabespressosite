@@ -42,7 +42,7 @@ function tips(locale: Locale, productIds: string[]): string {
     paragraph(escape(home.faq.coffee.a)),
     // Conditions of a halachic approval: only for the machine that has it.
     ...(machines.some((machine) => machine.tsometApproval)
-      ? [heading(t.tsometTitle), list("ul", [site.tsomet_vessel, site.tsomet_gauge, site.tsomet_idle].map(escape))]
+      ? [heading(t.tsometTitle), list("ul", [site.tsomet_vessel, site.tsomet_idle].map(escape))]
       : []),
     ...(machines.length
       ? [
