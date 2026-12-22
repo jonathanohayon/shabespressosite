@@ -1,24 +1,44 @@
 "use client";
 
-import { useCart } from "@/context/CartContext";
-import { Link } from "@/lib/navigation";
 import Image from "next/image";
-import { useMemo, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { useLocale, useTranslations } from "next-intl";
-import HypPayIframe from "@/components/HypPayIframe";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import CountrySelect from "@/components/CountrySelect";
+import HypPayIframe from "@/components/HypPayIframe";
 import Price from "@/components/Price";
-import type { Customer, ShippingChoice } from "@/lib/hyp";
-import {
-  PICKUP_CITIES,
-  homeDeliveryCost,
-  type PickupCity,
-} from "@/config/shipping";
+import { PICKUP_CITIES, homeDeliveryCost, type PickupCity } from "@/config/shipping";
+import { useCart } from "@/context/CartContext";
+import { pickupCityLabel } from "@/lib/cities";
+import { Link } from "@/lib/navigation";
 
 type Step = "info" | "shipping" | "pay";
+type PayProps = ComponentProps<typeof HypPayIframe>;
+type Quote = Parameters<NonNullable<PayProps["onQuote"]>>[0];
 
+const STEPS: Step[] = ["info", "shipping", "pay"];
+const MAX_QTY = 99;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+type Info = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  zip: string;
+};
+type FieldName = keyof Info;
+
+const EMPTY_INFO: Info = {
+  firstName: "",
+  lastName: "",
+  email: "",
+  phone: "",
+  address: "",
+  city: "",
+  zip: "",
+};
 
 export default function CartPage() {
   const { items, totalPrice, removeItem, updateQty, hydrated } = useCart();
@@ -26,410 +46,442 @@ export default function CartPage() {
   const locale = useLocale();
 
   const [step, setStep] = useState<Step>("info");
-
-  const [info, setInfo] = useState({
-    firstName: "",
-    lastName: "",
-    email: "",
-    phone: "",
-    address: "",
-    city: "",
-    countryCode: "IL",
-    zip: "",
-  });
-  const isIsrael = info.countryCode === "IL";
-
-  const [shippingMethod, setShippingMethod] = useState<"pickup" | "home" | null>(null);
+  const [info, setInfo] = useState<Info>(EMPTY_INFO);
+  const [country, setCountry] = useState("IL");
+  const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({});
+  const [infoTried, setInfoTried] = useState(false);
+  const [method, setMethod] = useState<"pickup" | "home" | null>(null);
   const [pickupCity, setPickupCity] = useState<PickupCity | "">("");
+  const [shippingTried, setShippingTried] = useState(false);
+  const [quote, setQuote] = useState<Quote>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const firstRender = useRef(true);
 
-  const shippingCost = useMemo(() => {
-    if (shippingMethod === "pickup") return 0;
-    if (shippingMethod === "home") return homeDeliveryCost(isIsrael);
-    return 0;
-  }, [shippingMethod, isIsrael]);
+  const isIsrael = country === "IL";
 
-  const grandTotal = totalPrice + shippingCost;
+  // Move focus to the new step so keyboard and screen-reader users follow it.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    headingRef.current?.focus();
+    headingRef.current?.scrollIntoView({ block: "center" });
+  }, [step]);
 
-  const infoErrors = useMemo(() => {
-    const e: Record<string, string> = {};
-    const req = t("errorRequired");
-    if (!info.firstName.trim()) e.firstName = req;
-    if (!info.lastName.trim()) e.lastName = req;
-    if (!info.email.trim()) e.email = req;
-    else if (!EMAIL_RE.test(info.email)) e.email = t("errorEmail");
-    if (!info.phone.trim()) e.phone = req;
-    if (!info.address.trim()) e.address = req;
-    if (!info.city.trim()) e.city = req;
-    if (!info.countryCode) e.country = req;
+  const errors = useMemo(() => {
+    const e: Partial<Record<FieldName, string>> = {};
+    const required: FieldName[] = ["firstName", "lastName", "email", "phone", "address", "city"];
+    for (const name of required) if (!info[name].trim()) e[name] = t("errorRequired");
+    if (info.email.trim() && !EMAIL_RE.test(info.email.trim())) e.email = t("errorEmail");
     if (!isIsrael && !info.zip.trim()) e.zip = t("errorZipNonIL");
     return e;
   }, [info, isIsrael, t]);
+  const invalidFields = Object.keys(errors) as FieldName[];
 
-  const infoValid = Object.keys(infoErrors).length === 0;
-  const shippingValid =
-    shippingMethod === "home" || (shippingMethod === "pickup" && pickupCity !== "");
+  const shippingValid = method === "home" || (method === "pickup" && isIsrael && pickupCity !== "");
 
-  const customer: Customer = {
-    firstName: info.firstName.trim(),
-    lastName: info.lastName.trim(),
-    email: info.email.trim(),
-    phone: info.phone.trim(),
-    address: info.address.trim(),
-    city: info.city.trim(),
-    country: info.countryCode,
-    zip: info.zip.trim() || undefined,
-  };
+  // Memoised: a new object identity would restart the payment form.
+  const customer = useMemo<PayProps["customer"]>(
+    () => ({
+      firstName: info.firstName.trim(),
+      lastName: info.lastName.trim(),
+      email: info.email.trim(),
+      phone: info.phone.trim(),
+      address: info.address.trim(),
+      city: info.city.trim(),
+      country,
+      zip: info.zip.trim() || undefined,
+    }),
+    [info, country],
+  );
+  const shipping = useMemo<PayProps["shipping"] | null>(() => {
+    if (method === "home") return { method: "home" };
+    if (method === "pickup" && pickupCity) return { method: "pickup", pickupCity };
+    return null;
+  }, [method, pickupCity]);
 
-  const shippingChoice: ShippingChoice | null =
-    shippingMethod === "pickup" && pickupCity
-      ? { method: "pickup", pickupCity, cost: 0 }
-      : shippingMethod === "home"
-        ? { method: "home", cost: shippingCost }
-        : null;
-
-  // Évite d'afficher « panier vide » avant la relecture du panier enregistré
-  if (!hydrated) return <div className="min-h-screen bg-white" />;
+  // Wait for the saved cart, so "empty" never flashes before it loads.
+  if (!hydrated) return <div className="min-h-[70vh]" />;
 
   if (items.length === 0) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center pt-24">
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7 }}
-          className="text-center px-4"
-        >
-          <p className="text-6xl mb-8">☕</p>
-          <h1 className="font-[family-name:var(--font-playfair)] text-4xl font-bold text-[#1c0f08] mb-4">
-            {t("emptyTitle")}
-          </h1>
-          <p className="text-[#7a5c45] mb-10">{t("emptyDesc")}</p>
-          <Link href="/products" className="btn-gold inline-block px-10 py-4 rounded-full text-sm tracking-widest uppercase">
-            {t("seeMachines")}
-          </Link>
-        </motion.div>
+      <div className="container-page flex min-h-[60vh] flex-col items-center justify-center py-16 text-center">
+        <h1 className="font-display text-3xl font-bold md:text-4xl">{t("emptyTitle")}</h1>
+        <p className="mt-3 max-w-md text-muted">{t("emptyDesc")}</p>
+        <Link href="/products" className="btn-primary mt-8">
+          {t("seeMachines")}
+        </Link>
       </div>
     );
   }
 
-  const itemsLocked = step !== "info";
+  const setField = (name: FieldName, value: string) => setInfo((p) => ({ ...p, [name]: value }));
+
+  function changeCountry(code: string) {
+    setCountry(code);
+    if (code === "IL") setField("zip", "");
+    else if (method === "pickup") {
+      // Pickup only exists in Israel.
+      setMethod(null);
+      setPickupCity("");
+    }
+  }
+
+  function submitInfo(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (invalidFields.length > 0) {
+      setInfoTried(true);
+      e.currentTarget.querySelector<HTMLInputElement>(`[name="${invalidFields[0]}"]`)?.focus();
+      return;
+    }
+    setStep("shipping");
+  }
+
+  function submitShipping(e: React.FormEvent) {
+    e.preventDefault();
+    if (!shippingValid) {
+      setShippingTried(true);
+      return;
+    }
+    setQuote(null);
+    setStep("pay");
+  }
+
+  const locked = step !== "info";
+  const stepIndex = STEPS.indexOf(step);
+  const estimatedShipping = method === "home" ? homeDeliveryCost(isIsrael) : method === "pickup" ? 0 : null;
+  // At the payment step the server's figures replace the local estimate.
+  const serverQuote = step === "pay" ? quote : null;
+  const subtotal = serverQuote?.subtotal ?? totalPrice;
+  const shippingCost = serverQuote?.shippingCost ?? estimatedShipping;
+  const total = serverQuote?.amount ?? totalPrice + (estimatedShipping ?? 0);
+
+  const field = (name: FieldName, autoComplete: string, type = "text") => (
+    <Field
+      name={name}
+      type={type}
+      label={t(name === "email" ? "emailLabel" : name)}
+      autoComplete={autoComplete}
+      value={info[name]}
+      error={infoTried || touched[name] ? errors[name] : undefined}
+      onChange={(v) => setField(name, v)}
+      onBlur={() => setTouched((p) => ({ ...p, [name]: true }))}
+    />
+  );
 
   return (
-    <div className="min-h-screen bg-white pt-24">
-      <div className="max-w-4xl mx-auto px-6 py-16">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
-          <p className="text-[#c4521a] text-xs tracking-[0.3em] uppercase mb-3">{t("tag")}</p>
-          <h1 className="font-[family-name:var(--font-playfair)] text-4xl font-bold text-[#1c0f08] mb-12">
-            {t("title")}
-          </h1>
-        </motion.div>
+    <div className="container-page py-8 md:py-14">
+      <h1 className="font-display text-3xl font-bold md:text-4xl">{t("title")}</h1>
 
-        <div className="space-y-4 mb-10">
-          <AnimatePresence>
+      <ol className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        {STEPS.map((s, i) => (
+          <li
+            key={s}
+            aria-current={s === step ? "step" : undefined}
+            className={
+              i === stepIndex ? "font-semibold text-ink underline decoration-copper decoration-2 underline-offset-8" : "text-muted"
+            }
+          >
+            {i + 1}. {t(`step_${s}`)}
+          </li>
+        ))}
+      </ol>
+
+      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-10">
+        <section aria-label={t("summary")} className="card p-5 lg:order-2 lg:sticky lg:top-24">
+          <ul className="divide-y divide-line">
             {items.map(({ product, quantity }) => (
-              <motion.div
-                key={product.id}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20, height: 0 }}
-                transition={{ duration: 0.4 }}
-                className="card-luxury rounded-2xl p-6 flex items-center gap-6"
-              >
-                <div className="bg-[#faf7f4] rounded-xl w-20 h-20 relative flex-shrink-0 overflow-hidden border border-[rgba(196,82,26,0.08)]">
-                  <Image src={product.image} alt={product.name} fill className="object-cover" />
+              <li key={product.id} className="flex gap-4 py-4 first:pt-0">
+                <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-sand">
+                  <Image src={product.image} alt="" fill sizes="80px" className="object-cover" />
                 </div>
-
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-[family-name:var(--font-playfair)] font-bold text-[#1c0f08] text-lg truncate">
-                    {product.name}
-                  </h3>
-                  <p className="text-[#7a5c45] text-sm mt-1">₪{product.price} {t("perUnit")}</p>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={() => updateQty(product.id, quantity - 1)}
-                    disabled={itemsLocked}
-                    className="w-8 h-8 rounded-full border border-[rgba(196,82,26,0.2)] text-[#c4521a] flex items-center justify-center hover:bg-[#c4521a]/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    −
-                  </button>
-                  <span className="text-[#1c0f08] font-medium w-6 text-center">{quantity}</span>
-                  <button
-                    onClick={() => updateQty(product.id, quantity + 1)}
-                    disabled={itemsLocked}
-                    className="w-8 h-8 rounded-full border border-[rgba(196,82,26,0.2)] text-[#c4521a] flex items-center justify-center hover:bg-[#c4521a]/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    +
-                  </button>
-                </div>
-
-                <div className="text-right min-w-[90px]">
-                  <p className="shimmer font-[family-name:var(--font-playfair)] font-bold text-xl"><Price amount={product.price * quantity} /></p>
-                  {!itemsLocked && (
-                    <button
-                      onClick={() => removeItem(product.id)}
-                      className="text-xs text-[#9a7255] hover:text-red-400 mt-1 transition-colors"
-                    >
-                      {t("remove")}
-                    </button>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <h2 className="font-semibold leading-snug">
+                      <bdi>{product.name}</bdi>
+                    </h2>
+                    <Price amount={product.price * quantity} />
+                  </div>
+                  {locked ? (
+                    <p className="mt-1 text-sm text-muted">{t("qty", { count: quantity })}</p>
+                  ) : (
+                    <div className="mt-2 flex items-center justify-between gap-3">
+                      <div className="flex items-center rounded-lg border border-line">
+                        <button
+                          type="button"
+                          aria-label={t("decrease", { name: product.name })}
+                          disabled={quantity <= 1}
+                          onClick={() => updateQty(product.id, quantity - 1)}
+                          className="h-11 w-11 text-lg disabled:text-line"
+                        >
+                          −
+                        </button>
+                        <span aria-live="polite" className="w-7 text-center tabular-nums">
+                          {quantity}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={t("increase", { name: product.name })}
+                          disabled={quantity >= MAX_QTY}
+                          onClick={() => updateQty(product.id, quantity + 1)}
+                          className="h-11 w-11 text-lg disabled:text-line"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={t("removeItem", { name: product.name })}
+                        onClick={() => removeItem(product.id)}
+                        className="min-h-11 text-sm text-muted underline underline-offset-4 hover:text-ink"
+                      >
+                        {t("remove")}
+                      </button>
+                    </div>
                   )}
                 </div>
-              </motion.div>
+              </li>
             ))}
-          </AnimatePresence>
-        </div>
+          </ul>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.3 }}
-          className="card-luxury rounded-2xl p-8"
-        >
-          <div className="flex justify-between items-center mb-2">
-            <span className="text-[#7a5c45]">{t("subtotal")}</span>
-            <span className="text-[#1c0f08]">₪{totalPrice}</span>
-          </div>
-          {shippingChoice && (
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-[#7a5c45]">{t("shipping")}</span>
-              <span className="text-[#1c0f08]">
-                {shippingChoice.method === "pickup"
-                  ? t("pickupSummary", { city: shippingChoice.pickupCity })
-                  : t("homeSummary", { cost: shippingChoice.cost })}
-              </span>
+          <dl className="space-y-2 border-t border-line pt-4">
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">{t("subtotal")}</dt>
+              <dd><Price amount={subtotal} /></dd>
             </div>
-          )}
-          <div className="h-px bg-gradient-to-r from-transparent via-[#c4521a]/20 to-transparent my-6" />
-          <div className="flex justify-between items-center mb-8">
-            <span className="text-[#1c0f08] font-bold text-lg">{t("total")}</span>
-            <span className="shimmer font-[family-name:var(--font-playfair)] font-bold text-3xl">
-              <Price amount={grandTotal} />
-            </span>
-          </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">{t("shipping")}</dt>
+              <dd>
+                {shippingCost === null ? (
+                  <span className="text-muted">{t("shippingLater")}</span>
+                ) : shippingCost === 0 ? (
+                  t("free")
+                ) : (
+                  <Price amount={shippingCost} />
+                )}
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-4 border-t border-line pt-3 text-lg font-semibold">
+              <dt>{t("total")}</dt>
+              <dd><Price amount={total} className="text-2xl" /></dd>
+            </div>
+          </dl>
+        </section>
 
+        <div className="card p-5 md:p-8 lg:order-1">
           {step === "info" && (
-            <div className="space-y-4">
-              <h2 className="font-[family-name:var(--font-playfair)] text-2xl font-bold text-[#1c0f08] mb-4">
+            <form onSubmit={submitInfo} noValidate>
+              <h2 ref={headingRef} tabIndex={-1} className="font-display text-2xl font-bold outline-none">
                 {t("yourInfo")}
               </h2>
-              <div className="grid grid-cols-2 gap-3">
-                <Field
-                  label={t("firstName")}
-                  value={info.firstName}
-                  onChange={(v) => setInfo({ ...info, firstName: v })}
-                  error={infoErrors.firstName}
-                  required
-                />
-                <Field
-                  label={t("lastName")}
-                  value={info.lastName}
-                  onChange={(v) => setInfo({ ...info, lastName: v })}
-                  error={infoErrors.lastName}
-                  required
-                />
-              </div>
-              <Field
-                label={t("emailLabel")}
-                type="email"
-                value={info.email}
-                onChange={(v) => setInfo({ ...info, email: v })}
-                error={infoErrors.email}
-                required
-              />
-              <Field
-                label={t("phone")}
-                type="tel"
-                value={info.phone}
-                onChange={(v) => setInfo({ ...info, phone: v })}
-                error={infoErrors.phone}
-                required
-              />
-              <Field
-                label={t("address")}
-                value={info.address}
-                onChange={(v) => setInfo({ ...info, address: v })}
-                error={infoErrors.address}
-                required
-              />
-              <div className="grid grid-cols-2 gap-3">
-                <Field
-                  label={t("city")}
-                  value={info.city}
-                  onChange={(v) => setInfo({ ...info, city: v })}
-                  error={infoErrors.city}
-                  required
-                />
+              <div className="mt-6 grid gap-x-4 gap-y-5 sm:grid-cols-2">
+                {field("firstName", "given-name")}
+                {field("lastName", "family-name")}
+                {field("email", "email", "email")}
+                {field("phone", "tel", "tel")}
+                <div className="sm:col-span-2">{field("address", "street-address")}</div>
+                {field("city", "address-level2")}
                 <CountrySelect
                   locale={locale}
-                  value={info.countryCode}
-                  onChange={(code) =>
-                    setInfo({
-                      ...info,
-                      countryCode: code,
-                      zip: code === "IL" ? "" : info.zip,
-                    })
-                  }
+                  label={t("country")}
+                  value={country}
+                  onChange={changeCountry}
                 />
+                {!isIsrael && field("zip", "postal-code")}
               </div>
-              {!isIsrael && (
-                <Field
-                  label={t("zip")}
-                  value={info.zip}
-                  onChange={(v) => setInfo({ ...info, zip: v })}
-                  error={infoErrors.zip}
-                  required
-                />
+              {infoTried && invalidFields.length > 0 && (
+                <p role="alert" className="mt-5 text-sm text-danger">
+                  {t("missing", {
+                    fields: invalidFields.map((n) => t(n === "email" ? "emailLabel" : n)).join(", "),
+                  })}
+                </p>
               )}
-
-              <button
-                onClick={() => setStep("shipping")}
-                disabled={!infoValid}
-                className="w-full py-3 rounded-full text-xs tracking-widest uppercase font-bold btn-gold disabled:opacity-50 disabled:cursor-not-allowed mt-4"
-              >
+              <button type="submit" className="btn-primary mt-6 w-full">
                 {t("nextShipping")}
+                <Arrow />
               </button>
-            </div>
+            </form>
           )}
 
           {step === "shipping" && (
-            <div className="space-y-4">
-              <h2 className="font-[family-name:var(--font-playfair)] text-2xl font-bold text-[#1c0f08] mb-4">
-                {t("shippingMode")}
-              </h2>
-
-              {isIsrael && (
-                <div
-                  className={`p-5 rounded-2xl border transition ${
-                    shippingMethod === "pickup"
-                      ? "border-[#c4521a] bg-[#c4521a]/5"
-                      : "border-[rgba(196,82,26,0.2)] hover:border-[#c4521a]/50"
-                  }`}
-                >
-                  <div
-                    className="flex justify-between items-start cursor-pointer"
-                    onClick={() => setShippingMethod("pickup")}
-                  >
-                    <p className="font-bold text-[#1c0f08]">{t("pickup")}</p>
-                    <span className="text-[#c4521a] font-bold">{t("free")}</span>
-                  </div>
-                  <select
-                    value={pickupCity}
-                    onChange={(e) => {
-                      setPickupCity(e.target.value as PickupCity);
-                      setShippingMethod("pickup");
-                    }}
-                    onClick={(e) => e.stopPropagation()}
-                    className="mt-3 w-full px-4 py-2 rounded-xl border border-[rgba(196,82,26,0.2)] bg-white text-[#1c0f08] focus:outline-none focus:border-[#c4521a]"
-                  >
-                    <option value="">{t("selectCity")}</option>
-                    {PICKUP_CITIES.map((city) => (
-                      <option key={city} value={city}>
-                        {city}
-                      </option>
-                    ))}
-                  </select>
+            <form onSubmit={submitShipping}>
+              <fieldset>
+                <legend className="contents">
+                  <h2 ref={headingRef} tabIndex={-1} className="font-display text-2xl font-bold outline-none">
+                    {t("shippingMode")}
+                  </h2>
+                </legend>
+                <div className="mt-6 space-y-3">
+                  {isIsrael && (
+                    <Choice
+                      checked={method === "pickup"}
+                      onSelect={() => setMethod("pickup")}
+                      title={t("pickup")}
+                      detail={PICKUP_CITIES.map((c) => pickupCityLabel(c, locale)).join(" · ")}
+                      price={t("free")}
+                    />
+                  )}
+                  {isIsrael && method === "pickup" && (
+                    <div>
+                      <label htmlFor="pickup-city" className="mb-1.5 block text-sm font-medium">
+                        {t("pickupCity")}
+                      </label>
+                      <select
+                        id="pickup-city"
+                        value={pickupCity}
+                        onChange={(e) => setPickupCity(e.target.value as PickupCity | "")}
+                        className="h-12 w-full rounded-lg border border-line bg-surface px-3 text-base"
+                      >
+                        <option value="">{t("selectCity")}</option>
+                        {PICKUP_CITIES.map((c) => (
+                          <option key={c} value={c}>
+                            {pickupCityLabel(c, locale)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  <Choice
+                    checked={method === "home"}
+                    onSelect={() => setMethod("home")}
+                    title={t("homeDelivery")}
+                    detail={isIsrael ? t("inIsrael") : t("outsideIsrael")}
+                    price={<Price amount={homeDeliveryCost(isIsrael)} />}
+                  />
                 </div>
+              </fieldset>
+              {shippingTried && !shippingValid && (
+                <p role="alert" className="mt-5 text-sm text-danger">
+                  {method === "pickup" ? t("missingCity") : t("missingMethod")}
+                </p>
               )}
-
-              <div
-                className={`p-5 rounded-2xl border cursor-pointer transition ${
-                  shippingMethod === "home"
-                    ? "border-[#c4521a] bg-[#c4521a]/5"
-                    : "border-[rgba(196,82,26,0.2)] hover:border-[#c4521a]/50"
-                }`}
-                onClick={() => setShippingMethod("home")}
-              >
-                <div className="flex justify-between items-start">
-                  <div>
-                    <p className="font-bold text-[#1c0f08]">{t("homeDelivery")}</p>
-                    <p className="text-[#7a5c45] text-sm">
-                      {isIsrael ? t("inIsrael") : t("outsideIsrael")}
-                    </p>
-                  </div>
-                  <span className="text-[#c4521a] font-bold">
-                    ₪{homeDeliveryCost(isIsrael)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex gap-3 pt-4">
-                <button
-                  onClick={() => setStep("info")}
-                  className="px-6 py-3 rounded-full text-xs tracking-widest uppercase font-bold border border-[rgba(196,82,26,0.3)] text-[#c4521a] hover:bg-[#c4521a]/5 transition"
-                >
+              <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
+                <button type="button" onClick={() => setStep("info")} className="btn-secondary">
                   {t("back")}
                 </button>
-                <button
-                  onClick={() => setStep("pay")}
-                  disabled={!shippingValid}
-                  className="flex-1 py-3 rounded-full text-xs tracking-widest uppercase font-bold btn-gold disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {t("payAmount", { amount: grandTotal })}
+                <button type="submit" className="btn-primary flex-1">
+                  {t("nextPay")}
+                  <Arrow />
                 </button>
               </div>
-            </div>
+            </form>
           )}
 
-          {step === "pay" && shippingChoice && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between mb-2">
-                <h2 className="font-[family-name:var(--font-playfair)] text-2xl font-bold text-[#1c0f08]">
+          {step === "pay" && shipping && (
+            <div>
+              <div className="mb-5 flex items-center justify-between gap-4">
+                <h2 ref={headingRef} tabIndex={-1} className="font-display text-2xl font-bold outline-none">
                   {t("securePayment")}
                 </h2>
                 <button
+                  type="button"
                   onClick={() => setStep("shipping")}
-                  className="text-xs text-[#c4521a] hover:underline"
+                  className="min-h-11 text-sm text-copper underline underline-offset-4"
                 >
                   {t("edit")}
                 </button>
               </div>
-              <p className="text-[#9a7255] text-xs tracking-wide mb-4">
-                {t("paymentMethods")}
-              </p>
-              <HypPayIframe total={grandTotal} customer={customer} shipping={shippingChoice} />
+              <HypPayIframe customer={customer} shipping={shipping} onQuote={setQuote} />
             </div>
           )}
-        </motion.div>
+        </div>
       </div>
     </div>
   );
 }
 
+function Arrow() {
+  return (
+    <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flip-rtl">
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+function Choice({
+  checked,
+  onSelect,
+  title,
+  detail,
+  price,
+}: {
+  checked: boolean;
+  onSelect: () => void;
+  title: string;
+  detail: string;
+  price: React.ReactNode;
+}) {
+  return (
+    <label
+      className={`flex cursor-pointer items-center gap-4 rounded-lg border p-4 ${
+        checked ? "border-copper bg-paper" : "border-line hover:border-muted"
+      }`}
+    >
+      <input
+        type="radio"
+        name="shipping-method"
+        checked={checked}
+        onChange={onSelect}
+        className="h-5 w-5 shrink-0 accent-copper"
+      />
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{title}</span>
+        <span className="block text-sm text-muted">{detail}</span>
+      </span>
+      <span className="font-semibold">{price}</span>
+    </label>
+  );
+}
+
 function Field({
+  name,
   label,
   value,
   onChange,
+  onBlur,
   error,
-  type = "text",
-  required = false,
+  type,
+  autoComplete,
 }: {
+  name: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
+  onBlur: () => void;
   error?: string;
-  type?: string;
-  required?: boolean;
+  type: string;
+  autoComplete: string;
 }) {
-  const [touched, setTouched] = useState(false);
-  const showError = touched && !!error;
+  const id = `checkout-${name}`;
+  // Emails and phone numbers read left to right, in Hebrew too.
+  const ltr = type === "email" || type === "tel";
   return (
     <div>
-      <label className="block text-xs uppercase tracking-widest text-[#7a5c45] mb-2">
-        {label} {required && <span className="text-[#c4521a]">*</span>}
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-ink">
+        {label}
       </label>
       <input
+        id={id}
+        name={name}
         type={type}
+        required
+        autoComplete={autoComplete}
+        dir={ltr ? "ltr" : undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        onBlur={() => setTouched(true)}
-        className={`w-full px-4 py-3 rounded-xl border bg-white text-[#1c0f08] focus:outline-none ${
-          showError
-            ? "border-red-400 focus:border-red-500"
-            : "border-[rgba(196,82,26,0.2)] focus:border-[#c4521a]"
-        }`}
+        onBlur={onBlur}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className={`h-12 w-full rounded-lg border bg-surface px-3 text-base text-ink ${
+          ltr ? "rtl:text-right" : ""
+        } ${error ? "border-danger" : "border-line"}`}
       />
-      {showError && <p className="text-red-500 text-xs mt-1">{error}</p>}
+      {error && (
+        <p id={`${id}-error`} className="mt-1 text-sm text-danger">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

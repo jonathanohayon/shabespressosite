@@ -1,6 +1,5 @@
 /**
- * Email copy in fr/en/he. Single source used by the production sender
- * and the preview route — change a phrase here, both stay in sync.
+ * Email copy in fr/en/he, used by the order-confirmation renderer.
  */
 
 import type { Locale } from "@/config/locales";
