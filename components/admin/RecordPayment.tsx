@@ -8,14 +8,16 @@ import ConfirmDialog from "./ConfirmDialog";
 import { formatMoney } from "./format";
 import { needsAttention } from "./labels";
 
-type Props = { order: Pick<OrderSummary, "id" | "total" | "customerName"> };
+type Props = {
+  /** Without a customer, the details were deleted: nothing can be sent. */
+  order: Pick<OrderSummary, "id" | "total" | "customerName">;
+};
 
 const ERRORS: Record<Extract<RecordPaymentResult, { ok: false }>["error"], string> = {
   not_found: "Cette commande n’existe plus. Rien n’a été enregistré.",
   already_paid: "Cette commande est déjà payée. Rechargez la page.",
   invalid_transaction: "Ce numéro n’est pas valable : il ne contient que des chiffres.",
   transaction_used: "Ce numéro de transaction appartient déjà à une autre commande. Rien n’a été enregistré.",
-  customer_deleted: "Les coordonnées du client ont été supprimées. Rien n’a été enregistré.",
 };
 
 /** For a buyer who paid at Hyp but never came back to the site. Nobody checks it but the admin. */
@@ -23,6 +25,7 @@ export default function RecordPayment({ order }: Props) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [number, setNumber] = useState("");
+  const [sendDocuments, setSendDocuments] = useState(order.customerName !== null);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -46,7 +49,7 @@ export default function RecordPayment({ order }: Props) {
     const { status, data } = await adminRequest<RecordPaymentResult>(
       `orders/${encodeURIComponent(order.id)}/payment`,
       "POST",
-      { transactionId },
+      { transactionId, sendDocuments },
     );
     setBusy(false);
     setAsking(false);
@@ -58,7 +61,9 @@ export default function RecordPayment({ order }: Props) {
       setDone(
         failed
           ? "Paiement enregistré, mais un envoi au client n’a pas abouti. Rechargez la page et regardez « Envois au client »."
-          : "Paiement enregistré.",
+          : sendDocuments
+            ? "Paiement enregistré. La facture et l’e-mail sont partis."
+            : "Paiement enregistré, sans facture ni e-mail.",
       );
     }
     router.refresh();
@@ -72,9 +77,18 @@ export default function RecordPayment({ order }: Props) {
       ) : (
         <form onSubmit={ask} noValidate className="mt-3">
           <p className="text-sm text-muted">
-            Le site n’a pas reçu la confirmation. Si Hyp montre un paiement réussi pour cette commande, enregistrez-le ici : la
-            facture et l’e-mail partent aussitôt au client.
+            Le site n’a pas reçu la confirmation. Si Hyp montre un paiement réussi pour cette commande, enregistrez-le ici.
           </p>
+          <dl className="mt-4 space-y-1 rounded-lg border border-line p-3 text-sm">
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Commande</dt>
+              <dd className="font-semibold">{order.id}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Montant à retrouver dans Hyp</dt>
+              <dd className="font-semibold tabular-nums">{amount}</dd>
+            </div>
+          </dl>
           <label htmlFor="transaction" className="mt-4 block text-sm font-semibold">Numéro de transaction Hyp</label>
           <input
             ref={inputRef}
@@ -91,6 +105,22 @@ export default function RecordPayment({ order }: Props) {
             className="field mt-1 w-full"
           />
           <p id="transaction-error" role="alert" className="mt-2 text-sm text-danger empty:hidden">{error}</p>
+          {order.customerName === null ? (
+            <p className="mt-4 text-sm text-muted">Sans facture ni e-mail : les coordonnées du client ont été supprimées.</p>
+          ) : (
+            <label className="mt-4 flex cursor-pointer items-start gap-3 py-1 text-sm">
+            <input
+              type="checkbox"
+              checked={sendDocuments}
+              onChange={(e) => setSendDocuments(e.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 accent-copper"
+            />
+            <span>
+              Créer la facture et envoyer l’e-mail
+              <span className="block text-muted">Décochez si vous allez rembourser ce paiement.</span>
+            </span>
+          </label>
+          )}
           <button type="submit" className="btn btn-quiet mt-4" disabled={busy}>Enregistrer le paiement</button>
         </form>
       )}
@@ -109,7 +139,9 @@ export default function RecordPayment({ order }: Props) {
             <li>porter le numéro de commande <strong>{order.id}</strong>.</li>
           </ul>
           <p>
-            La facture et l’e-mail de confirmation partent aussitôt{order.customerName && ` à ${order.customerName}`}.{" "}
+            {sendDocuments
+              ? `La facture et l’e-mail de confirmation partent aussitôt${order.customerName ? ` à ${order.customerName}` : ""}.`
+              : "Aucune facture ne sera créée et le client ne recevra aucun e-mail."}{" "}
             <strong>Vous ne pourrez pas revenir en arrière ici.</strong>
           </p>
         </ConfirmDialog>

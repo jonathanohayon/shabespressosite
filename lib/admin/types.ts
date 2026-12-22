@@ -103,8 +103,9 @@ export type OrderStatus = "created" | "paid" | "failed";
 /**
  * `failed`: refused for certain, safe to retry.
  * `unknown`: no answer came back, it may have been sent.
+ * `skipped`: the admin recorded the payment and chose to send nothing.
  */
-export type DeliveryStatus = "not_due" | "pending" | SendOutcome;
+export type DeliveryStatus = "not_due" | "pending" | "skipped" | SendOutcome;
 
 export type OrderSummary = {
   id: string;
@@ -171,12 +172,14 @@ export type CancelResult =
 export type RecordPaymentRequest = {
   /** Hyp's number for the transaction, digits only. */
   transactionId: string;
+  /** false = no invoice and no e-mail, for a payment about to be refunded. */
+  sendDocuments: boolean;
 };
 
 /** Sends the invoice and the confirmation at once. Cannot be undone from the admin. */
 export type RecordPaymentResult =
   | { ok: true; invoice: DeliveryStatus; email: DeliveryStatus }
-  | { ok: false; error: "not_found" | "already_paid" | "invalid_transaction" | "transaction_used" | "customer_deleted" };
+  | { ok: false; error: "not_found" | "already_paid" | "invalid_transaction" | "transaction_used" };
 
 /* ---------- dashboard ---------- */
 

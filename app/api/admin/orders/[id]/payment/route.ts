@@ -7,11 +7,11 @@ type Context = { params: Promise<{ id: string }> };
 const STATUS = { not_found: 404, invalid_transaction: 400 } as const;
 
 export const POST = adminRoute<Context>(async (req, { params }) => {
-  const { transactionId } = ((await readJson(req, 1_000)) ?? {}) as Record<string, unknown>;
-  if (typeof transactionId !== "string") return adminJson({ error: "invalid_request" }, 400);
+  const { transactionId, sendDocuments } = ((await readJson(req, 1_000)) ?? {}) as Record<string, unknown>;
+  if (typeof transactionId !== "string" || typeof sendDocuments !== "boolean") return adminJson({ error: "invalid_request" }, 400);
 
   const admin = await getAdminService();
-  const result = await admin.recordPayment((await params).id, { transactionId });
+  const result = await admin.recordPayment((await params).id, { transactionId, sendDocuments });
   if (result.ok) return adminJson(result);
   return adminJson(result, STATUS[result.error as keyof typeof STATUS] ?? 409);
 });

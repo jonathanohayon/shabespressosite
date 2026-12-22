@@ -170,7 +170,7 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       }
       return { ok: true, cancelledAt: order.cancelledAt };
     },
-    async recordPayment(orderId, { transactionId }) {
+    async recordPayment(orderId, { transactionId, sendDocuments }) {
       const order = orders.find((o) => o.id === orderId);
       if (!order) return { ok: false, error: "not_found" };
       if (order.status === "paid") return { ok: false, error: "already_paid" };
@@ -179,8 +179,8 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       record(`order:${orderId}`, { paid: false }, { paid: true });
       order.status = "paid";
       order.paidAt = clock().toISOString();
-      order.invoice = "sent";
-      order.email = transactionId === "222" ? "failed" : "sent";
+      order.invoice = sendDocuments ? "sent" : "skipped";
+      order.email = !sendDocuments ? "skipped" : transactionId === "222" ? "failed" : "sent";
       return { ok: true, invoice: order.invoice, email: order.email };
     },
     async getStats(range) {

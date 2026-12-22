@@ -97,7 +97,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               {METHOD_NAMES[order.method]}{city && ` : ${city}`} · Langue : {LOCALE_NAMES[order.locale]}
             </p>
           </section>
-          {order.status !== "paid" && customer && (
+          {order.status !== "paid" && (
             <RecordPayment order={{ id: order.id, total: order.total, customerName: order.customerName }} />
           )}
           {order.status === "paid" && <CancelOrder orderId={order.id} cancelled={order.cancelledAt !== null} />}
