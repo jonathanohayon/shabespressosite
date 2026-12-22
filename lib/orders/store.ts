@@ -27,7 +27,7 @@ export type StoredOrder = Omit<Order, "customer"> & {
   email: DeliveryStatus;
 };
 
-type Row = {
+export type OrderRow = {
   id: string;
   status: OrderStatus;
   locale: Locale;
@@ -53,11 +53,11 @@ const current = (what: "invoice" | "email") =>
   `CASE WHEN ${what} = 'pending' AND ${what}_at < now() - interval '5 minutes'
         THEN 'unknown' ELSE ${what} END`;
 
-const COLUMNS = `id, status, locale, method, pickup_city, country, items, subtotal_agorot,
+export const ORDER_COLUMNS = `id, status, locale, method, pickup_city, country, items, subtotal_agorot,
   shipping_agorot, total_agorot, customer, created_at, paid_at,
   ${current("invoice")} AS invoice, ${current("email")} AS email`;
 
-function toOrder(row: Row): StoredOrder & { country: string } {
+export function toOrder(row: OrderRow): StoredOrder & { country: string } {
   const cost = row.shipping_agorot / 100;
   const shipping: ShippingChoice =
     row.method === "pickup"
@@ -103,7 +103,7 @@ export async function createOrder(order: Order, attemptId: string | null): Promi
 }
 
 export async function findOrder(id: string) {
-  const [row] = await query<Row>(`SELECT ${COLUMNS} FROM orders WHERE id = $1`, [id]);
+  const [row] = await query<OrderRow>(`SELECT ${ORDER_COLUMNS} FROM orders WHERE id = $1`, [id]);
   return row ? toOrder(row) : null;
 }
 
@@ -149,8 +149,8 @@ export async function claimRetry(
   confirmedNotSent: boolean,
 ): Promise<{ ok: true; order: Order } | Extract<RetryResult, { ok: false }>> {
   return transaction(async (client) => {
-    const { rows } = await client.query<Row>(
-      `SELECT ${COLUMNS} FROM orders WHERE id = $1 FOR UPDATE`,
+    const { rows } = await client.query<OrderRow>(
+      `SELECT ${ORDER_COLUMNS} FROM orders WHERE id = $1 FOR UPDATE`,
       [id],
     );
     if (!rows[0]) return { ok: false, error: "not_found" };
@@ -175,8 +175,8 @@ export async function listOrders(filter: {
   after?: string;
   limit: number;
 }) {
-  const rows = await query<Row>(
-    `SELECT ${COLUMNS} FROM orders
+  const rows = await query<OrderRow>(
+    `SELECT ${ORDER_COLUMNS} FROM orders
       WHERE ($1::text IS NULL OR status = $1)
         AND (NOT $2 OR (${current("invoice")}) IN ('failed', 'unknown')
                     OR (${current("email")}) IN ('failed', 'unknown'))

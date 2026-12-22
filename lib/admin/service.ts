@@ -1,13 +1,15 @@
-/** The admin's real data. The dashboard figures come next. */
+/** The admin's real data. */
 import "server-only";
 
 import { send } from "@/lib/orders/fulfil";
+import { countAttempts, paidOrders } from "@/lib/orders/stats";
 import { claimRetry, findOrder, listOrders } from "@/lib/orders/store";
 import { overrideOf } from "@/lib/catalog/base";
 import { listHistory, loadShop, saveOverride, saveSettings } from "@/lib/catalog/store";
 import { products } from "@/lib/products";
-import { AdminUnavailableError } from "./errors";
+import { previousDays, resolveRange } from "./range";
 import { toAdminProduct } from "./rules";
+import { computeStats } from "./stats";
 import type { AdminService, OrderDetail, OrderSummary } from "./types";
 
 const PAGE_SIZE = 20;
@@ -79,7 +81,18 @@ export const adminService: AdminService = {
     return errors.length ? { ok: false, errors } : { ok: true, value: settings };
   },
   listAudit: () => listHistory(HISTORY_SIZE),
-  async getStats() {
-    throw new AdminUnavailableError();
+  async getStats(range) {
+    const days = resolveRange(range);
+    if (!days) return null;
+    const before = previousDays(days);
+    const [orders, attempts, attemptsBefore] = await Promise.all([
+      paidOrders({ from: before.from, to: days.to }),
+      countAttempts(days),
+      countAttempts(before),
+    ]);
+    return {
+      current: computeStats(orders, attempts, days),
+      previous: computeStats(orders, attemptsBefore, before),
+    };
   },
 };
