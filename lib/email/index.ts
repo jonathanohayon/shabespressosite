@@ -4,7 +4,7 @@ import { Resend } from "resend";
 import { EMAIL_FROM } from "@/config/brand";
 import type { PickupPoint } from "@/lib/catalog/types";
 import type { SendOutcome } from "@/lib/orders/types";
-import { dollarsOf, type Order } from "@/lib/payment/order";
+import { foreignOf, type Order } from "@/lib/payment/order";
 import { renderOrderEmail } from "./render";
 
 const TIMEOUT_MS = 10_000;
@@ -16,7 +16,7 @@ export async function sendOrderEmail(
   pickupPoint: PickupPoint | null,
   replyTo: string | null,
 ): Promise<SendOutcome> {
-  const { subject, html } = renderOrderEmail({ ...order, orderId: order.id, pickupPoint, dollars: dollarsOf(order) });
+  const { subject, html } = renderOrderEmail({ ...order, orderId: order.id, pickupPoint, foreign: foreignOf(order) });
   return sendEmail({ to, subject, html, ...(replyTo && { replyTo }) }, `order/${audience}/${order.id}`);
 }
 

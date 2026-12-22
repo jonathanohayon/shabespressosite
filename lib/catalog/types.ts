@@ -1,5 +1,6 @@
 /** What the shop sells and at what price. Browser-safe: types only. */
 
+import type { ForeignCurrency } from "@/config/currencies";
 import type { Localized, Product } from "@/lib/products";
 import type { ShopDate } from "./dates";
 
@@ -73,8 +74,8 @@ export type PublicCatalog = {
   /** PayPal's public id of the shop. Missing or null = PayPal is not offered. */
   paypalClientId?: string | null;
   /**
-   * Shekels for one dollar, in ten-thousandths, for `inDollars` in `lib/exchange-rate.ts`.
-   * Missing or null = no price in dollars now.
+   * Shekels for one dollar or euro, in ten-thousandths, for `inForeign` in `lib/exchange-rate.ts`.
+   * Missing or null = no price in that money now.
    */
-  dollarRate?: { tenThousandths: number } | null;
+  rates?: Record<ForeignCurrency, { tenThousandths: number } | null>;
 };

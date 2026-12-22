@@ -2,11 +2,11 @@
 import "server-only";
 
 import { NextResponse } from "next/server";
-import { DOLLARS_OPEN, ONLINE_PAYMENT_OPEN } from "@/config/payment";
+import { ONLINE_PAYMENT_OPEN } from "@/config/payment";
 import { getCheckoutCatalog } from "@/lib/catalog";
 import type { PublicCatalog } from "@/lib/catalog/types";
-import type { DollarRate } from "@/lib/exchange-rate";
-import { getDollarRate } from "@/lib/orders/dollar-rate";
+import type { Rates } from "@/lib/exchange-rate";
+import { getRates } from "@/lib/orders/rates";
 import type { CreatePaymentError } from "./checkout-contract";
 import { parseConsent, type Consent } from "./consent";
 import { buildOrderDraft, type OrderDraft } from "./order";
@@ -18,16 +18,16 @@ export const refuse = (body: CreatePaymentError, status: number) => NextResponse
 
 export type Checkout = { draft: OrderDraft; attemptId: string | null; consent: Consent };
 
-/** `dollars`: this means of payment can take them. */
-export async function readCheckout(req: Request, { dollars = false } = {}): Promise<Checkout | { refusal: NextResponse }> {
+/** `foreign`: this means of payment can take dollars and euros. */
+export async function readCheckout(req: Request, { foreign = false } = {}): Promise<Checkout | { refusal: NextResponse }> {
   if (!ONLINE_PAYMENT_OPEN) return { refusal: refuse({ error: "checkout_closed" }, 503) };
 
   const body = await readJson(req);
   let catalog: PublicCatalog;
-  let rate: DollarRate | null;
+  let rates: Rates | undefined;
   try {
     catalog = await getCheckoutCatalog();
-    rate = dollars && DOLLARS_OPEN ? await getDollarRate() : null;
+    if (foreign) rates = await getRates();
   } catch (error) {
     // Without today's prices nothing is sold, rather than sold at an old price.
     console.error("[catalog] prices unavailable, nothing to pay", {
@@ -35,7 +35,7 @@ export async function readCheckout(req: Request, { dollars = false } = {}): Prom
     });
     return { refusal: refuse({ error: "payment_unavailable" }, 502) };
   }
-  const result = buildOrderDraft(body, catalog, rate);
+  const result = buildOrderDraft(body, catalog, rates);
   if (!result.ok) {
     const { problem } = result;
     const conflict = problem.error === "price_changed" || problem.error === "unavailable";

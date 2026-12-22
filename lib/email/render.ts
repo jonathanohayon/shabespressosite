@@ -2,10 +2,10 @@
  * Branded order-confirmation email renderer, used by the sender in `lib/email`.
  */
 
-import { CURRENCY_SYMBOL } from "@/config/payment";
+import { currencySymbol } from "@/config/currencies";
 import { isRtl, pickLocale, type Locale } from "@/config/locales";
 import type { PickupPoint } from "@/lib/catalog/types";
-import type { DollarAmounts } from "@/lib/exchange-rate";
+import type { ForeignAmounts } from "@/lib/exchange-rate";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
 import { escape, layout } from "./layout";
 import { EMAIL_STRINGS, type EmailStrings } from "./strings";
@@ -14,8 +14,8 @@ export type RenderInput = {
   customer: Customer;
   items: CartLine[];
   total: number;
-  /** Paid in dollars: then no amount is shown in shekels. */
-  dollars?: DollarAmounts | null;
+  /** Paid in dollars or euros: then no amount is shown in shekels. */
+  foreign?: ForeignAmounts | null;
   shipping?: ShippingChoice;
   locale: string;
   orderId: string;
@@ -68,11 +68,11 @@ export function renderOrderEmail(input: RenderInput): RenderedEmail {
   const align = dir === "rtl" ? "right" : "left";
   const moneyAlign = dir === "rtl" ? "left" : "right";
 
-  const { dollars } = input;
-  const amount = (n: number) => money(n, dollars ? "$" : CURRENCY_SYMBOL);
-  const priceOf = ({ product }: CartLine) => (dollars ? dollars.unitPrices[product.id] : product.price);
+  const { foreign } = input;
+  const amount = (n: number) => money(n, currencySymbol(foreign?.currency ?? "ILS"));
+  const priceOf = ({ product }: CartLine) => (foreign ? foreign.unitPrices[product.id] : product.price);
   const subtotal = input.items.reduce((s, it) => s + priceOf(it) * it.quantity, 0);
-  const shippingCost = dollars?.shippingCost ?? (input.shipping?.method === "home" ? input.shipping.cost : 0);
+  const shippingCost = foreign?.shippingCost ?? (input.shipping?.method === "home" ? input.shipping.cost : 0);
   const { pickupPoint: point } = input;
   const cityId = input.shipping?.method === "pickup" ? input.shipping.pickupCity : "";
   const city = point?.name[locale] || cityId;
@@ -153,7 +153,7 @@ export function renderOrderEmail(input: RenderInput): RenderedEmail {
                 ${shippingRow}
                 <tr>
                   <td align="${align}" style="padding:18px 0 0;border-top:1px solid rgba(196,82,26,0.18);font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:18px;color:#1c0f08;">${escape(t.total)}</td>
-                  <td align="${moneyAlign}" style="padding:18px 0 0;border-top:1px solid rgba(196,82,26,0.18);font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:24px;color:#c4521a;">${amount(dollars?.total ?? input.total)}</td>
+                  <td align="${moneyAlign}" style="padding:18px 0 0;border-top:1px solid rgba(196,82,26,0.18);font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:24px;color:#c4521a;">${amount(foreign?.total ?? input.total)}</td>
                 </tr>
               </table>
             </td>

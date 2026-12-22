@@ -195,4 +195,21 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
     id: "014-order-dollars",
     sql: `ALTER TABLE orders ADD COLUMN dollars jsonb;`,
   },
+  {
+    // One place for dollars and euros: `ForeignAmounts`, null = shekels. The version
+    // before still reads and writes `dollars` and `dollar_rate`, so both stay as they are.
+    id: "015-foreign-currencies",
+    sql: `
+      ALTER TABLE orders ADD COLUMN foreign_amounts jsonb;
+      UPDATE orders SET foreign_amounts = jsonb_build_object('currency', 'USD') || dollars WHERE dollars IS NOT NULL;
+      CREATE TABLE exchange_rates (
+        currency text PRIMARY KEY CHECK (currency IN ('USD', 'EUR')),
+        rate integer NOT NULL CHECK (rate > 0),
+        published_at timestamptz NOT NULL,
+        jumped boolean NOT NULL DEFAULT false
+      );
+      INSERT INTO exchange_rates (currency, rate, published_at, jumped)
+        SELECT 'USD', rate, published_at, jumped FROM dollar_rate;
+    `,
+  },
 ];
