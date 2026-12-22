@@ -43,6 +43,7 @@ function describe(entry: AuditEntry, value: unknown): string {
       return `Israël ${formatMoney(fees.israel)}, étranger ${formatMoney(fees.international)}`;
     }
     case "deliveryAbroad":
+      if (value === 0) return "gratuite";
       return typeof value === "number" ? `${formatMoney(value)} par machine` : "frais général";
     case "pickupPoints":
       return (value as ShopSettings["pickupPoints"]).filter((p) => p.active).map((p) => p.name.fr).join(", ") || "aucune";

@@ -65,7 +65,9 @@ export default function ProductForm({
   const abroadText =
     next.deliveryAbroad === null
       ? `${formatMoney(generalFee)} par commande (frais général)`
-      : `${formatMoney(next.deliveryAbroad)} par machine`;
+      : next.deliveryAbroad === 0
+        ? "gratuite"
+        : `${formatMoney(next.deliveryAbroad)} par machine`;
 
   const edit = <T,>(set: (value: T) => void) => (value: T) => {
     set(value);
@@ -148,7 +150,7 @@ export default function ProductForm({
             </label>
             <p id={`${id}-abroad`} className="mt-1 text-sm text-muted">
               Vide : frais général des réglages, une fois par commande. Rempli : compté pour chaque {name}, et les
-              machines sans frais propre n’ajoutent rien.
+              machines sans frais propre n’ajoutent rien. 0 : gratuite.
             </p>
           </div>
           <Switch label="Disponible à la vente" checked={available} onChange={edit(setAvailable)} />
