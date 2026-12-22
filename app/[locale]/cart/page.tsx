@@ -18,6 +18,7 @@ import { CONSENT_VERSION, CONSENT_WORDINGS } from "@/config/marketing-consent";
 import { HYP_RETURNS_BUYERS, ONLINE_PAYMENT_OPEN } from "@/config/payment";
 import { useCart } from "@/context/CartContext";
 import { useCatalog, useRefreshCatalog } from "@/context/CatalogContext";
+import { inDollars } from "@/lib/exchange-rate";
 import { homeDeliveryFee } from "@/lib/catalog/pricing";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
 import PickupDetails from "@/components/pickup/PickupDetails";
@@ -73,6 +74,8 @@ export default function CartPage() {
   const [quote, setQuote] = useState<Quote>(null);
   /** What the buyer saw when they chose to pay; a new price needs a new yes. */
   const [agreedTotal, setAgreedTotal] = useState(0);
+  /** The same for PayPal, when it is in dollars. null = shekels. */
+  const [agreedDollars, setAgreedDollars] = useState<number | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [means, setMeans] = useState<Means>("card");
   const [offSaleTried, setOffSaleTried] = useState(false);
@@ -153,6 +156,16 @@ export default function CartPage() {
   const estimatedShipping = method === "home" ? homeCost : method === "pickup" ? 0 : null;
   const currentTotal = totalPrice + (estimatedShipping ?? 0);
 
+  // PayPal takes dollars from a buyer in the United States. Cards are always in shekels.
+  const dollars =
+    country === "US" && method === "home" && paypalClientId && catalog.dollarRate
+      ? inDollars(
+          items.map(({ product, quantity }) => ({ id: product.id, price: product.price, quantity })),
+          homeCost,
+          catalog.dollarRate,
+        )
+      : null;
+
   const setField = (name: FieldName, value: string) => setInfo((p) => ({ ...p, [name]: value }));
 
   function changeCountry(code: string) {
@@ -192,6 +205,7 @@ export default function CartPage() {
     setQuote(null);
     setRefusal(null);
     setAgreedTotal(currentTotal);
+    setAgreedDollars(dollars?.total ?? null);
     setStep("pay");
   }
 
@@ -212,10 +226,14 @@ export default function CartPage() {
   const locked = step !== "info";
   // At the payment step the server's figures replace the local estimate.
   const serverQuote = step === "pay" ? quote : null;
-  const subtotal = serverQuote?.subtotal ?? totalPrice;
-  const shippingCost = serverQuote?.shippingCost ?? estimatedShipping;
-  const total =
-    serverQuote?.amount ?? (step === "pay" && refusal?.kind === "price_changed" ? refusal.amount : currentTotal);
+  const changed = step === "pay" && refusal?.kind === "price_changed" ? refusal : null;
+  // The figures follow the means of payment chosen, and a new price its own currency.
+  const shown =
+    step === "pay" && means === "paypal" && dollars && agreedDollars !== null && changed?.currency !== "ILS" ? dollars : null;
+  const currency = shown ? "USD" : "ILS";
+  const subtotal = shown?.subtotal ?? serverQuote?.subtotal ?? totalPrice;
+  const shippingCost = shown?.shippingCost ?? serverQuote?.shippingCost ?? estimatedShipping;
+  const total = changed?.amount ?? (shown ? agreedDollars! : (serverQuote?.amount ?? currentTotal));
 
   /** A choice between card and PayPal, when the shop has PayPal. */
   const payPal = (card: React.ReactNode) => {
@@ -224,7 +242,8 @@ export default function CartPage() {
     return (
       <PayPalPayment
         clientId={paypalClientId}
-        request={request && { ...request, expectedTotal: agreedTotal }}
+        request={request && (agreedDollars === null ? { ...request, expectedTotal: agreedTotal } : { ...request, currency: "USD", expectedTotal: agreedDollars })}
+        inDollars={agreedDollars === null ? null : { card: serverQuote?.amount ?? agreedTotal, paypal: agreedDollars }}
         onRefused={refused}
         means={means}
         onMeans={setMeans}
@@ -282,7 +301,7 @@ export default function CartPage() {
                     <h2 className="font-semibold leading-snug">
                       <bdi>{product.name}</bdi>
                     </h2>
-                    <Price amount={product.price * quantity} />
+                    <Price amount={(shown?.unitPrices[product.id] ?? product.price) * quantity} currency={currency} />
                   </div>
                   {!available && <p className="mt-1 text-sm text-danger">{t("offSaleLine")}</p>}
                   {locked ? (
@@ -330,7 +349,7 @@ export default function CartPage() {
           <dl className="space-y-2 border-t border-line pt-4">
             <div className="flex justify-between gap-4">
               <dt className="text-muted">{t("subtotal")}</dt>
-              <dd><Price amount={subtotal} /></dd>
+              <dd><Price amount={subtotal} currency={currency} /></dd>
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-muted">{t("shipping")}</dt>
@@ -340,13 +359,13 @@ export default function CartPage() {
                 ) : shippingCost === 0 ? (
                   t("free")
                 ) : (
-                  <Price amount={shippingCost} />
+                  <Price amount={shippingCost} currency={currency} />
                 )}
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-4 border-t border-line pt-3 text-lg font-semibold">
               <dt>{step === "pay" ? tp("toPay") : t("total")}</dt>
-              <dd><Price amount={total} className={step === "pay" ? "text-3xl" : "text-2xl"} /></dd>
+              <dd><Price amount={total} currency={currency} className={step === "pay" ? "text-3xl" : "text-2xl"} /></dd>
             </div>
           </dl>
           </div>
@@ -501,7 +520,7 @@ export default function CartPage() {
               {refusal?.kind !== "already_paid" && (
                 <p className="mb-2 flex items-baseline justify-between gap-4 rounded-lg bg-sand px-4 py-3 font-semibold lg:hidden">
                   {tp("toPay")}
-                  <Price amount={total} className="text-3xl" />
+                  <Price amount={total} currency={currency} className="text-3xl" />
                 </p>
               )}
               {refusal ? (
@@ -511,12 +530,17 @@ export default function CartPage() {
                   ) : refusal.kind === "price_changed" ? (
                     <>
                       <p>{tp("priceChanged")}</p>
-                      <Price amount={refusal.amount} className="mt-2 block text-3xl" />
+                      <Price amount={refusal.amount} currency={refusal.currency} className="mt-2 block text-3xl" />
                       <button
                         type="button"
                         className="btn-primary mt-5"
                         onClick={() => {
-                          setAgreedTotal(refusal.amount);
+                          if (refusal.currency === "USD") setAgreedDollars(refusal.amount);
+                          else {
+                            setAgreedTotal(refusal.amount);
+                            // PayPal answered in shekels: dollars are gone.
+                            if (means === "paypal") setAgreedDollars(null);
+                          }
                           setRefusal(null);
                         }}
                       >

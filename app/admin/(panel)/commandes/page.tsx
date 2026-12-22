@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { formatInstant, formatMoney } from "@/components/admin/format";
+import { formatDollars, formatInstant, formatMoney } from "@/components/admin/format";
 import { countryName, METHOD_NAMES } from "@/components/admin/labels";
 import { CancelledBadge, DeliveryBadge, OrderBadge, RefundBadge } from "@/components/admin/order-badges";
 import { getAdminService, requireAdmin } from "@/lib/admin";
@@ -93,7 +93,10 @@ export default async function OrdersPage({ searchParams }: Props) {
                     <DeliveryBadge what={what} status={order[what]} />
                   </span>
                 ))}
-                <span className="absolute top-4 right-4 font-semibold tabular-nums xl:static xl:text-right">{formatMoney(order.total)}</span>
+                <span className="absolute top-4 right-4 font-semibold tabular-nums xl:static xl:text-right">
+                  {order.dollars ? formatDollars(order.dollars.total) : formatMoney(order.total)}
+                  {order.dollars && <span className="block text-right font-normal text-muted">{formatMoney(order.total)}</span>}
+                </span>
               </li>
             ))}
           </ul>

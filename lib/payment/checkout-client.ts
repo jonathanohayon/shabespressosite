@@ -32,8 +32,8 @@ export function toCheckoutRequest(
 
 /** Why the server gave no payment link, as far as the buyer is concerned. */
 export type Refusal =
-  /** `amount`: what the order costs now. */
-  | { kind: "price_changed"; amount: number }
+  /** `amount`: what the order costs now. In shekels after a price in dollars: no dollars any more. */
+  | { kind: "price_changed"; amount: number; currency: "ILS" | "USD" }
   | { kind: "unavailable"; productIds: string[] }
   | { kind: "invalid" }
   /** This attempt was paid already, by any means. */
@@ -42,9 +42,9 @@ export type Refusal =
 
 /** `body` is null when the reply was not JSON, as from a server that is restarting. */
 export function readRefusal(status: number, body: unknown): Refusal {
-  const { error, amount, productIds, orderId } = (body ?? {}) as Record<string, unknown>;
+  const { error, amount, currency, productIds, orderId } = (body ?? {}) as Record<string, unknown>;
   if (status === 409 && error === "price_changed" && typeof amount === "number") {
-    return { kind: "price_changed", amount };
+    return { kind: "price_changed", amount, currency: currency === "USD" ? "USD" : "ILS" };
   }
   if (status === 409 && error === "unavailable" && Array.isArray(productIds)) {
     return { kind: "unavailable", productIds: productIds.filter((id) => typeof id === "string") };

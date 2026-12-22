@@ -14,33 +14,37 @@ export type PayPalSdk = {
 
 const SDK_LOCALE: Record<Locale, string> = { fr: "fr_FR", en: "en_US", he: "he_IL" };
 
-let loading: Promise<PayPalSdk> | null = null;
+type Currency = "ILS" | "USD";
+
+/** One script takes one currency. Each has its own name in `window`, so both can be on the page. */
+const loading: Partial<Record<Currency, Promise<PayPalSdk>>> = {};
 
 /** Called once the buyer chose PayPal, so PayPal sees nobody else. */
-export function loadPayPal(clientId: string, locale: Locale): Promise<PayPalSdk> {
-  loading ??= new Promise<PayPalSdk>((resolve, reject) => {
+export function loadPayPal(clientId: string, locale: Locale, currency: Currency): Promise<PayPalSdk> {
+  const name = `paypal${currency}`;
+  return (loading[currency] ??= new Promise<PayPalSdk>((resolve, reject) => {
     const script = document.createElement("script");
     // Cards stay with Hyp: PayPal shows its own button only.
     script.src = `https://www.paypal.com/sdk/js?${new URLSearchParams({
       "client-id": clientId,
-      currency: "ILS",
+      currency,
       intent: "capture",
       components: "buttons",
       "disable-funding": "card,credit,paylater",
       locale: SDK_LOCALE[locale],
     })}`;
+    script.dataset.namespace = name;
     const fail = () => {
-      loading = null;
+      delete loading[currency];
       script.remove();
       reject(new Error("PayPal did not load"));
     };
     script.onload = () => {
-      const { paypal } = window as { paypal?: PayPalSdk };
+      const paypal = (window as unknown as Record<string, PayPalSdk | undefined>)[name];
       if (paypal) resolve(paypal);
       else fail();
     };
     script.onerror = fail;
     document.head.append(script);
-  });
-  return loading;
+  }));
 }

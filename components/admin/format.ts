@@ -5,6 +5,7 @@ export type Unit = "money" | "count";
 
 export const formatCount = (n: number) => integer.format(n);
 export const formatMoney = (shekels: number) => `${integer.format(shekels)}\u00a0₪`;
+export const formatDollars = (dollars: number) => `${integer.format(dollars)}\u00a0$`;
 export const formatPercent = (ratio: number) => `${decimal.format(ratio * 100)}\u00a0%`;
 export const formatValue = (n: number, unit: Unit) => (unit === "money" ? formatMoney(n) : formatCount(n));
 
