@@ -98,6 +98,7 @@ describe("sitemap", () => {
       ...products.map((p) => `/products/${p.slug}`),
       "/shipping-returns",
       "/faq",
+      "/certificates",
       "/contact",
       "/about",
     ];

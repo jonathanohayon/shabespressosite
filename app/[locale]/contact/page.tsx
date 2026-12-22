@@ -3,7 +3,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { pageMetadata } from "@/lib/seo";
 import { ContactLinks } from "@/components/info/ContactLinks";
 import { InfoPage, InfoSection } from "@/components/info/InfoPage";
-import { CONTACT_EMAIL } from "@/components/info/contact";
+import { CONTACT_EMAIL, PHONE, SOCIAL_LINKS } from "@/components/info/contact";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -30,8 +30,30 @@ export default async function ContactPage({ params }: Props) {
           </a>
         </p>
       </InfoSection>
+      <InfoSection title={t("phoneTitle")}>
+        <p>
+          <a href={PHONE.href} className="inline-flex min-h-11 items-center text-copper underline underline-offset-4">
+            <bdi dir="ltr">{PHONE.display}</bdi>
+          </a>
+        </p>
+      </InfoSection>
       <InfoSection title={t("addressTitle")}>
         <p>{t("address")}</p>
+      </InfoSection>
+      <InfoSection title={t("socialTitle")}>
+        <p className="flex gap-6">
+          {SOCIAL_LINKS.map(({ name, href }) => (
+            <a
+              key={name}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center text-copper underline underline-offset-4"
+            >
+              {name}
+            </a>
+          ))}
+        </p>
       </InfoSection>
     </InfoPage>
   );

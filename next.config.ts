@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { legacyRedirects } from "./config/legacy-redirects";
 
 const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
 
@@ -34,6 +35,7 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       { source: "/platinium.jpg", destination: "/baryton.jpg", permanent: true },
+      ...legacyRedirects,
     ];
   },
   async headers() {

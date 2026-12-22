@@ -1,4 +1,5 @@
 import { useTranslations } from "next-intl";
+import { Link } from "@/lib/navigation";
 
 /**
  * States facts about the machine and its certificate only. It must never say
@@ -35,6 +36,12 @@ export default function ShabbatUse({ tsometApproval }: { tsometApproval?: string
           <p className="mt-4 text-muted">{t("tsomet_valid")}</p>
         </div>
       )}
+      <Link
+        href={tsometApproval ? "/certificates#baryton" : "/certificates#soprano-tenor"}
+        className="mt-4 inline-flex min-h-11 items-center text-copper underline underline-offset-4 hover:text-copper-dark"
+      >
+        {t("certificate_link")}
+      </Link>
     </section>
   );
 }
