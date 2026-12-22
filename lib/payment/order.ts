@@ -11,6 +11,7 @@ import { homeDeliveryFee } from "@/lib/catalog/pricing";
 import type { PublicCatalog } from "@/lib/catalog/types";
 import { findCountry } from "@/lib/countries";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
+import { inDollars, type DollarAmounts, type DollarRate } from "@/lib/exchange-rate";
 import type { CreatePaymentError } from "./checkout-contract";
 
 export type OrderDraft = {
@@ -21,6 +22,8 @@ export type OrderDraft = {
   /** Shekels. */
   subtotal: number;
   total: number;
+  /** Set when PayPal is to be paid in dollars. The shekels above stay the order's value. */
+  dollars?: DollarAmounts | null;
 };
 
 /** `paidWith`: how it was paid, for the invoice. */
@@ -29,6 +32,10 @@ export type Order = OrderDraft & { id: string; paidWith?: "hyp" | "paypal" | nul
 export type DraftResult =
   | { ok: true; draft: OrderDraft }
   | { ok: false; problem: Exclude<CreatePaymentError, { error: "payment_unavailable" | "already_paid" }> };
+
+/** What was, or will be, charged in dollars. A card payment is always in shekels. */
+export const dollarsOf = ({ dollars, paidWith }: Pick<Order, "dollars" | "paidWith">): DollarAmounts | null =>
+  paidWith === "hyp" ? null : (dollars ?? null);
 
 export const MAX_QUANTITY = 99;
 
@@ -136,11 +143,13 @@ function parseCustomer(input: unknown, country: string): Customer | null {
   };
 }
 
-export function buildOrderDraft(input: unknown, catalog: PublicCatalog): DraftResult {
+/** `rate`: null = no price in dollars now. A buyer who saw one is then shown the shekels. */
+export function buildOrderDraft(input: unknown, catalog: PublicCatalog, rate: DollarRate | null = null): DraftResult {
   if (!isRecord(input)) return { ok: false, problem: { error: "invalid_request" } };
   const locale = LOCALES.find((l) => l === input.locale);
   if (!locale) return { ok: false, problem: { error: "invalid_request" } };
-  const { expectedTotal } = input;
+  const { expectedTotal, currency = "ILS" } = input;
+  if (currency !== "ILS" && currency !== "USD") return { ok: false, problem: { error: "invalid_request" } };
   if (expectedTotal !== undefined && typeof expectedTotal !== "number") {
     return { ok: false, problem: { error: "invalid_request" } };
   }
@@ -164,7 +173,18 @@ export function buildOrderDraft(input: unknown, catalog: PublicCatalog): DraftRe
     0,
   );
   const total = subtotal + toAgorot(delivery.shipping.cost);
-  if (expectedTotal !== undefined && toAgorot(expectedTotal) !== total) {
+  const dollars: DollarAmounts | null =
+    currency === "USD" && rate && delivery.country === "US"
+      ? {
+          ...inDollars(items.map(({ product, quantity }) => ({ ...product, quantity })), delivery.shipping.cost, rate),
+          rate: rate.tenThousandths / 10_000,
+          rateDate: rate.publishedAt.toISOString(),
+        }
+      : null;
+  if (dollars && expectedTotal !== undefined && expectedTotal !== dollars.total) {
+    return { ok: false, problem: { error: "price_changed", amount: dollars.total, currency: "USD" } };
+  }
+  if (!dollars && (currency === "USD" || (expectedTotal !== undefined && toAgorot(expectedTotal) !== total))) {
     return { ok: false, problem: { error: "price_changed", amount: total / 100 } };
   }
   return {
@@ -176,6 +196,7 @@ export function buildOrderDraft(input: unknown, catalog: PublicCatalog): DraftRe
       customer,
       subtotal: subtotal / 100,
       total: total / 100,
+      dollars,
     },
   };
 }

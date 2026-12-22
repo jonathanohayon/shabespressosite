@@ -11,7 +11,7 @@ import { BRAND } from "@/config/brand";
 import { YESHINVOICE_LANG_ID } from "@/config/locales";
 import { INVOICE_DEFAULTS, YESHINVOICE_BASE_URL } from "@/config/payment";
 import type { SendOutcome } from "@/lib/orders/types";
-import type { Order } from "@/lib/payment/order";
+import { dollarsOf, type Order } from "@/lib/payment/order";
 
 const TIMEOUT_MS = 20_000;
 
@@ -80,6 +80,11 @@ function buildOrderDetails(order: Order) {
  * second tax invoice.
  */
 export async function sendInvoice(order: Order): Promise<SendOutcome> {
+  if (dollarsOf(order)) {
+    // An invoice in shekels would not be what the buyer paid.
+    console.error("[yeshinvoice] no invoice in dollars yet, make it by hand", { orderId: order.id });
+    return "failed";
+  }
   const SecretKey = process.env.YESHINVOICE_SECRET_KEY;
   const UserKey = process.env.YESHINVOICE_USER_KEY;
   if (!SecretKey || !UserKey) {

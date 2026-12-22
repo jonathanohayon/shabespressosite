@@ -22,7 +22,7 @@ type Row = {
   twin_id: string | null;
   twin_with: "hyp" | "paypal" | null;
   has_paypal: boolean;
-  id: string; total_agorot: number; created_at: Date; customer: Customer; erased_at: Date;
+  id: string; total_agorot: number; dollars_total: number | null; created_at: Date; customer: Customer; erased_at: Date;
 };
 
 const MEANS = { hyp: "par carte", paypal: "avec PayPal" };
@@ -48,10 +48,10 @@ function render(orders: Row[]) {
   const erases = erasesUnpaidCustomers();
   const headings = ["Commande", "Montant", "Heure", "Acheteur", "Remarque", ...(erases ? ["Coordonnées effacées le"] : [])];
   const rows = orders.map(
-    ({ id, total_agorot, created_at, customer, erased_at, ...payments }) =>
+    ({ id, total_agorot, dollars_total, created_at, customer, erased_at, ...payments }) =>
       `<tr>${[
         id,
-        money(total_agorot / 100),
+        dollars_total === null ? money(total_agorot / 100) : money(dollars_total, "$"),
         WHEN.format(created_at),
         `${customer.firstName} ${customer.lastName}`,
         remark(payments),
@@ -100,7 +100,7 @@ export async function reportUnconfirmed(): Promise<void> {
     if (sentToday) return;
 
     const { rows: orders } = await client.query<Row>(
-      `SELECT id, total_agorot, created_at, customer, ${forgetAfter("now()")} AS erased_at,
+      `SELECT id, total_agorot, (dollars->>'total')::int AS dollars_total, created_at, customer, ${forgetAfter("now()")} AS erased_at,
               paypal_order_id IS NOT NULL AS has_paypal, twin_id, twin_with
          FROM orders LEFT JOIN LATERAL (
            SELECT paid.id AS twin_id, COALESCE(paid.paid_with, 'hyp') AS twin_with FROM orders AS paid
