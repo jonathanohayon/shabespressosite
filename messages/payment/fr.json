@@ -16,6 +16,12 @@
     "priceChanged": "Le prix a changé pendant votre commande. Nouveau total à payer :",
     "acceptTotal": "Continuer avec ce total",
     "offSale": "{count, plural, one {{names} n’est plus en vente pour le moment. Rien n’a été débité.} other {{names} ne sont plus en vente pour le moment. Rien n’a été débité.}}",
-    "editCart": "Modifier le panier"
+    "editCart": "Modifier le panier",
+    "closed": {
+      "title": "Le paiement en ligne ouvre bientôt",
+      "text": "Commandez par WhatsApp, nous vous répondons.",
+      "button": "Commander par WhatsApp",
+      "message": "Bonjour, je souhaite commander :"
+    }
   }
 }

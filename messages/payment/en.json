@@ -16,6 +16,12 @@
     "priceChanged": "The price changed while you were ordering. New total to pay:",
     "acceptTotal": "Continue with this total",
     "offSale": "{count, plural, one {{names} is off sale for now. Nothing was charged.} other {{names} are off sale for now. Nothing was charged.}}",
-    "editCart": "Edit cart"
+    "editCart": "Edit cart",
+    "closed": {
+      "title": "Online payment opens soon",
+      "text": "Order on WhatsApp and we will answer you.",
+      "button": "Order on WhatsApp",
+      "message": "Hello, I would like to order:"
+    }
   }
 }

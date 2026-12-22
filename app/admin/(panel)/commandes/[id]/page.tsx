@@ -5,7 +5,9 @@ import AuditList from "@/components/admin/AuditList";
 import CancelOrder from "@/components/admin/CancelOrder";
 import { formatInstant, formatMoney } from "@/components/admin/format";
 import { countryName, LOCALE_NAMES, METHOD_NAMES } from "@/components/admin/labels";
-import { CancelledBadge, DeliveryBadge, OrderBadge } from "@/components/admin/order-badges";
+import { CancelledBadge, DeliveryBadge, OrderBadge, RefundBadge } from "@/components/admin/order-badges";
+import RecordPayment from "@/components/admin/RecordPayment";
+import RefundOrder from "@/components/admin/RefundOrder";
 import RetryButton from "@/components/admin/RetryButton";
 import { getAdminService, requireAdmin } from "@/lib/admin";
 import { getPublicCatalog } from "@/lib/catalog";
@@ -31,7 +33,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       </Link>
       <h1 className="mt-1 text-2xl font-semibold tracking-tight">Commande {order.id}</h1>
       <p className="mt-1 text-muted">
-        {formatInstant(order.createdAt)} · <OrderBadge status={order.status} /> <CancelledBadge cancelledAt={order.cancelledAt} />
+        {formatInstant(order.createdAt)} · <OrderBadge status={order.status} /> <CancelledBadge cancelledAt={order.cancelledAt} />{" "}
+        <RefundBadge refund={order.refund} />
       </p>
 
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[1.4fr_1fr]">
@@ -72,7 +75,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                     <span>{what === "invoice" ? "Facture" : "E-mail de confirmation"}</span>
                     <DeliveryBadge what={what} status={order[what]} />
                   </p>
-                  {!order.cancelledAt && <RetryButton orderId={order.id} what={what} status={order[what]} />}
+                  {!order.cancelledAt && order.refund === "none" && <RetryButton orderId={order.id} what={what} status={order[what]} />}
                 </div>
               ))}
             </div>
@@ -96,7 +99,26 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               {METHOD_NAMES[order.method]}{city && ` : ${city}`} · Langue : {LOCALE_NAMES[order.locale]}
             </p>
           </section>
-          {order.status === "paid" && <CancelOrder orderId={order.id} cancelled={order.cancelledAt !== null} />}
+          {order.status !== "paid" && (
+            <RecordPayment order={{ id: order.id, total: order.total, customerName: order.customerName }} />
+          )}
+          {order.status === "paid" && (
+            <RefundOrder
+              order={{
+                id: order.id,
+                createdAt: order.createdAt,
+                total: order.total,
+                customerName: order.customerName,
+                transactionId: order.transactionId,
+                invoice: order.invoice,
+                refund: order.refund,
+                refundedAt: order.refundedAt,
+                refundHow: order.refundHow,
+                refundTransactionId: order.refundTransactionId,
+              }}
+            />
+          )}
+          {order.status === "paid" && order.refund !== "refunded" && <CancelOrder orderId={order.id} cancelled={order.cancelledAt !== null} />}
         </div>
       </div>
       {history.length > 0 && <AuditList entries={history} />}

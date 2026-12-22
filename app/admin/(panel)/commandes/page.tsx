@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { formatInstant, formatMoney } from "@/components/admin/format";
 import { countryName, METHOD_NAMES } from "@/components/admin/labels";
-import { CancelledBadge, DeliveryBadge, OrderBadge } from "@/components/admin/order-badges";
+import { CancelledBadge, DeliveryBadge, OrderBadge, RefundBadge } from "@/components/admin/order-badges";
 import { getAdminService, requireAdmin } from "@/lib/admin";
 import type { OrderQuery } from "@/lib/admin/types";
 
@@ -14,6 +14,7 @@ const FILTERS: { key: string; label: string; query: OrderQuery }[] = [
   { key: "payees", label: "Payées", query: { status: "paid" } },
   { key: "non-confirmees", label: "Non confirmées", query: { status: "created" } },
   { key: "refusees", label: "Refusées", query: { status: "failed" } },
+  { key: "remboursees", label: "Remboursées", query: { refunded: true } },
 ];
 
 type Props = { searchParams: Promise<{ filtre?: string | string[]; apres?: string | string[] }> };
@@ -80,6 +81,7 @@ export default async function OrdersPage({ searchParams }: Props) {
                 <span className="mt-2 flex flex-wrap gap-x-3 lg:mt-0">
                   <OrderBadge status={order.status} />
                   <CancelledBadge cancelledAt={order.cancelledAt} />
+                  <RefundBadge refund={order.refund} />
                 </span>
                 <span className="block lg:inline">
                   {METHOD_NAMES[order.method]}

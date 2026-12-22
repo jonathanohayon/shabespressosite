@@ -119,4 +119,25 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
         ADD CHECK (cancelled_at IS NULL OR status = 'paid');
     `,
   },
+  {
+    // 'skipped': the owner recorded the payment and chose to send nothing.
+    // `refund` is saved as pending before Hyp is asked, so it is asked once.
+    id: "009-refunds",
+    sql: `
+      ALTER TABLE orders
+        DROP CONSTRAINT orders_invoice_check,
+        DROP CONSTRAINT orders_email_check,
+        ADD CONSTRAINT orders_invoice_check
+          CHECK (invoice IN ('not_due', 'pending', 'sent', 'failed', 'unknown', 'skipped')),
+        ADD CONSTRAINT orders_email_check
+          CHECK (email IN ('not_due', 'pending', 'sent', 'failed', 'unknown', 'skipped')),
+        ADD COLUMN refund text NOT NULL DEFAULT 'none'
+          CHECK (refund IN ('none', 'pending', 'refunded', 'unknown')),
+        ADD COLUMN refund_at timestamptz,
+        ADD COLUMN refund_how text CHECK (refund_how IN ('cancelled', 'refunded')),
+        ADD COLUMN refund_hyp_id text,
+        ADD CHECK (refund = 'none' OR status = 'paid'),
+        ADD CHECK ((refund = 'refunded') = (refund_how IS NOT NULL));
+    `,
+  },
 ];

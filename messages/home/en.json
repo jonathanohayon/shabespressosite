@@ -54,9 +54,8 @@
       "baryton": {
         "title": "Baryton (model SB1)",
         "text": "Halachic approval from Tsomet, no. <num>0959-0126-001</num>.",
-        "conditions": "It comes with three conditions of use:",
+        "conditions": "It comes with conditions of use (full text on the certificate):",
         "vessel": "Fill the machine from a secondary vessel (kli sheni), not directly from an electrically heated one.",
-        "gauge": "Cover the pressure gauge with the cover supplied.",
         "idle": "If you do not plan to use the machine again that Shabbat, and tidiness does not require it, do not take it apart, wash it or put it back together: that would be preparing on Shabbat for the weekday.",
         "valid": "Approval valid until 31/01/2029.",
         "badatz": "Kashrut: Badatz Ohel Moshe."
@@ -68,7 +67,7 @@
       "all": "All questions",
       "power": { "q": "Do I need a socket or a battery?", "a": "No. All three machines are fully manual. You only need hot water and coffee." },
       "coffee": { "q": "Which coffee can I use?", "a": "Soprano and Tenor take Nespresso-type capsules and ground coffee. The Baryton uses ground coffee, espresso grind." },
-      "shabbat": { "q": "Can I use it on Shabbat?", "a": "Yes. The machines work without electricity and all three are certified by Badatz Ohel Moshe. The Baryton also has Tsomet approval, with three conditions of use." },
+      "shabbat": { "q": "Can I use it on Shabbat?", "a": "Yes. The machines work without electricity and all three are certified by Badatz Ohel Moshe. The Baryton also has Tsomet approval, with conditions of use." },
       "choose": { "q": "Which machine should I choose?", "a": "Soprano if you want a light machine to take with you. Tenor if you prefer a portable one in all stainless steel. Baryton if you want a lever machine that stays on the counter." },
       "delivery": { "q": "How long does delivery take?", "a": "About 5 days in Israel. We also deliver abroad." },
       "warranty": { "q": "How long is the warranty?", "a": "12 months. If something goes wrong, write to us." }
@@ -82,7 +81,7 @@
     },
     "final": {
       "title": "Choose your machine",
-      "text": "Compare Soprano, Tenor and Baryton, then order online.",
+      "text": "Compare Soprano, Tenor and Baryton, then order.",
       "cta": "See the machines"
     }
   }

@@ -40,7 +40,7 @@
     },
     "shabbat": {
       "q": "How do I use it on Shabbat?",
-      "a": "The machine is manual and uses no electricity. Hot water is prepared before Shabbat. All three machines are certified by Badatz Ohel Moshe. The Baryton also has Tsomet approval, with three conditions of use."
+      "a": "The machine is manual and uses no electricity. Hot water is prepared before Shabbat. All three machines are certified by Badatz Ohel Moshe. The Baryton also has Tsomet approval, with conditions of use."
     },
     "permitted": {
       "q": "Is a particular coffee or capsule permitted on Shabbat?",
@@ -93,7 +93,9 @@
     "metaDescription": "The certificates of the Baryton, Soprano and Tenor, with their conditions.",
     "intro": "Each certificate covers the machine itself, under the conditions it states.",
     "badatzRead": "The document, in Hebrew, explains how to use the machine on Shabbat according to different customs. Please read it in full.",
-    "open": "Open the certificate (PDF, in Hebrew)"
+    "open": "Open the certificate (PDF, in Hebrew)",
+    "openTsomet": "Open the Tsomet certificate (PDF, in Hebrew)",
+    "masked": "The seller's number is masked on this copy."
   },
   "PickupPoint": {
     "title": "Pickup points",

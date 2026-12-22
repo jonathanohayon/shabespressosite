@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ONLINE_PAYMENT_OPEN } from "@/config/payment";
 import { getCheckoutCatalog } from "@/lib/catalog";
 import { createPaymentUrl } from "@/lib/hyp";
 import { createOrder, newOrderId } from "@/lib/orders/store";
@@ -12,6 +13,8 @@ const refuse = (body: CreatePaymentError, status: number) => NextResponse.json(b
 const ATTEMPT_ID = /^[\w-]{8,64}$/;
 
 export async function POST(req: Request) {
+  if (!ONLINE_PAYMENT_OPEN) return refuse({ error: "checkout_closed" }, 503);
+
   const body = await readJson(req);
   let catalog;
   try {
