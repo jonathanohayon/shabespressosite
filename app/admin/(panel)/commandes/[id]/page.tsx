@@ -6,7 +6,7 @@ import CancelOrder from "@/components/admin/CancelOrder";
 import { formatInstant, formatMoney } from "@/components/admin/format";
 import { countryName, LOCALE_NAMES, METHOD_NAMES } from "@/components/admin/labels";
 import { CancelledBadge, DeliveryBadge, OrderBadge, RefundBadge } from "@/components/admin/order-badges";
-import PaidTwice from "@/components/admin/PaidTwice";
+import PaidTwice, { PaidTwiceSettled } from "@/components/admin/PaidTwice";
 import RecordPayment from "@/components/admin/RecordPayment";
 import RefundOrder from "@/components/admin/RefundOrder";
 import RetryButton from "@/components/admin/RetryButton";
@@ -26,6 +26,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const city = order.pickupCity
     ? ((await getPublicCatalog()).pickupPoints.find((p) => p.id === order.pickupCity)?.name.fr ?? order.pickupCity)
     : null;
+  /** Paid twice, and one payment still to give back. */
+  const unsettled = order.secondPayment?.outcome === null;
   // The same words as `Info` in lib/hyp.ts, which Hyp shows on the transaction.
   const description = `${order.items.map((i) => `${i.name} x${i.quantity}`).join(", ")} | ${
     order.method === "pickup" ? `Retrait ${order.pickupCity}` : `Livraison ${order.shippingCost}₪`
@@ -42,9 +44,16 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <RefundBadge refund={order.refund} />
       </p>
 
-      {order.secondPayment && (
-        <PaidTwice first={{ with: order.paidWith, transactionId: order.transactionId }} second={order.secondPayment} />
-      )}
+      {order.secondPayment &&
+        (unsettled && order.paidWith && order.transactionId ? (
+          <PaidTwice
+            orderId={order.id}
+            payments={[{ with: order.paidWith, transactionId: order.transactionId }, order.secondPayment]}
+            typed={order.typedTransactionId}
+          />
+        ) : (
+          <PaidTwiceSettled second={order.secondPayment} />
+        ))}
 
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[1.4fr_1fr]">
         <section aria-labelledby="items" className="panel p-4 sm:p-6">
@@ -108,7 +117,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               {METHOD_NAMES[order.method]}{city && ` : ${city}`} · Langue : {LOCALE_NAMES[order.locale]}
             </p>
           </section>
-          {order.status === "paid" && (!order.secondPayment || order.refund !== "none") && (
+          {order.status === "paid" && (!unsettled || order.refund !== "none") && (
             <RefundOrder
               order={{
                 id: order.id,
@@ -129,16 +138,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <CancelOrder
               orderId={order.id}
               cancelled={order.cancelledAt !== null}
-              refund={
-                order.secondPayment
-                  ? "remboursez dans PayPal ou dans Hyp"
-                  : order.paidWith === "paypal"
-                    ? "remboursez dans PayPal"
-                    : "utilisez « Rembourser »"
-              }
+              refund={unsettled ? "suivez l’alerte en haut de la page" : "utilisez « Rembourser »"}
             />
           )}
-          {(order.status !== "paid" || (order.paidWith === "paypal" && !order.secondPayment)) && (
+          {(order.status !== "paid" || (order.paidWith === "paypal" && (!order.secondPayment || order.secondPayment.outcome === "wrong_number"))) && (
             <RecordPayment
               paidWithPayPal={order.status === "paid"}
               order={{ id: order.id, createdAt: order.createdAt, total: order.total, customerName: order.customerName }}

@@ -6,7 +6,7 @@ import type { OrderDetail, RefundResult } from "@/lib/admin/types";
 import { adminRequest } from "./api";
 import ConfirmDialog from "./ConfirmDialog";
 import { formatInstant, formatMoney } from "./format";
-import { REFUNDED, refundMessage, UNKNOWN_REFUND } from "./refund-text";
+import { PROVIDER, refundedText, refundMessage, unknownRefund } from "./refund-text";
 import RefundOutcome, { ONLY_CANCEL } from "./RefundOutcome";
 
 type Props = {
@@ -16,7 +16,7 @@ type Props = {
   >;
 };
 
-/** Sends the money back through Hyp. "Annulée" is something else: a mark that moves no money. */
+/** Sends the money back through Hyp or PayPal, whichever took it. "Annulée" is something else: a mark that moves no money. */
 export default function RefundOrder({ order }: Props) {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
@@ -26,6 +26,8 @@ export default function RefundOrder({ order }: Props) {
   const [locked, setLocked] = useState(false);
   const sent = useRef(false);
   const amount = formatMoney(order.total);
+  const paidWith = order.paidWith ?? "hyp";
+  const place = PROVIDER[paidWith];
   // "unknown" and "pending" may exist too: the reminder stays.
   const hasInvoice = ["sent", "unknown", "pending"].includes(order.invoice);
 
@@ -40,7 +42,7 @@ export default function RefundOrder({ order }: Props) {
     const refused = data !== null && "ok" in data && !data.ok && data.error === "refused";
     setLocked(!refused);
     sent.current = !refused;
-    setResult(refundMessage(status, data));
+    setResult(refundMessage(status, data, paidWith));
     setBusy(false);
     setAsking(false);
     router.refresh();
@@ -51,43 +53,33 @@ export default function RefundOrder({ order }: Props) {
       <h2 id="refund" className="font-semibold">Remboursement</h2>
       {order.refund === "refunded" ? (
         <p className="mt-3 text-sm text-muted">
-          {amount}{order.refundedAt && `, le ${formatInstant(order.refundedAt)}`}. {order.refundHow && REFUNDED[order.refundHow]}
-          {order.refundTransactionId && ` Numéro du remboursement dans Hyp : ${order.refundTransactionId}.`}
+          {amount}{order.refundedAt && `, le ${formatInstant(order.refundedAt)}`}. {order.refundHow && refundedText(order.refundHow, paidWith)}
+          {order.refundTransactionId && ` Numéro du remboursement dans ${place} : ${order.refundTransactionId}.`}
         </p>
       ) : order.refund === "pending" ? (
         <p className="mt-3 text-sm text-muted">Remboursement en cours. Rechargez la page dans quelques minutes.</p>
       ) : order.refund === "unknown" ? (
         <>
-          <p className="mt-3 text-sm text-danger">{UNKNOWN_REFUND}</p>
+          <p className="mt-3 text-sm text-danger">{unknownRefund(paidWith)}</p>
           <RefundOutcome
             orderId={order.id}
             amount={amount}
             transactionId={order.transactionId}
+            paidWith={paidWith}
             onDone={(seen) => {
               // The only way back to the button after an unclear answer.
               setLocked(seen !== "nothing");
               sent.current = seen !== "nothing";
-              setResult(seen === "nothing" ? { tone: "good", text: `C’est noté : rien n’a été remboursé. ${ONLY_CANCEL}` } : null);
+              setResult(seen === "nothing" ? { tone: "good", text: `C’est noté : rien n’a été remboursé.${paidWith === "hyp" ? ` ${ONLY_CANCEL}` : ""}` } : null);
               router.refresh();
             }}
             onStale={() => router.refresh()}
           />
         </>
-      ) : order.paidWith === "paypal" ? (
-        <>
-          <p className="mt-3 text-sm">
-            Payée avec PayPal, numéro <strong className="break-all">{order.transactionId ?? "inconnu"}</strong>.
-          </p>
-          <p className="mt-2 text-sm text-muted">
-            Le remboursement se fait dans PayPal, à partir de ce paiement. Le site ne le saura pas : ensuite, utilisez « Marquer comme
-            annulée » pour sortir la commande des revenus.
-            {hasInvoice && " La facture n’est pas annulée automatiquement : faites-le dans Yeshinvoice."}
-          </p>
-        </>
       ) : (
         <>
           <p className="mt-3 text-sm text-muted">
-            Rend l’argent au client, sur la carte qui a payé. Pour sortir une commande des revenus sans rendre d’argent, utilisez
+            Rend l’argent au client, {paidWith === "paypal" ? "avec PayPal" : "sur la carte qui a payé"}. Pour sortir une commande des revenus sans rendre d’argent, utilisez
             « Marquer comme annulée ».
           </p>
           {!locked && (
@@ -109,13 +101,15 @@ export default function RefundOrder({ order }: Props) {
           onConfirm={refund}
           onCancel={() => setAsking(false)}
         >
-          <p>
-            <strong>Comparez avec Hyp avant de confirmer</strong> : le terminal sert aussi à d’autres ventes. Le numéro et le montant
-            doivent être exactement les mêmes ; la date peut différer un peu.
-          </p>
+          {paidWith === "hyp" && (
+            <p>
+              <strong>Comparez avec Hyp avant de confirmer</strong> : le terminal sert aussi à d’autres ventes. Le numéro et le
+              montant doivent être exactement les mêmes ; la date peut différer un peu.
+            </p>
+          )}
           <dl className="space-y-1 rounded-lg border border-line p-3 text-sm">
             {[
-              ["Transaction Hyp", order.transactionId ?? "inconnue"],
+              [paidWith === "paypal" ? "Paiement PayPal" : "Transaction Hyp", order.transactionId ?? "inconnue"],
               ["Montant", amount],
               ["Date de la commande", formatInstant(order.createdAt)],
               ["Commande", order.id],
@@ -128,9 +122,9 @@ export default function RefundOrder({ order }: Props) {
             ))}
           </dl>
           <p>
-            <strong>{amount}</strong> repartent sur la carte du client, par Hyp. <strong>Vous ne pourrez pas revenir en arrière.</strong>
+            <strong>{amount}</strong> {paidWith === "paypal" ? "repartent vers le client, avec PayPal." : "repartent sur la carte du client, par Hyp."} <strong>Vous ne pourrez pas revenir en arrière.</strong>
           </p>
-          {busy && <p role="status">Hyp peut mettre jusqu’à 30 secondes à répondre. Ne fermez pas cette page.</p>}
+          {busy && <p role="status">{place} peut mettre jusqu’à 30 secondes à répondre. Ne fermez pas cette page.</p>}
           {hasInvoice && <p>La facture n’est pas annulée automatiquement : faites-le dans Yeshinvoice.</p>}
         </ConfirmDialog>
       )}

@@ -18,6 +18,8 @@ const FIELDS: Record<string, string> = {
   paid: "Paiement enregistré à la main",
   refunded: "Remboursée",
   paidTwice: "Payée deux fois",
+  givenBack: "Paiement remboursé à la main",
+  wrongNumber: "Faux numéro retiré",
 };
 
 function describe(entry: AuditEntry, value: unknown): string {
@@ -39,8 +41,11 @@ function describe(entry: AuditEntry, value: unknown): string {
       return value ? "oui" : "non";
     case "paidTwice":
       return value === "paypal" ? "oui, la deuxième fois avec PayPal" : value ? "oui, la deuxième fois par carte" : "non";
+    case "givenBack":
+    case "wrongNumber":
+      return typeof value === "string" ? value : "aucun";
     case "refunded":
-      return value === "unknown" ? "à vérifier dans Hyp" : value ? "oui" : "non";
+      return value === "unknown" ? "à vérifier" : value ? "oui" : "non";
     case "delivery": {
       const fees = value as ShopSettings["delivery"];
       return `Israël ${formatMoney(fees.israel)}, étranger ${formatMoney(fees.international)}`;

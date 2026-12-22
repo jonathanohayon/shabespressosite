@@ -9,7 +9,7 @@ import ConfirmDialog from "./ConfirmDialog";
 type Props = {
   orderId: string;
   cancelled: boolean;
-  /** Where the money goes back, since this never does it: "utilisez…", "remboursez dans…". */
+  /** Where the money goes back, since this never does it: "utilisez…", "suivez…". */
   refund: string;
 };
 
