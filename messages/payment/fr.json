@@ -15,6 +15,11 @@
     "retry": "Réessayer",
     "instalments": "ou {count} paiements de {amount}",
     "card": "Carte bancaire",
+    "charged": {
+      "ILS": "Débité en shekels israéliens",
+      "USD": "Débité en dollars américains",
+      "EUR": "Débité en euros"
+    },
     "toPay": "Total à payer",
     "priceChanged": "Le prix a changé pendant votre commande. Nouveau total à payer :",
     "acceptTotal": "Continuer avec ce total",

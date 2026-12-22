@@ -276,7 +276,7 @@ describe("euros", () => {
     expect((await capture(body.paypalOrderId)).body.ok).toBe(true);
     expect(paypal.invoice).toMatchObject([{ CurrencyID: 9, ExchangeRate: 3.5651, payments: [{ Price: total }] }]);
     for (const { html } of paypal.email) {
-      expect(html).toContain(`>€${total}<`);
+      expect(html).toContain(`>${total}\u00a0€<`); // the French way
       expect(html).not.toMatch(/[₪$]\d/);
     }
     expect(await adminService.refund(body.orderId, kept.total)).toEqual({ ok: false, error: "amount_mismatch" });

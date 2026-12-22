@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import type { Currency } from "@/config/currencies";
 import type { OrderDetail, PaidWith, SecondPaymentOutcome, SettleSecondPaymentResult } from "@/lib/admin/types";
 import { adminRequest } from "./api";
 import ConfirmDialog from "./ConfirmDialog";
+import { formatAmount } from "./format";
 
-type Payment = { with: PaidWith; transactionId: string };
+type Payment = { with: PaidWith; transactionId: string; charged: { currency: Currency; total: number } };
 
 type Props = {
   orderId: string;
@@ -17,6 +19,8 @@ type Props = {
 };
 
 const NAME: Record<PaidWith, string> = { hyp: "par carte (Hyp)", paypal: "PayPal" };
+
+const amountOf = ({ charged }: Payment) => formatAmount(charged.total, charged.currency);
 
 const ERRORS: Record<Extract<SettleSecondPaymentResult, { ok: false }>["error"], string> = {
   not_found: "Cette commande n’existe plus. Rien n’a été enregistré.",
@@ -43,7 +47,7 @@ export default function PaidTwice({ orderId, payments, typed }: Props) {
       payment,
       outcome: "given_back" as const,
       label: `J’ai remboursé le paiement ${NAME[payment.with]}`,
-      hint: `Numéro ${payment.transactionId}`,
+      hint: `${amountOf(payment)}, numéro ${payment.transactionId}`,
     })),
     ...(wrong
       ? [{
@@ -83,7 +87,7 @@ export default function PaidTwice({ orderId, payments, typed }: Props) {
       <ul className="mt-3 list-disc space-y-1 ps-5">
         {payments.map((payment, i) => (
           <li key={i}>
-            {i === 0 ? "Premier" : "Deuxième"} paiement {NAME[payment.with]} : numéro{" "}
+            {i === 0 ? "Premier" : "Deuxième"} paiement {NAME[payment.with]} : {amountOf(payment)}, numéro{" "}
             <strong className="break-words">{payment.transactionId}</strong>
           </li>
         ))}
@@ -137,13 +141,13 @@ export default function PaidTwice({ orderId, payments, typed }: Props) {
           onCancel={() => setAsking(false)}
         >
           <p>
-            Paiement {NAME[choice.payment.with]}, numéro <strong className="break-words">{choice.payment.transactionId}</strong>.{" "}
+            Paiement {NAME[choice.payment.with]}, {amountOf(choice.payment)}, numéro <strong className="break-words">{choice.payment.transactionId}</strong>.{" "}
             {choice.outcome === "given_back"
               ? "Cette page n’envoie pas d’argent : le remboursement doit déjà être fait."
               : "Il sera retiré de cette commande et pourra servir pour une autre."}
           </p>
           <p>
-            Il restera le paiement {NAME[kept.with]}, numéro <strong className="break-words">{kept.transactionId}</strong>. La commande
+            Il restera le paiement {NAME[kept.with]}, {amountOf(kept)}, numéro <strong className="break-words">{kept.transactionId}</strong>. La commande
             reste payée et compte dans les revenus.
           </p>
           <p><strong>Vous ne pourrez pas revenir en arrière.</strong></p>

@@ -3,7 +3,9 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { WHATSAPP_URL } from "@/components/info/contact";
+import Price from "@/components/Price";
 import Choice from "./Choice";
+import type { ForeignCurrency } from "@/config/currencies";
 import { pickLocale } from "@/config/locales";
 import { useRouter } from "@/lib/navigation";
 import { checkoutAttemptId, type Refusal } from "@/lib/payment/checkout-client";
@@ -16,6 +18,8 @@ type Props = {
   clientId: string;
   /** The body of a payment request, without the attempt id. null = nothing that can be sold. */
   request: object | null;
+  /** Set for a buyer who pays PayPal in another currency; the card stays in shekels. */
+  foreign: { currency: ForeignCurrency; paypal: number; card: number } | null;
   onRefused: (refusal: Refusal) => void;
   means: Means;
   onMeans: (means: Means) => void;
@@ -25,11 +29,12 @@ type Props = {
 
 type Notice = "cancelled" | "declined" | "failed";
 
-export default function PayPalPayment({ clientId, request, onRefused, means, onMeans, children }: Props) {
+export default function PayPalPayment({ clientId, request, foreign, onRefused, means, onMeans, children }: Props) {
   const t = useTranslations("Payment.paypal");
   const tp = useTranslations("Payment");
   const locale = pickLocale(useLocale());
   const router = useRouter();
+  const currency = foreign?.currency ?? "ILS";
   const target = useRef<HTMLDivElement>(null);
   const [button, setButton] = useState<"loading" | "ready" | "absent">("loading");
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -84,7 +89,7 @@ export default function PayPalPayment({ clientId, request, onRefused, means, onM
     if (resumed || !asked) return;
     let gone = false;
     let close = () => {};
-    loadPayPal(clientId, locale)
+    loadPayPal(clientId, locale, currency)
       .then(async (paypal) => {
         if (gone || !target.current) return;
         const buttons = paypal.Buttons({
@@ -122,7 +127,7 @@ export default function PayPalPayment({ clientId, request, onRefused, means, onM
       gone = true;
       close();
     };
-  }, [clientId, locale, resumed, asked]);
+  }, [clientId, locale, currency, resumed, asked]);
 
   return (
     <>
@@ -154,8 +159,22 @@ export default function PayPalPayment({ clientId, request, onRefused, means, onM
       {!open && (
         <fieldset className="mb-5 mt-4 space-y-3">
           <legend className="sr-only">{tp("methods")}</legend>
-          <Choice name="payment-means" checked={means === "card"} onSelect={() => onMeans("card")} title={tp("card")} />
-          <Choice name="payment-means" checked={means === "paypal"} onSelect={() => onMeans("paypal")} title="PayPal" />
+          <Choice
+            name="payment-means"
+            checked={means === "card"}
+            onSelect={() => onMeans("card")}
+            title={tp("card")}
+            detail={foreign ? tp("charged.ILS") : undefined}
+            price={foreign && <Price amount={foreign.card} />}
+          />
+          <Choice
+            name="payment-means"
+            checked={means === "paypal"}
+            onSelect={() => onMeans("paypal")}
+            title="PayPal"
+            detail={foreign ? tp(`charged.${foreign.currency}`) : undefined}
+            price={foreign && <Price amount={foreign.paypal} currency={foreign.currency} />}
+          />
         </fieldset>
       )}
       {/* Hidden, not removed: after a refusal PayPal goes on in the same window. */}

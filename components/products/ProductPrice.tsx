@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import Price from "@/components/Price";
 import { useCatalog } from "@/context/CatalogContext";
+import AboutPrice from "./AboutPrice";
 
 type Props = {
   slug: string;
@@ -22,7 +23,7 @@ export default function ProductPrice({ slug, className = "text-xl", showStatus =
   if (originalPrice <= price) {
     return (
       <div>
-        <Price amount={price} className={`text-ink ${className}`} />
+        <Price amount={price} className={`text-ink ${className}`} /> <AboutPrice shekels={price} />
         {status}
       </div>
     );
@@ -36,6 +37,7 @@ export default function ProductPrice({ slug, className = "text-xl", showStatus =
         <s className="text-muted">
           <Price amount={originalPrice} />
         </s>
+        <AboutPrice shekels={price} />
       </p>
       <p className="mt-1 text-sm font-medium text-copper">
         {t.rich("saving", { amount: () => <Price amount={originalPrice - price} /> })}

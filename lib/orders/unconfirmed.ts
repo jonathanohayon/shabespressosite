@@ -5,7 +5,6 @@
  */
 import "server-only";
 
-import { currencySymbol } from "@/config/currencies";
 import { getOrderCopyEmail } from "@/lib/catalog";
 import { shopDate } from "@/lib/catalog/dates";
 import { transaction } from "@/lib/db";
@@ -13,6 +12,7 @@ import { sendEmail } from "@/lib/email";
 import { escape } from "@/lib/email/layout";
 import type { ForeignAmounts } from "@/lib/exchange-rate";
 import { money } from "@/lib/email/render";
+import { formatPrice } from "@/lib/format-price";
 import type { Customer } from "@/lib/hyp";
 import { forgetAfter } from "./store";
 
@@ -53,7 +53,7 @@ function render(orders: Row[]) {
     ({ id, total_agorot, foreign_amounts, created_at, customer, erased_at, ...payments }) =>
       `<tr>${[
         id,
-        foreign_amounts ? money(foreign_amounts.total, currencySymbol(foreign_amounts.currency)) : money(total_agorot / 100),
+        foreign_amounts ? formatPrice(foreign_amounts.total, foreign_amounts.currency, "fr") : money(total_agorot / 100),
         WHEN.format(created_at),
         `${customer.firstName} ${customer.lastName}`,
         remark(payments),
