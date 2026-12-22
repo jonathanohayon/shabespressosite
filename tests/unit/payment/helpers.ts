@@ -43,7 +43,10 @@ export function stubProviders(over: Partial<Record<"sign" | "verify" | "invoice"
     sign: [] as URL[],
     verify: [] as string[],
     invoice: [] as Record<string, unknown>[],
-    email: [] as { to: string; html: string; key: string | null }[],
+    email: [] as {
+      to: string; subject: string; html: string; key: string | null;
+      replyTo?: string; headers?: Record<string, string>;
+    }[],
   };
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
     const url = new URL(input);
@@ -60,8 +63,8 @@ export function stubProviders(over: Partial<Record<"sign" | "verify" | "invoice"
       return over.invoice?.() ?? Response.json({ Success: true });
     }
     if (url.hostname.includes("resend")) {
-      const { to, html } = JSON.parse(String(init?.body));
-      calls.email.push({ to, html, key: new Headers(init?.headers).get("Idempotency-Key") });
+      const { to, subject, html, reply_to: replyTo, headers } = JSON.parse(String(init?.body));
+      calls.email.push({ to, subject, html, replyTo, headers, key: new Headers(init?.headers).get("Idempotency-Key") });
       return over.email?.() ?? Response.json({ id: "fake" });
     }
     throw new Error(`unexpected host ${url.hostname}`);

@@ -12,6 +12,7 @@
  *   PUT  /api/admin/products/{id}         ProductOverride → SaveResult<AdminProduct>
  *   PUT  /api/admin/settings              ShopSettings → SaveResult<ShopSettings>
  *   POST /api/admin/orders/{id}/retry     RetryRequest → RetryResult (404, 409 when refused)
+ *   POST /api/admin/orders/{id}/cancel    {cancelled: boolean} → CancelResult (404, 409 when refused)
  *
  * Amounts are whole shekels. Instants are ISO 8601 in UTC (`IsoUtc`); calendar
  * days are YYYY-MM-DD in Asia/Jerusalem (`ShopDate`).
@@ -74,6 +75,13 @@ export type ShopSettings = {
   /** Where the shop's copy of each order goes; null = no copy is sent. */
   orderCopyEmail: string | null;
   banner: { enabled: boolean; text: Localized<string> };
+  /**
+   * E-mails sent some days after a purchase (`config/follow-ups.ts`). Turning
+   * one on concerns only orders paid from then on. Replies go to
+   * `orderCopyEmail`; without it none is sent.
+   */
+  tipsEmail: boolean;
+  reviewEmail: boolean;
 };
 
 export type SettingsSaveError =
@@ -103,6 +111,12 @@ export type OrderSummary = {
   status: OrderStatus;
   createdAt: IsoUtc;
   paidAt: IsoUtc | null;
+  /**
+   * When the shop marked this paid order as cancelled; null = not cancelled.
+   * Only a mark: the buyer is refunded in Hyp, never from here. The order leaves
+   * revenue, the follow-up e-mails and `needsAttention`.
+   */
+  cancelledAt: IsoUtc | null;
   /** null once the details of an unpaid order are deleted, after 30 days. */
   customerName: string | null;
   /** Delivery included. */
@@ -126,7 +140,7 @@ export type OrderDetail = OrderSummary & {
 
 export type OrderQuery = {
   status?: OrderStatus;
-  /** Only paid orders whose invoice or e-mail is failed or unknown. */
+  /** Only paid orders, not cancelled, whose invoice or e-mail is failed or unknown. */
   needsAttention?: boolean;
   /** `nextCursor` of the previous page. */
   cursor?: string;
@@ -149,6 +163,11 @@ export type RetryResult =
   | { ok: true; status: DeliveryStatus }
   | { ok: false; error: "not_found" | "not_paid" | "not_retryable" | "confirmation_required" };
 
+/** Doing it twice is harmless; false undoes it. */
+export type CancelResult =
+  | { ok: true; cancelledAt: IsoUtc | null }
+  | { ok: false; error: "not_found" | "not_paid" };
+
 /* ---------- dashboard ---------- */
 
 export type StatsRange =
@@ -160,7 +179,7 @@ export type Breakdown = { key: string; revenue: WholeShekels; orders: number };
 /**
  * Revenue, label "confirmé sur ce site": orders whose payment Hyp confirmed to
  * this site, on the day of payment. It leaves out sales made on the Wix shop and
- * buyers who paid but closed the tab before coming back.
+ * buyers who paid but closed the tab before coming back, and cancelled orders.
  */
 export type Stats = {
   from: ShopDate;
@@ -184,7 +203,8 @@ export type Stats = {
    * Checkouts started in the range, one per buyer attempt however many payment
    * links it made. attempts = paid + failed + notConfirmed.
    *
-   * - paid: ended in a confirmed payment, even on a later day than the range.
+   * - paid: ended in a confirmed payment, even on a later day than the range,
+   *   and even if the order was cancelled afterwards.
    * - failed: Hyp sent the buyer back with a refusal. Rare: Hyp shows most card
    *   refusals on its own page and does not tell us.
    * - notConfirmed, label "non confirmé": all the others.
@@ -206,7 +226,7 @@ export type StatsReport = { current: Stats; previous: Stats };
 
 export type AuditEntry = {
   at: IsoUtc;
-  /** "product:<id>" or "settings". */
+  /** "product:<id>", "order:<id>" or "settings". */
   subject: string;
   field: string;
   oldValue: unknown;
@@ -225,9 +245,11 @@ export interface AdminService {
   saveSettings(settings: ShopSettings): Promise<SaveResult<ShopSettings, SettingsSaveError>>;
   listOrders(query?: OrderQuery): Promise<OrderPage>;
   getOrder(id: string): Promise<OrderDetail | null>;
+  /** A cancelled order is `not_retryable`. */
   retry(orderId: string, request: RetryRequest): Promise<RetryResult>;
+  setCancelled(orderId: string, cancelled: boolean): Promise<CancelResult>;
   /** null when the range is not valid. */
   getStats(range: StatsRange): Promise<StatsReport | null>;
-  /** Newest first, at most 100. */
-  listAudit(): Promise<AuditEntry[]>;
+  /** Newest first, at most 100; of one subject, or of all. */
+  listAudit(subject?: string): Promise<AuditEntry[]>;
 }

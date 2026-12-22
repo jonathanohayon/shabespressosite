@@ -14,9 +14,10 @@ export async function sendOrderEmail(
   to: string,
   audience: "customer" | "shop",
   pickupPoint: PickupPoint | null,
+  replyTo: string | null,
 ): Promise<SendOutcome> {
   const { subject, html } = renderOrderEmail({ ...order, orderId: order.id, pickupPoint });
-  return sendEmail({ to, subject, html }, `order/${audience}/${order.id}`);
+  return sendEmail({ to, subject, html, ...(replyTo && { replyTo }) }, `order/${audience}/${order.id}`);
 }
 
 /**
@@ -24,7 +25,13 @@ export async function sendOrderEmail(
  * Resend sends an e-mail once per key, for 24 hours.
  */
 export async function sendEmail(
-  message: { to: string; subject: string; html: string },
+  message: {
+    to: string;
+    subject: string;
+    html: string;
+    replyTo?: string;
+    headers?: Record<string, string>;
+  },
   idempotencyKey: string,
 ): Promise<SendOutcome> {
   const apiKey = process.env.RESEND_API_KEY;

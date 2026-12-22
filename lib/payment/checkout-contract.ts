@@ -2,6 +2,7 @@
  * Wire format of `POST /api/hyp/create-payment`. Browser-safe: types only.
  */
 
+import type { ConsentVersion } from "@/config/marketing-consent";
 import type { WholeShekels } from "@/lib/catalog/types";
 
 export type CreatePaymentRequest = {
@@ -24,6 +25,11 @@ export type CreatePaymentRequest = {
   expectedTotal?: WholeShekels;
   /** Random id kept until the order is paid, so that several links count as one attempt. */
   attemptId?: string;
+  /**
+   * The marketing box, never ticked in advance. `version` is `CONSENT_VERSION`,
+   * the wording shown. Absent = no.
+   */
+  marketingConsent?: { accepted: boolean; version: ConsentVersion };
 };
 
 export type CreatePaymentReply = {

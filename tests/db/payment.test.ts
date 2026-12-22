@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CONSENT_VERSION } from "@/config/marketing-consent";
 import { query } from "@/lib/db";
 import { forgetUnpaidCustomers, listOrders } from "@/lib/orders/store";
 import { products } from "@/lib/products";
@@ -109,6 +110,22 @@ describe("the order is recorded before the link is given", () => {
     },
   );
 
+  it.each<[string, unknown, boolean, string | null]>([
+    ["a tick", { accepted: true, version: CONSENT_VERSION }, true, CONSENT_VERSION],
+    ["no tick", { accepted: false, version: CONSENT_VERSION }, false, CONSENT_VERSION],
+    ["no box", undefined, false, null],
+    ["a tick for an unknown wording", { accepted: true, version: "2020-01-01" }, false, null],
+    ["a tick for an inherited name", { accepted: true, version: "toString" }, false, null],
+    ["a tick that is not a yes", { accepted: "true", version: CONSENT_VERSION }, false, CONSENT_VERSION],
+    ["a bare yes", true, false, null],
+  ])("stores the marketing answer: %s", async (_name, marketingConsent, accepted, version) => {
+    stubProviders();
+    const { status, body: order } = await create({ ...checkout(), marketingConsent });
+    expect(status).toBe(200);
+    const [row] = await query("SELECT * FROM orders WHERE id = $1", [order.orderId]);
+    expect(row).toMatchObject({ marketing_accepted: accepted, marketing_version: version, locale: "fr" });
+  });
+
   it("and no link is given when the database is down", async () => {
     stubProviders();
     const { body: order } = await create();
@@ -147,6 +164,11 @@ describe("verify: a paid order", () => {
     expect(calls.email.map((e) => e.to).sort()).toEqual([customer.email, SHOP_EMAIL].sort());
     expect(new Set(calls.email.map((e) => e.key)).size).toBe(2);
     for (const { html } of calls.email) expect(html).toContain(order.orderId);
+    // Each side replies to the other.
+    expect(Object.fromEntries(calls.email.map((e) => [e.to, e.replyTo]))).toEqual({
+      [customer.email]: SHOP_EMAIL,
+      [SHOP_EMAIL]: customer.email,
+    });
     expect(JSON.stringify(calls)).not.toMatch(/evil/i);
     expect(logs).toEqual([]);
   });
@@ -249,6 +271,7 @@ describe("verify: a paid order", () => {
     const res = await confirm(redirectFor(order));
     expect(res.body).toMatchObject({ invoice: "sent", email: "sent" });
     expect(calls.email.map((e) => e.to)).toEqual([customer.email]);
+    expect(calls.email[0].replyTo).toBeUndefined();
     expect(logs).toHaveLength(1);
     expect(logs[0]).toContain("no address for the shop copy");
   });

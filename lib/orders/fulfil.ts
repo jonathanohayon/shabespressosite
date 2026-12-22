@@ -25,10 +25,15 @@ async function attempt(
 }
 
 /** The e-mail says where to go; the order stores only the city's id. */
-async function sendEmailFor(order: Order, to: string, audience: "customer" | "shop") {
-  const { shipping } = order;
-  const point = shipping.method === "pickup" ? await getPickupPoint(shipping.pickupCity) : null;
-  return sendOrderEmail(order, to, audience, point);
+async function pickupPointOf({ shipping }: Order) {
+  return shipping.method === "pickup" ? getPickupPoint(shipping.pickupCity) : null;
+}
+
+/** A buyer who replies writes to the shop. */
+async function confirmToCustomer(order: Order) {
+  // The confirmation matters more than the address for replies.
+  const replyTo = await getOrderCopyEmail().catch(() => null);
+  return sendOrderEmail(order, order.customer.email, "customer", await pickupPointOf(order), replyTo);
 }
 
 /** Call it only after claiming the order, or its retry, in the store. */
@@ -36,7 +41,7 @@ export async function send(order: Order, what: "invoice" | "email"): Promise<Sen
   const outcome = await attempt(what, order.id, async () =>
     what === "invoice"
       ? sendInvoice(order)
-      : sendEmailFor(order, order.customer.email, "customer"),
+      : confirmToCustomer(order),
   );
   try {
     await saveOutcome(order.id, what, outcome);
@@ -50,7 +55,8 @@ export async function send(order: Order, what: "invoice" | "email"): Promise<Sen
 async function copyToShop(order: Order): Promise<void> {
   await attempt("shop copy", order.id, async () => {
     const to = await getOrderCopyEmail();
-    if (to) return sendEmailFor(order, to, "shop");
+    // The shop replies to its copy to write to the buyer.
+    if (to) return sendOrderEmail(order, to, "shop", await pickupPointOf(order), order.customer.email);
     console.error("[order] no address for the shop copy", { orderId: order.id });
     return "sent"; // nothing to send
   });
