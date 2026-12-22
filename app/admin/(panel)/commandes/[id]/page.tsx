@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import AuditList from "@/components/admin/AuditList";
+import CancelOrder from "@/components/admin/CancelOrder";
 import { formatInstant, formatMoney } from "@/components/admin/format";
 import { countryName, LOCALE_NAMES, METHOD_NAMES } from "@/components/admin/labels";
-import { DeliveryBadge, OrderBadge } from "@/components/admin/order-badges";
+import { CancelledBadge, DeliveryBadge, OrderBadge } from "@/components/admin/order-badges";
 import RetryButton from "@/components/admin/RetryButton";
 import { getAdminService, requireAdmin } from "@/lib/admin";
 import { getPublicCatalog } from "@/lib/catalog";
@@ -17,6 +19,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const order = await service.getOrder(decodeURIComponent(id));
   if (!order) notFound();
   const { customer } = order;
+  const history = await service.listAudit(`order:${order.id}`);
   const city = order.pickupCity
     ? ((await getPublicCatalog()).pickupPoints.find((p) => p.id === order.pickupCity)?.name.fr ?? order.pickupCity)
     : null;
@@ -28,7 +31,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       </Link>
       <h1 className="mt-1 text-2xl font-semibold tracking-tight">Commande {order.id}</h1>
       <p className="mt-1 text-muted">
-        {formatInstant(order.createdAt)} · <OrderBadge status={order.status} />
+        {formatInstant(order.createdAt)} · <OrderBadge status={order.status} /> <CancelledBadge cancelledAt={order.cancelledAt} />
       </p>
 
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[1.4fr_1fr]">
@@ -69,7 +72,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                     <span>{what === "invoice" ? "Facture" : "E-mail de confirmation"}</span>
                     <DeliveryBadge what={what} status={order[what]} />
                   </p>
-                  <RetryButton orderId={order.id} what={what} status={order[what]} />
+                  {!order.cancelledAt && <RetryButton orderId={order.id} what={what} status={order[what]} />}
                 </div>
               ))}
             </div>
@@ -93,8 +96,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               {METHOD_NAMES[order.method]}{city && ` : ${city}`} · Langue : {LOCALE_NAMES[order.locale]}
             </p>
           </section>
+          {order.status === "paid" && <CancelOrder orderId={order.id} cancelled={order.cancelledAt !== null} />}
         </div>
       </div>
+      {history.length > 0 && <AuditList entries={history} />}
     </>
   );
 }

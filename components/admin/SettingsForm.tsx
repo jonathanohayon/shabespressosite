@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { FOLLOW_UP_DAYS } from "@/config/follow-ups";
 import type { SaveResult, SettingsSaveError, ShopSettings } from "@/lib/admin/types";
 import { NO_PICKUP_DETAILS } from "@/lib/catalog/base";
 import type { PickupPoint } from "@/lib/catalog/types";
@@ -18,7 +19,7 @@ const LANGUAGES = [
 
 const ERRORS: Record<SettingsSaveError, string> = {
   invalid_delivery_fee: "Les frais de livraison doivent être des nombres entiers, 0 ou plus.",
-  invalid_pickup_point: "Villes de retrait : le nom est obligatoire dans les trois langues, le téléphone ne contient que des chiffres (6 au moins).",
+  invalid_pickup_point: "Villes de retrait : le nom est obligatoire dans les trois langues, le téléphone est un numéro (chiffres, espaces, +, -, points et parenthèses).",
   invalid_order_copy_email: "L’adresse e-mail pour la copie des commandes n’est pas valide.",
   invalid_banner: "Un bandeau affiché a besoin de son texte dans les trois langues.",
 };
@@ -42,6 +43,8 @@ export default function SettingsForm({ settings }: { settings: ShopSettings }) {
   const [cities, setCities] = useState<City[]>(settings.pickupPoints.map((p) => ({ ...p, key: p.id })));
   const [email, setEmail] = useState(settings.orderCopyEmail ?? "");
   const [banner, setBanner] = useState(settings.banner);
+  const [tipsEmail, setTipsEmail] = useState(settings.tipsEmail);
+  const [reviewEmail, setReviewEmail] = useState(settings.reviewEmail);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -62,8 +65,8 @@ export default function SettingsForm({ settings }: { settings: ShopSettings }) {
       pickupPoints,
       orderCopyEmail: email.trim() || null,
       banner,
-      tipsEmail: settings.tipsEmail,
-      reviewEmail: settings.reviewEmail,
+      tipsEmail,
+      reviewEmail,
     };
     setErrors([]);
     setDone(false);
@@ -153,6 +156,31 @@ export default function SettingsForm({ settings }: { settings: ShopSettings }) {
           <span className="text-sm">Adresse e-mail (vide : aucune copie)</span>
           <input name="orderCopyEmail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="field mt-1" />
         </label>
+      </fieldset>
+
+      <fieldset className="panel p-4 sm:p-6">
+        <legend className="float-left w-full text-lg font-semibold">E-mails après l’achat</legend>
+        <div className="clear-both pt-2">
+          <Switch
+            label={`E-mail de conseils, ${FOLLOW_UP_DAYS.tips} jours après le paiement`}
+            checked={tipsEmail}
+            onChange={setTipsEmail}
+          />
+          <Switch
+            label={`E-mail de demande d’avis, ${FOLLOW_UP_DAYS.review} jours après le paiement`}
+            checked={reviewEmail}
+            onChange={setReviewEmail}
+          />
+          <p className="mt-2 text-sm text-muted">
+            Seules les commandes payées après l’activation sont concernées. Les réponses des clients arrivent à l’adresse de
+            copie des commandes.
+          </p>
+          {(tipsEmail || reviewEmail) && !email.trim() && (
+            <p role="status" className="mt-2 text-sm text-danger">
+              Sans adresse de copie des commandes, aucun de ces e-mails ne part.
+            </p>
+          )}
+        </div>
       </fieldset>
 
       <fieldset className="panel p-4 sm:p-6">

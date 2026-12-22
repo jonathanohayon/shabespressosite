@@ -6,6 +6,10 @@ export const OrderBadge = ({ status }: { status: OrderStatus }) => (
   <Badge tone={status === "paid" ? "good" : "quiet"}>{ORDER_STATUS[status]}</Badge>
 );
 
+/** Shown next to "payée": the payment did happen. */
+export const CancelledBadge = ({ cancelledAt }: { cancelledAt: string | null }) =>
+  cancelledAt ? <Badge tone="bad">Annulée</Badge> : null;
+
 export const DeliveryBadge = ({ what, status }: { what: "invoice" | "email"; status: DeliveryStatus }) => (
   <Badge tone={needsAttention(status) ? "bad" : status === "sent" ? "good" : "quiet"}>{deliveryLabel(what, status)}</Badge>
 );
