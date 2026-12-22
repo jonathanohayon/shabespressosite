@@ -31,6 +31,25 @@
         "baryton-shabespresso": "Pour ceux qui ont une place sur le plan de travail et aiment le geste du levier."
       }
     },
+    "reviews": {
+      "title": "Ce que disent nos clients",
+      "translated": "Avis traduits de l’anglais.",
+      "klein": {
+        "name": "Samuel Klein",
+        "city": "New York",
+        "text": "« Le “mal de tête de Shabbat” faisait partie de mes semaines, jusqu’à ce que je trouve cette solution. Ça change tout. Je n’ai plus à choisir entre ma pratique religieuse et une vraie dose de caféine. C’est la première fois que le matin de Shabbat a vraiment le goût d’une expérience gastronomique. »"
+      },
+      "dahan": {
+        "name": "Moshe Dahan",
+        "city": "Jérusalem",
+        "text": "« Plutôt me passer complètement de café que de boire “l’eau de la bouilloire de Shabbat”. Pendant des années, le samedi a été un compromis culinaire. Cette extraction manuelle est une révélation : elle prouve qu’on n’a pas à se contenter d’un café brûlé et amer pour respecter la Halakha. Le plus beau jour de la semaine a enfin le café qu’il mérite. »"
+      },
+      "touitou": {
+        "name": "Shira Touitou",
+        "city": "Tel Aviv",
+        "text": "« J’adore retrouver des amis dans le hall de l’hôtel le Shabbat après-midi, mais le café était toujours le “maillon faible”. Nous étions sur notre trente-et-un, et nous buvions du café instantané dans des gobelets en carton. Un vrai espresso, élégant, servi au bar : l’ambiance de Shabbat est enfin aussi raffinée qu’elle devrait l’être. »"
+      }
+    },
     "certificates": {
       "title": "Certificats par machine",
       "baryton": {

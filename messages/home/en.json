@@ -31,6 +31,24 @@
         "baryton-shabespresso": "For anyone with room on the counter who enjoys working a lever."
       }
     },
+    "reviews": {
+      "title": "What our customers say",
+      "klein": {
+        "name": "Samuel Klein",
+        "city": "New York",
+        "text": "“The ‘Shabbat headache’ was my weekly routine until I found this solution. It’s a total game-changer. I no longer have to choose between my religious observance and a proper caffeine fix. It’s the first time Shabbat morning actually tastes like a gourmet experience.”"
+      },
+      "dahan": {
+        "name": "Moshe Dahan",
+        "city": "Jerusalem",
+        "text": "“I’d rather skip coffee entirely than drink ‘urn water.’ For years, Saturday was a culinary compromise. This manual extraction is a revelation—it proves you don’t have to settle for burnt, bitter coffee to keep Halakha. Finally, the best day of the week has the best coffee to match.”"
+      },
+      "touitou": {
+        "name": "Shira Touitou",
+        "city": "Tel Aviv",
+        "text": "“I love meeting friends in the hotel lobby on Shabbat afternoon, but the coffee was always the ‘weak link.’ We’d be dressed in our best, yet drinking instant coffee from paper cups. Having a real, elegant espresso at the bar finally makes the Shabbat atmosphere feel as sophisticated as it should be.”"
+      }
+    },
     "certificates": {
       "title": "Certificates by machine",
       "baryton": {
