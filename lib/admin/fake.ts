@@ -9,13 +9,14 @@ import {
   PICKUP_CITIES,
 } from "@/config/shipping";
 import { LOCALES } from "@/config/locales";
-import { pickupCityLabel } from "@/lib/cities";
 import { addDays, shopDate } from "@/lib/catalog/dates";
-import { MAX_PRICE, overrideErrors, toSellable } from "@/lib/catalog/pricing";
+import { baseShop } from "@/lib/catalog/base";
+import { overrideErrors } from "@/lib/catalog/pricing";
 import { seedOverride } from "@/lib/catalog/seed";
 import type { ProductOverride } from "@/lib/catalog/types";
 import { products } from "@/lib/products";
 import { previousDays, resolveRange, type Days } from "./range";
+import { changes, settingsErrors, toAdminProduct } from "./rules";
 import type {
   AdminProduct,
   AdminService,
@@ -23,8 +24,6 @@ import type {
   Breakdown,
   OrderDetail,
   OrderSummary,
-  SettingsSaveError,
-  ShopSettings,
   Stats,
 } from "./types";
 
@@ -141,66 +140,21 @@ function computeStats(all: OrderDetail[], { from, to }: Days): Stats {
   };
 }
 
-function settingsErrors({ delivery, pickupPoints, orderCopyEmail, banner }: ShopSettings) {
-  const errors: SettingsSaveError[] = [];
-  const isFee = (fee: number) => Number.isInteger(fee) && fee >= 0 && fee <= MAX_PRICE;
-  const complete = (text: ShopSettings["banner"]["text"]) => LOCALES.every((l) => text[l].trim());
-  if (!isFee(delivery.israel) || !isFee(delivery.international)) errors.push("invalid_delivery_fee");
-  const ids = new Set(pickupPoints.map((p) => p.id));
-  if (ids.size !== pickupPoints.length || !pickupPoints.every((p) => p.id && complete(p.name))) {
-    errors.push("invalid_pickup_point");
-  }
-  if (orderCopyEmail !== null && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(orderCopyEmail)) {
-    errors.push("invalid_order_copy_email");
-  }
-  if (banner.enabled && !complete(banner.text)) errors.push("invalid_banner");
-  return errors;
-}
-
 export function createFakeAdminService(clock: () => Date = () => new Date()): AdminService {
   const orders = sampleOrders(clock());
   const overrides = new Map<string, ProductOverride>();
   const audit: AuditEntry[] = [];
-  let settings: ShopSettings = {
-    delivery: { israel: HOME_DELIVERY_COST_IL, international: HOME_DELIVERY_COST_INTL },
-    pickupPoints: PICKUP_CITIES.map((id) => ({
-      id,
-      name: {
-        fr: pickupCityLabel(id, "fr"),
-        en: pickupCityLabel(id, "en"),
-        he: pickupCityLabel(id, "he"),
-      },
-      active: true,
-    })),
-    orderCopyEmail: "shop@example.test",
-    banner: { enabled: false, text: { fr: "", en: "", he: "" } },
-  };
+  let { settings } = baseShop("shop@example.test");
 
   function record<T extends object>(subject: string, before: T, after: T) {
-    for (const field of Object.keys(after) as (keyof T & string)[]) {
-      if (JSON.stringify(before[field]) === JSON.stringify(after[field])) continue;
-      audit.unshift({
-        at: clock().toISOString(),
-        subject,
-        field,
-        oldValue: before[field],
-        newValue: after[field],
-      });
-    }
+    const at = clock().toISOString();
+    for (const change of changes(before, after)) audit.unshift({ at, subject, ...change });
   }
 
   function adminProduct(id: string): AdminProduct | null {
     const base = products.find((p) => p.id === id);
     if (!base) return null;
-    const override = overrides.get(id) ?? seedOverride(id);
-    const { price, regularPrice, originalPrice, sale, available } = toSellable(base, override, clock());
-    return {
-      id,
-      name: base.name,
-      basePrice: base.price,
-      override: structuredClone(override),
-      current: { price, regularPrice, originalPrice, sale, available },
-    };
+    return toAdminProduct(base, structuredClone(overrides.get(id) ?? seedOverride(id)), clock());
   }
 
   return {
@@ -220,7 +174,7 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       return structuredClone(settings);
     },
     async saveSettings(next) {
-      const errors = settingsErrors(next);
+      const errors = settingsErrors(next, settings);
       if (errors.length) return { ok: false, errors };
       record("settings", settings, next);
       settings = structuredClone(next);

@@ -1,12 +1,17 @@
-/** The admin's real data. Orders today; products, settings and figures come next. */
+/** The admin's real data. The dashboard figures come next. */
 import "server-only";
 
 import { send } from "@/lib/orders/fulfil";
 import { claimRetry, findOrder, listOrders } from "@/lib/orders/store";
+import { overrideOf } from "@/lib/catalog/base";
+import { listHistory, loadShop, saveOverride, saveSettings } from "@/lib/catalog/store";
+import { products } from "@/lib/products";
 import { AdminUnavailableError } from "./errors";
+import { toAdminProduct } from "./rules";
 import type { AdminService, OrderDetail, OrderSummary } from "./types";
 
 const PAGE_SIZE = 20;
+const HISTORY_SIZE = 100;
 
 type Found = NonNullable<Awaited<ReturnType<typeof findOrder>>>;
 
@@ -38,10 +43,6 @@ const toDetail = (order: Found): OrderDetail => ({
   customer: order.customer,
 });
 
-const notYet = async (): Promise<never> => {
-  throw new AdminUnavailableError();
-};
-
 export const adminService: AdminService = {
   async listOrders({ status, needsAttention, cursor } = {}) {
     const found = await listOrders({ status, needsAttention, after: cursor, limit: PAGE_SIZE });
@@ -59,10 +60,26 @@ export const adminService: AdminService = {
     const claim = await claimRetry(orderId, what, confirmedNotSent === true);
     return claim.ok ? { ok: true, status: await send(claim.order, what) } : claim;
   },
-  listProducts: notYet,
-  saveProduct: notYet,
-  getSettings: notYet,
-  saveSettings: notYet,
-  getStats: notYet,
-  listAudit: notYet,
+  async listProducts() {
+    const shop = await loadShop();
+    return products.map((base) => toAdminProduct(base, overrideOf(shop, base.id), new Date()));
+  },
+  async saveProduct(id, override) {
+    const base = products.find((p) => p.id === id);
+    if (!base) return { ok: false, errors: ["unknown_product"] };
+    const errors = await saveOverride(base, override);
+    if (errors.length) return { ok: false, errors };
+    return { ok: true, value: toAdminProduct(base, override, new Date()) };
+  },
+  async getSettings() {
+    return (await loadShop()).settings;
+  },
+  async saveSettings(settings) {
+    const errors = await saveSettings(settings);
+    return errors.length ? { ok: false, errors } : { ok: true, value: settings };
+  },
+  listAudit: () => listHistory(HISTORY_SIZE),
+  async getStats() {
+    throw new AdminUnavailableError();
+  },
 };

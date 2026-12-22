@@ -1,7 +1,5 @@
 /** Browser side of the checkout: request shape, and what the success page shows. */
 
-import { PICKUP_CITIES, type PickupCity } from "@/config/shipping";
-import { pickupCityLabel } from "@/lib/cities";
 import type { Customer } from "@/lib/hyp";
 
 export type CheckoutShipping =
@@ -51,18 +49,15 @@ export type SuccessScreen =
   | "confirmed"
   | "confirmed_follow_up";
 
-/** `pickupCity` is set only for a confirmed pickup order. */
-export type Confirmation = { screen: SuccessScreen; pickupCity?: PickupCity };
+/** `pickupCity`: the city's name as the server gives it, for a confirmed pickup order. */
+export type Confirmation = { screen: SuccessScreen; pickupCity?: string };
 
 /** How the buyer gets the order: pickup at the chosen city, or delivery. */
 export function handoverText(
   t: (key: "pickup" | "delivery", values?: { city: string }) => string,
-  locale: string,
-  pickupCity?: PickupCity,
+  pickupCity?: string,
 ): string {
-  return pickupCity
-    ? t("pickup", { city: pickupCityLabel(pickupCity, locale) })
-    : t("delivery");
+  return pickupCity ? t("pickup", { city: pickupCity }) : t("delivery");
 }
 
 /** Asks the server about the payment; anything but its `ok: true` is not paid. */
@@ -85,7 +80,7 @@ export async function confirmPayment(query: string): Promise<Confirmation> {
       const failed = [data.invoice, data.email].some((s) => s === "failed" || s === "unknown");
       return {
         screen: failed ? "confirmed_follow_up" : "confirmed",
-        pickupCity: PICKUP_CITIES.find((c) => c === data.pickupCity),
+        pickupCity: typeof data.pickupCity === "string" ? data.pickupCity : undefined,
       };
     }
     return {

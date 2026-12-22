@@ -5,6 +5,7 @@
 import "server-only";
 
 import type { DeliveryStatus } from "@/lib/admin/types";
+import { pickupCityName } from "@/lib/catalog";
 import { verifyRedirect } from "@/lib/hyp";
 import { toAgorot } from "@/lib/payment/order";
 import { parseRedirect } from "@/lib/payment/redirect";
@@ -22,6 +23,7 @@ export type ConfirmResult =
   | {
       ok: true;
       orderId: string;
+      /** Its name in the buyer's language. */
       pickupCity: string | null;
       invoice: DeliveryStatus;
       email: DeliveryStatus;
@@ -42,7 +44,6 @@ export async function confirmOrder(query: unknown): Promise<ConfirmResult> {
     return { ok: false, error: "invalid_order" };
   }
   const { id: orderId, shipping } = order;
-  const pickupCity = shipping.method === "pickup" ? shipping.pickupCity : null;
 
   // VERIFY only says the redirect is authentic, so the code counts too.
   const refused = /^[1-9]\d{0,3}$/.test(redirect.ccode) && !HELD.has(redirect.ccode);
@@ -61,6 +62,8 @@ export async function confirmOrder(query: unknown): Promise<ConfirmResult> {
     return { ok: false, error: "payment_not_completed" };
   }
   if (!authentic) return { ok: false, error: "payment_not_verified" };
+  const pickupCity =
+    shipping.method === "pickup" ? await pickupCityName(shipping.pickupCity, order.locale) : null;
 
   const claim = await claimPaid(orderId, redirect.id);
   if (claim === "used") {

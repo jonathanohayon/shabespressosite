@@ -250,7 +250,7 @@ describe("verify: a paid order", () => {
     expect(res.body).toMatchObject({ invoice: "sent", email: "sent" });
     expect(calls.email.map((e) => e.to)).toEqual([customer.email]);
     expect(logs).toHaveLength(1);
-    expect(logs[0]).toContain("ORDER_COPY_EMAIL");
+    expect(logs[0]).toContain("no address for the shop copy");
   });
 });
 

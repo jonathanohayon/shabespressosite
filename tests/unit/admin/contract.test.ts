@@ -26,7 +26,8 @@ describe("access", () => {
     vi.stubEnv("DATABASE_URL", "");
     const admin = await getAdminService();
     await expect(admin.listOrders()).rejects.toThrow("Database unavailable");
-    await expect(admin.getSettings()).rejects.toThrow(AdminUnavailableError);
+    await expect(admin.getSettings()).rejects.toThrow("Database unavailable");
+    await expect(admin.getStats({ preset: "7d" })).rejects.toThrow(AdminUnavailableError);
   });
 
   it("serves the fake on a developer's machine", async () => {

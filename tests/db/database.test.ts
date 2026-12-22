@@ -1,4 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+
 import { GET as health } from "@/app/api/health/route";
 import { closeDatabase, query, transaction } from "@/lib/db";
 import { MIGRATIONS } from "@/lib/db/migrations";

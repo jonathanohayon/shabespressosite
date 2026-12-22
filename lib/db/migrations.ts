@@ -66,4 +66,19 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
       CREATE TABLE unconfirmed_reports (day date PRIMARY KEY);
     `,
   },
+  {
+    // What the admin changed: "settings" and "product:<id>", with their history.
+    id: "005-shop-values",
+    sql: `
+      CREATE TABLE shop_values (key text PRIMARY KEY, value jsonb NOT NULL);
+      CREATE TABLE shop_history (
+        id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        at timestamptz NOT NULL DEFAULT now(),
+        subject text NOT NULL,
+        field text NOT NULL,
+        old_value jsonb NOT NULL,
+        new_value jsonb NOT NULL
+      );
+    `,
+  },
 ];

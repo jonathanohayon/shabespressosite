@@ -1,25 +1,34 @@
 /**
  * The only source of effective prices for pages, JSON-LD, the cart and payment.
- * Contract stage: no storage yet, so it answers with the seed and
- * `config/shipping.ts`. The signatures stay when the database arrives. With no
- * database to reach (a build, an outage) it keeps answering with these same
- * values and never throws; checkout is what closes during an outage.
+ * Pages never fail for want of a database: they fall back to the values in the
+ * code. Checkout does not: it uses `getCheckoutCatalog`, which throws.
  */
 import "server-only";
 
-import {
-  HOME_DELIVERY_COST_IL,
-  HOME_DELIVERY_COST_INTL,
-  PICKUP_CITIES,
-} from "@/config/shipping";
-import { pickupCityLabel } from "@/lib/cities";
-import { products } from "@/lib/products";
-import { toSellable } from "./pricing";
-import { seedOverride } from "./seed";
+import { cache } from "react";
+import type { Locale } from "@/config/locales";
+import { baseShop, sellableProducts, toPublicCatalog, type Shop } from "./base";
+import { loadShop } from "./store";
 import type { PublicCatalog, SellableProduct } from "./types";
 
+/** Once per page render, however many components ask. */
+const shopForPages = cache(async (): Promise<Shop> => {
+  // A build has no database to wait for.
+  if (!process.env.DATABASE_URL || process.env.NEXT_PHASE === "phase-production-build") {
+    return baseShop();
+  }
+  try {
+    return await loadShop();
+  } catch (error) {
+    // The code only: a message can carry the host and the user name.
+    const { name, code } = error as { name?: string; code?: string };
+    console.error("[catalog] database down, showing the prices in the code", { name, code });
+    return baseShop();
+  }
+});
+
 export async function listCatalog(now = new Date()): Promise<SellableProduct[]> {
-  return products.map((product) => toSellable(product, seedOverride(product.id), now));
+  return sellableProducts(await shopForPages(), now);
 }
 
 /** By slug, for product pages. */
@@ -31,22 +40,21 @@ export async function getSellableProduct(
 }
 
 export async function getPublicCatalog(now = new Date()): Promise<PublicCatalog> {
-  return {
-    currency: "ILS",
-    products: (await listCatalog(now)).map(
-      ({ id, slug, name, price, regularPrice, originalPrice, sale, available }) => ({
-        id, slug, name, price, regularPrice, originalPrice, sale, available,
-      }),
-    ),
-    delivery: { israel: HOME_DELIVERY_COST_IL, international: HOME_DELIVERY_COST_INTL },
-    pickupPoints: PICKUP_CITIES.map((city) => ({
-      id: city,
-      name: {
-        fr: pickupCityLabel(city, "fr"),
-        en: pickupCityLabel(city, "en"),
-        he: pickupCityLabel(city, "he"),
-      },
-    })),
-    banner: null,
-  };
+  return toPublicCatalog(await shopForPages(), now);
+}
+
+/** What an order is priced from. Throws when the database is down. */
+export async function getCheckoutCatalog(now = new Date()): Promise<PublicCatalog> {
+  return toPublicCatalog(await loadShop(), now);
+}
+
+/** Where the shop's copies go; null = none. Throws when the database is down. */
+export async function getOrderCopyEmail(): Promise<string | null> {
+  return (await loadShop()).settings.orderCopyEmail;
+}
+
+/** The buyer's name for a pickup city, even one no longer offered. Never throws. */
+export async function pickupCityName(id: string, locale: Locale): Promise<string> {
+  const { settings } = await shopForPages();
+  return settings.pickupPoints.find((p) => p.id === id)?.name[locale] || id;
 }
