@@ -319,7 +319,7 @@ export async function orderForAttempt(
 
 /**
  * Saves PayPal's number, with the dollars or euros it was asked for, unless another request
- * did it first; returns what is saved.
+ * did it first; returns what is saved. Throws while an earlier payment of the order is unclear.
  */
 export async function savePayPalId(
   orderId: string,
@@ -327,16 +327,21 @@ export async function savePayPalId(
   created: string,
   foreign: ForeignAmounts | null,
 ): Promise<{ paypalOrderId: string; foreign: ForeignAmounts | null }> {
-  const rows = await query(
-    `UPDATE orders SET paypal_order_id = $3, foreign_amounts = $4
-      WHERE id = $1 AND paypal_order_id IS NOT DISTINCT FROM $2 AND status <> 'paid' RETURNING id`,
-    [orderId, before, created, foreign && JSON.stringify(foreign)],
-  );
-  if (rows.length) return { paypalOrderId: created, foreign };
-  const [saved] = await query<{ paypal_order_id: string | null; foreign_amounts: ForeignAmounts | null }>(
-    "SELECT paypal_order_id, foreign_amounts FROM orders WHERE id = $1",
-    [orderId],
-  );
+  const saved = await transaction(async (client) => {
+    // Alone on this order from here, so `beginCapture` comes entirely before or after.
+    const { rows: [order] } = await client.query<{ status: OrderStatus; paypal_order_id: string | null; foreign_amounts: ForeignAmounts | null }>(
+      "SELECT status, paypal_order_id, foreign_amounts FROM orders WHERE id = $1 FOR UPDATE",
+      [orderId],
+    );
+    if (order.status === "paid" || order.paypal_order_id !== before) return order;
+    const { rowCount: running } = await client.query("SELECT 1 FROM paypal_captures WHERE order_id = $1", [orderId]);
+    // Money that arrives late would no longer match the order.
+    if (running) throw new Error("a PayPal payment of this order is not clear yet");
+    await client.query("UPDATE orders SET paypal_order_id = $2, foreign_amounts = $3 WHERE id = $1", [
+      orderId, created, foreign && JSON.stringify(foreign),
+    ]);
+    return { paypal_order_id: created, foreign_amounts: foreign };
+  });
   if (!saved.paypal_order_id) throw new Error("this order was paid meanwhile");
   return { paypalOrderId: saved.paypal_order_id, foreign: saved.foreign_amounts };
 }
@@ -352,12 +357,13 @@ export type UnclearCapture = { orderId: string; paypalOrderId: string };
 /**
  * Asked before PayPal takes any money, and over before PayPal is called. Of two orders
  * of one attempt, however close together, only one passes. "free": `captureId` is kept
- * until `endCapture`. "busy": PayPal may be taking the money of other orders.
+ * until `endCapture`. "busy": PayPal may be taking the money of these other payments.
+ * "replaced": the order has a newer PayPal payment.
  */
 export async function beginCapture(
   orderId: string,
   paypalOrderId: string,
-): Promise<{ state: "free"; captureId: string } | { state: "paid"; orderId: string } | { state: "busy"; unclear: UnclearCapture[] }> {
+): Promise<{ state: "free"; captureId: string } | { state: "replaced" } | { state: "paid"; orderId: string } | { state: "busy"; unclear: UnclearCapture[] }> {
   return transaction(async (client) => {
     const { rows: [order] } = await client.query<{ attempt_id: string }>("SELECT attempt_id FROM orders WHERE id = $1", [orderId]);
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [order.attempt_id]);
@@ -365,12 +371,17 @@ export async function beginCapture(
     const { rows: busy } = await client.query<UnclearCapture>(
       `SELECT DISTINCT order_id AS "orderId", paypal_captures.paypal_order_id AS "paypalOrderId"
          FROM paypal_captures JOIN orders ON orders.id = order_id
-        WHERE attempt_id = $1 AND orders.id <> $2 AND status <> 'paid'`,
-      [order.attempt_id, orderId],
+        WHERE attempt_id = $1 AND paypal_captures.paypal_order_id <> $2 AND status <> 'paid'`,
+      [order.attempt_id, paypalOrderId],
     );
     if (busy.length) return { state: "busy", unclear: busy };
     const { rows: [paid] } = await client.query<{ id: string }>(PAID_ORDER_OF_ATTEMPT, [order.attempt_id]);
     if (paid) return { state: "paid", orderId: paid.id };
+    const { rows: [now] } = await client.query<{ paypal_order_id: string | null }>(
+      "SELECT paypal_order_id FROM orders WHERE id = $1 FOR UPDATE",
+      [orderId],
+    );
+    if (now.paypal_order_id !== paypalOrderId) return { state: "replaced" };
     const { rows: [capture] } = await client.query<{ id: string }>(
       "INSERT INTO paypal_captures (order_id, paypal_order_id) VALUES ($1, $2) RETURNING id",
       [orderId, paypalOrderId],

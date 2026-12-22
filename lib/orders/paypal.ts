@@ -64,6 +64,7 @@ export async function openPayPal(
     if (before && before.status !== "VOIDED" && before.status !== "COMPLETED" && samePrices(found.foreign, foreign)) {
       return { orderId, paypalOrderId: known };
     }
+    await endOldCaptures(known);
   }
   const created = await createPayPalOrder({ ...draft, id: orderId });
   // Of two requests at once, both get the one that was saved.
@@ -118,6 +119,7 @@ export async function capturePayPal(paypalOrderId: string): Promise<CaptureResul
     if (begun.orderId === order.id) return capturePayPal(paypalOrderId);
     return paidElsewhere(order, paypalOrderId, begun.orderId);
   }
+  if (begun.state === "replaced") return { ok: false, error: "not_completed" };
   if (begun.state === "busy") {
     console.error("[paypal] nothing taken, another payment of this buyer is unclear", { orderId: order.id, others: begun.unclear.map((capture) => capture.orderId) });
     return { ok: false, error: "unknown" };

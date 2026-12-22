@@ -1,9 +1,17 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+vi.mock("@/config/payment", async (load) => ({
+  ...(await load<typeof import("@/config/payment")>()),
+  ONLINE_PAYMENT_OPEN: true,
+  FOREIGN_OPEN: { USD: true, EUR: false },
+}));
+
 import { POST as captureRoute } from "@/app/api/paypal/capture/route";
 import { POST as createRoute } from "@/app/api/paypal/create-order/route";
 import { adminService } from "@/lib/admin/service";
 import { query } from "@/lib/db";
 import { checkOpenPayPal } from "@/lib/orders/paypal";
+import { beginCapture } from "@/lib/orders/store";
 import { captureLogs, checkout, confirm, create, customer, redirectFor, useFakeEnv } from "../unit/payment/helpers";
 import { KEYS, stubPayPal } from "./paypal-stub";
 
@@ -181,4 +189,83 @@ it("sells again once the paid order was refunded, and leaves other purchases alo
   expect((await capture(first)).body.ok).toBe(true);
   await query("UPDATE orders SET refund = 'refunded', refund_how = 'refunded' WHERE id = $1", [first.orderId]);
   expect((await capture(second)).body.ok).toBe(true);
+});
+
+/** One order, whose price in dollars moves with the rate: PayPal's number is then replaced. */
+const setRate = (rate: number) =>
+  query(
+    `INSERT INTO exchange_rates (currency, rate, published_at) VALUES ('USD', $1, now())
+     ON CONFLICT (currency) DO UPDATE SET rate = $1, published_at = now(), jumped = false`,
+    [rate],
+  );
+const american = { currency: "USD", shipping: { method: "home", country: "US" }, customer: { ...customer, zip: "10001" } };
+const reopen = async (attemptId: string) => answer(await createRoute(post(checkout({ attemptId, ...american }))));
+
+it("gives no new payment at another rate while the first is unclear", async () => {
+  await setRate(33_330);
+  const attemptId = newAttempt();
+  const first = await open(attemptId, american);
+  paypal.mode = "silent";
+  expect(await capture(first)).toEqual(unclear);
+  paypal.mode = "COMPLETED";
+  await setRate(30_000);
+  expect(await reopen(attemptId)).toEqual({ status: 502, body: { error: "payment_unavailable" } });
+
+  // PayPal had taken the money: it still matches the order, at the first rate.
+  const kept = paypal.orders.get(first.paypalOrderId)!;
+  Object.assign(kept, { status: "COMPLETED", captures: [{ id: "CAPTURERATE", status: "COMPLETED", amount: kept.unit.amount }] });
+  expect(await reopen(attemptId)).toEqual({ status: 409, body: { error: "already_paid", orderId: first.orderId } });
+  expect((await adminService.getOrder(first.orderId))!.foreign!.total.toFixed(2)).toBe(kept.unit.amount.value);
+});
+
+it("gives one a few minutes later when PayPal had taken nothing, and the old window takes nothing", async () => {
+  await setRate(33_330);
+  const attemptId = newAttempt();
+  const first = await open(attemptId, american);
+  paypal.mode = "silent";
+  await capture(first);
+  paypal.mode = "COMPLETED";
+  await setRate(30_000);
+  await later();
+  const second = await open(attemptId, american);
+  expect(second.orderId).toBe(first.orderId);
+  expect(second.paypalOrderId).not.toBe(first.paypalOrderId);
+  expect((await capture(first)).body).toEqual({ ok: false, error: "not_completed" });
+  expect((await capture(second)).body.ok).toBe(true);
+  expect(taken()).toBe(1);
+});
+
+it("never captures two payments of one order, whichever way the new one came", async () => {
+  const { first } = await twoWindows();
+  paypal.mode = "silent";
+  await capture(first);
+  paypal.mode = "COMPLETED";
+  const newer = (await twoWindows()).first.paypalOrderId;
+  await query("UPDATE orders SET paypal_order_id = NULL WHERE paypal_order_id = $1", [newer]);
+  await query("UPDATE orders SET paypal_order_id = $2 WHERE id = $1", [first.orderId, newer]);
+  expect(await capture({ orderId: first.orderId, paypalOrderId: newer })).toEqual(unclear);
+  expect(taken()).toBe(0);
+  // A request that read the order before its payment was replaced.
+  await query("DELETE FROM paypal_captures");
+  expect(await beginCapture(first.orderId, first.paypalOrderId)).toEqual({ state: "replaced" });
+});
+
+it("replaces a payment or captures it, never both, at the same moment", async () => {
+  await Promise.all(Array.from({ length: 5 }, () => query("SELECT pg_sleep(0.05)")));
+  for (let i = 0; i < 25; i++) {
+    await setRate(33_330);
+    const attemptId = newAttempt();
+    const first = await open(attemptId, american);
+    await setRate(30_000);
+    const before = taken();
+    const [, reopened] = await Promise.all([capture(first), reopen(attemptId)]);
+    if (reopened.status === 200) {
+      paypal.approve(reopened.body.paypalOrderId);
+      await capture(reopened.body);
+    }
+    expect(taken()).toBe(before + 1);
+    const kept = (await adminService.getOrder(first.orderId))!;
+    const money = [...paypal.orders.values()].find((order) => order.captures[0]?.id === kept.transactionId)!;
+    expect(kept.foreign!.total.toFixed(2)).toBe(money.unit.amount.value);
+  }
 });
