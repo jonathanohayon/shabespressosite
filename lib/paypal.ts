@@ -92,9 +92,9 @@ export const isPayPalId = (value: unknown): value is string => typeof value === 
 
 /** Tells PayPal what is bought and our order number, and nothing about the buyer. */
 export async function createPayPalOrder(order: OrderDraft & { id: string }): Promise<string> {
-  const { dollars } = order;
-  const money = (amount: number) => ({ currency_code: dollars ? "USD" : "ILS", value: amount.toFixed(2) });
-  const { total, subtotal, shippingCost } = dollars ?? { ...order, shippingCost: order.shipping.cost };
+  const { foreign } = order;
+  const money = (amount: number) => ({ currency_code: foreign?.currency ?? "ILS", value: amount.toFixed(2) });
+  const { total, subtotal, shippingCost } = foreign ?? { ...order, shippingCost: order.shipping.cost };
   const { status, body, debugId } = await call(
     "POST",
     "/v2/checkout/orders",
@@ -111,7 +111,7 @@ export async function createPayPalOrder(order: OrderDraft & { id: string }): Pro
           items: order.items.map(({ product, quantity }) => ({
             name: product.name,
             quantity: String(quantity),
-            unit_amount: money(dollars ? dollars.unitPrices[product.id] : product.price),
+            unit_amount: money(foreign ? foreign.unitPrices[product.id] : product.price),
           })),
         },
       ],

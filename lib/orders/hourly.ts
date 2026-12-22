@@ -1,8 +1,8 @@
 import "server-only";
 
-import { updateDollarRate } from "./dollar-rate";
 import { sendFollowUps } from "./follow-ups";
 import { checkOpenPayPal } from "./paypal";
+import { updateRates } from "./rates";
 import { forgetUnpaidCustomers } from "./store";
 import { erasesUnpaidCustomers, reportUnconfirmed } from "./unconfirmed";
 
@@ -17,7 +17,7 @@ async function deleteUnpaidCustomers() {
 
 /** One job failing never stops the others, nor the shop. */
 export async function runHourlyJobs(): Promise<void> {
-  for (const job of [checkOpenPayPal, reportUnconfirmed, sendFollowUps, deleteUnpaidCustomers, updateDollarRate]) {
+  for (const job of [checkOpenPayPal, reportUnconfirmed, sendFollowUps, deleteUnpaidCustomers, updateRates]) {
     try {
       await job();
     } catch (error) {

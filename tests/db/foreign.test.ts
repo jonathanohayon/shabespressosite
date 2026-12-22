@@ -1,11 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const open = vi.hoisted(() => ({ value: true }));
+const open = vi.hoisted(() => ({ USD: true, EUR: true }));
 vi.mock("@/config/payment", async (load) => ({
   ...(await load<typeof import("@/config/payment")>()),
-  get DOLLARS_OPEN() {
-    return open.value;
-  },
+  FOREIGN_OPEN: open,
 }));
 
 import { GET as getCatalog } from "@/app/api/catalog/route";
@@ -25,11 +23,13 @@ const american = (over: Record<string, unknown> = {}) =>
 const order = async (over: Record<string, unknown> = {}) =>
   answer(await createRoute(post(american({ currency: "USD", ...over }))));
 const capture = async (paypalOrderId: string) => answer(await captureRoute(post({ paypalOrderId })));
-const setRate = (rate: number) =>
+const french = (over: Record<string, unknown> = {}) =>
+  order({ currency: "EUR", shipping: { method: "home", country: "FR" }, ...over });
+const setRate = (rate: number, currency = "USD") =>
   query(
-    `INSERT INTO dollar_rate (rate, published_at) VALUES ($1, now())
-     ON CONFLICT (only_row) DO UPDATE SET rate = $1, published_at = now(), jumped = false`,
-    [rate],
+    `INSERT INTO exchange_rates (currency, rate, published_at) VALUES ($1, $2, now())
+     ON CONFLICT (currency) DO UPDATE SET rate = $2, published_at = now(), jumped = false`,
+    [currency, rate],
   );
 const detail = async (id: string) => (await adminService.getOrder(id))!;
 
@@ -39,7 +39,7 @@ let logs: string[];
 let paypal: ReturnType<typeof stubPayPal>;
 
 beforeEach(async () => {
-  open.value = true;
+  Object.assign(open, { USD: true, EUR: true });
   useFakeEnv();
   for (const [name, value] of Object.entries(KEYS)) vi.stubEnv(name, value);
   logs = captureLogs();
@@ -47,6 +47,7 @@ beforeEach(async () => {
   await query("DELETE FROM orders");
   await query("DELETE FROM unconfirmed_reports");
   await setRate(33_330);
+  await setRate(35_651, "EUR");
 });
 afterEach(() => {
   expect(logs.join()).not.toMatch(/Dana|Testfield/);
@@ -72,7 +73,8 @@ describe("an order in dollars", () => {
     const shipping = Math.ceil(kept.shippingCost / 3.333);
     expect(body).toMatchObject({ currency: "USD", subtotal: 2 * unit, shippingCost: shipping, amount: 2 * unit + shipping });
     expect(kept.total).toBe(2 * unitPrice + kept.shippingCost);
-    expect(kept.dollars).toEqual({
+    expect(kept.foreign).toEqual({
+      currency: "USD",
       unitPrices: { [productId]: unit }, shippingCost: shipping, subtotal: 2 * unit, total: 2 * unit + shipping,
       rate: 3.333, rateDate: expect.stringMatching(/^\d{4}-.*Z$/),
     });
@@ -128,15 +130,16 @@ describe("an order in dollars", () => {
 describe("dollars are not given", () => {
   const shekels = { status: 409, body: { error: "price_changed", amount: expect.any(Number) } };
 
-  it("without a rate, while closed, by card or outside the United States", async () => {
-    expect(await order({ shipping: { method: "home", country: "FR" } })).toEqual(shekels);
+  it("without a rate, while closed, by card or in a country without them", async () => {
+    expect(await order({ shipping: { method: "home", country: "IL" } })).toEqual(shekels);
+    expect(await order({ shipping: { method: "home", country: "GB" }, currency: "EUR" })).toEqual(shekels);
     expect(await create(american({ currency: "USD" }))).toEqual(shekels);
-    await query("DELETE FROM dollar_rate");
+    await query("DELETE FROM exchange_rates");
     expect(await order()).toEqual(shekels);
     await setRate(33_330);
-    open.value = false;
+    open.USD = false;
     expect(await order()).toEqual(shekels);
-    expect(await order({ currency: "EUR" })).toEqual({ status: 400, body: { error: "invalid_request" } });
+    expect(await order({ currency: "GBP" })).toEqual({ status: 400, body: { error: "invalid_request" } });
     expect(paypal.orders.size).toBe(0);
   });
 
@@ -154,13 +157,14 @@ describe("dollars are not given", () => {
   });
 
   it("in the catalogue, unless PayPal and the rate are there", async () => {
-    const rate = async () => (await (await getCatalog()).json()).dollarRate;
-    expect(await rate()).toEqual({ tenThousandths: 33_330 });
+    const rates = async () => (await (await getCatalog()).json()).rates;
+    const euro = { tenThousandths: 35_651 };
+    expect(await rates()).toEqual({ USD: { tenThousandths: 33_330 }, EUR: euro });
     vi.stubEnv("PAYPAL_CLIENT_ID", "");
-    expect(await rate()).toBeNull();
+    expect(await rates()).toEqual({ USD: null, EUR: null });
     vi.stubEnv("PAYPAL_CLIENT_ID", KEYS.PAYPAL_CLIENT_ID);
-    open.value = false;
-    expect(await rate()).toBeNull();
+    open.USD = false;
+    expect(await rates()).toEqual({ USD: null, EUR: euro });
   });
 });
 
@@ -173,21 +177,21 @@ describe("the card in shekels and PayPal in dollars", () => {
     const id = body.orderId;
 
     await confirm(redirectFor(card.body, { id: "406000001" }));
-    expect(await detail(id)).toMatchObject({ paidWith: "hyp", dollars: null, invoice: "sent" });
+    expect(await detail(id)).toMatchObject({ paidWith: "hyp", foreign: null, invoice: "sent" });
     paypal.approve(body.paypalOrderId);
     // PayPal's own notification can still bring a payment made in another tab.
     const kept = paypal.orders.get(body.paypalOrderId)!;
     Object.assign(kept, { status: "COMPLETED", captures: [{ id: "CAPTURESECOND", status: "COMPLETED", amount: kept.unit.amount }] });
     await capture(body.paypalOrderId);
     expect(await detail(id)).toMatchObject({
-      paidWith: "hyp", dollars: null,
+      paidWith: "hyp", foreign: null,
       secondPayment: { with: "paypal", outcome: null, charged: { currency: "USD", total: body.amount } },
     });
 
     await adminService.settleSecondPayment(id, { transactionId: "406000001", outcome: "given_back" });
     const settled = await detail(id);
     expect(settled).toMatchObject({
-      paidWith: "paypal", dollars: { total: body.amount },
+      paidWith: "paypal", foreign: { currency: "USD", total: body.amount },
       secondPayment: { with: "hyp", charged: { currency: "ILS", total: settled.total } },
     });
     expect(await adminService.refund(id, body.amount)).toMatchObject({ ok: true });
@@ -198,7 +202,7 @@ describe("the card in shekels and PayPal in dollars", () => {
     await adminService.recordPayment(orderId, { transactionId: "406000002", sendDocuments: false });
     await adminService.settleSecondPayment(orderId, { transactionId: `CAPTURE${paypalOrderId}`, outcome: "given_back" });
     const kept = await detail(orderId);
-    expect(kept).toMatchObject({ paidWith: "hyp", dollars: null });
+    expect(kept).toMatchObject({ paidWith: "hyp", foreign: null });
     expect(await adminService.refund(orderId, kept.total)).toMatchObject({ ok: true });
     expect(paypal.cancel).toHaveLength(1);
   });
@@ -230,14 +234,14 @@ it("opens a new payment when the rate changes the prices, and never takes the ol
   expect(paypal.captureCalls).toBe(0);
   paypal.approve(second.paypalOrderId);
   expect((await capture(second.paypalOrderId)).body.ok).toBe(true);
-  expect((await detail(first.orderId)).dollars!.total).toBe(second.amount);
+  expect((await detail(first.orderId)).foreign!.total).toBe(second.amount);
   // Back to shekels in the same attempt: another payment again, not the same one in dollars.
   const other = newAttempt();
   const usd = (await order({ attemptId: other })).body;
   const ils = (await order({ attemptId: other, currency: "ILS" })).body;
   expect(ils).toMatchObject({ orderId: usd.orderId, currency: "ILS" });
   expect(ils.paypalOrderId).not.toBe(usd.paypalOrderId);
-  expect((await detail(usd.orderId)).dollars).toBeNull();
+  expect((await detail(usd.orderId)).foreign).toBeNull();
 });
 
 it("never answers dollars with a payment that another click opened in shekels", async () => {
@@ -255,6 +259,70 @@ it("never answers dollars with a payment that another click opened in shekels", 
   });
   expect(await order({ attemptId })).toEqual({ status: 502, body: { error: "payment_unavailable" } });
   expect(other).toMatchObject({ status: 200, body: { currency: "ILS" } });
-  expect((await detail(other!.body.orderId)).dollars).toBeNull();
+  expect((await detail(other!.body.orderId)).foreign).toBeNull();
   expect((await order({ attemptId })).body.currency).toBe("USD");
+});
+
+describe("euros", () => {
+  it("follow the same path: PayPal, e-mails, invoice, refund", async () => {
+    const { body } = await french();
+    const kept = await detail(body.orderId);
+    const total = 2 * Math.ceil(kept.items[0].unitPrice / 3.5651) + Math.ceil(kept.shippingCost / 3.5651);
+    expect(body).toMatchObject({ currency: "EUR", amount: total });
+    expect(kept.foreign).toMatchObject({ currency: "EUR", total, rate: 3.5651 });
+    expect(paypal.orders.get(body.paypalOrderId)!.unit.amount).toMatchObject({ currency_code: "EUR", value: total.toFixed(2) });
+
+    paypal.approve(body.paypalOrderId);
+    expect((await capture(body.paypalOrderId)).body.ok).toBe(true);
+    expect(paypal.invoice).toMatchObject([{ CurrencyID: 9, ExchangeRate: 3.5651, payments: [{ Price: total }] }]);
+    for (const { html } of paypal.email) {
+      expect(html).toContain(`>€${total}<`);
+      expect(html).not.toMatch(/[₪$]\d/);
+    }
+    expect(await adminService.refund(body.orderId, kept.total)).toEqual({ ok: false, error: "amount_mismatch" });
+    expect(await adminService.refund(body.orderId, total)).toMatchObject({ ok: true, how: "refunded" });
+  });
+
+  it("have a switch of their own", async () => {
+    open.EUR = false;
+    expect(await french()).toEqual({ status: 409, body: { error: "price_changed", amount: expect.any(Number) } });
+    expect((await order()).body.currency).toBe("USD");
+  });
+});
+
+describe("the delivery country decides the money", () => {
+  it("so the wrong one is refused with the right amount", async () => {
+    const euros = (await french()).body.amount;
+    const dollars = (await order()).body.amount;
+    paypal.orders.clear();
+    expect(await french({ currency: "USD", expectedTotal: euros })).toEqual({
+      status: 409, body: { error: "price_changed", amount: euros, currency: "EUR" },
+    });
+    expect(await order({ currency: "EUR" })).toEqual({
+      status: 409, body: { error: "price_changed", amount: dollars, currency: "USD" },
+    });
+    expect(paypal.orders.size).toBe(0);
+  });
+
+  it("and the same numbers in another money are another payment", async () => {
+    // At one rate for both, only the currency tells $ from €. Same country kept on purpose.
+    await setRate(33_330, "EUR");
+    const attemptId = newAttempt();
+    const { body } = await order({ attemptId });
+    const amounts = (await detail(body.orderId)).foreign;
+    await query("UPDATE orders SET foreign_amounts = $2 WHERE id = $1", [body.orderId, JSON.stringify({ ...amounts, currency: "EUR" })]);
+    expect((await order({ attemptId })).body.paypalOrderId).not.toBe(body.paypalOrderId);
+  });
+
+  it("and a buyer who moves from the United States to France gets a payment in euros", async () => {
+    const attemptId = newAttempt();
+    const first = (await order({ attemptId })).body;
+    const second = (await french({ attemptId })).body;
+    expect(second.currency).toBe("EUR");
+    expect(second.paypalOrderId).not.toBe(first.paypalOrderId);
+    paypal.approve(second.paypalOrderId);
+    expect((await capture(second.paypalOrderId)).body.ok).toBe(true);
+    expect((await detail(second.orderId)).foreign).toMatchObject({ currency: "EUR", total: second.amount });
+    expect((await detail(first.orderId)).status).toBe("created");
+  });
 });

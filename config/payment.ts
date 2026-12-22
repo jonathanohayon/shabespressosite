@@ -5,6 +5,7 @@
  * file means template/document switches happen here, not deep in lib code.
  */
 
+import type { ForeignCurrency } from "@/config/currencies";
 import type { Locale } from "@/config/locales";
 
 /**
@@ -24,10 +25,11 @@ export const ONLINE_PAYMENT_OPEN: boolean = true;
 export const HYP_RETURNS_BUYERS: boolean = false;
 
 /**
- * true = buyers in the United States may pay in dollars with PayPal. It waits for
- * PayPal itself, and for a first invoice in dollars checked in Yeshinvoice's sandbox.
+ * true = buyers whose delivery country uses this money may pay in it with PayPal.
+ * Each waits for PayPal itself, and for a first invoice in that money checked in
+ * Yeshinvoice's sandbox.
  */
-export const DOLLARS_OPEN: boolean = false;
+export const FOREIGN_OPEN: Record<ForeignCurrency, boolean> = { USD: false, EUR: false };
 
 /** Hyp `tmp` template ID. Currently uses the short form (no address fields,
  *  installments + explicit ApplePay). Switch in one place if Hyp adds new
@@ -62,7 +64,7 @@ export const YESHINVOICE_BASE_URL =
   "https://api.yeshinvoice.co.il/api/v1/wcOrder";
 
 /**
- * The documented API, used for invoices in dollars: `wcOrder` takes no rate of ours.
+ * The documented API, used for invoices in dollars or euros: `wcOrder` takes no rate of ours.
  * Its numbers are not those of `wcOrder`.
  * https://user.yeshinvoice.co.il/api/doc
  */
@@ -71,7 +73,7 @@ export const YESHINVOICE_DOCUMENT_URL =
   "https://api.yeshinvoice.co.il/api/v1.1/createDocument";
 
 export const YESHINVOICE_DOCUMENT = {
-  usd: 29,
+  currencyId: { USD: 29, EUR: 9 } satisfies Record<ForeignCurrency, number>,
   /** Only Hebrew and English are documented. */
   langId: { fr: 139, en: 139, he: 359 },
   taxInvoiceReceipt: 9,
