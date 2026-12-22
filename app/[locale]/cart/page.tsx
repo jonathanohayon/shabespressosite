@@ -323,7 +323,7 @@ export default function CartPage() {
                     />
                   )}
                   {isIsrael && method === "pickup" && (
-                    <div className="ps-1">
+                    <div>
                       <label htmlFor="pickup-city" className="mb-1.5 block text-sm font-medium">
                         {t("pickupCity")}
                       </label>
