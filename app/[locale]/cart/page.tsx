@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react
 import CountrySelect from "@/components/CountrySelect";
 import HypPayIframe from "@/components/HypPayIframe";
 import Price from "@/components/Price";
+import Reassurance from "@/components/Reassurance";
 import CheckoutSteps from "@/components/payment/CheckoutSteps";
 import PaymentMethods from "@/components/payment/PaymentMethods";
 import { pickLocale } from "@/config/locales";
@@ -485,6 +486,7 @@ export default function CartPage() {
               )}
             </div>
           )}
+          {step !== "pay" && <Reassurance newTab className="mt-6 border-t border-line pt-4" />}
         </div>
       </div>
     </div>
