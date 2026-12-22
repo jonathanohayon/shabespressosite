@@ -1,1 +1,29 @@
-{}
+{
+  "Metadata": {
+    "title": "Shabespresso | Machines à espresso manuelles",
+    "description": "Machines à espresso manuelles, sans électricité ni batterie. Livraison en Israël et à l'international, garantie 12 mois."
+  },
+  "Nav": {
+    "home": "Accueil",
+    "machines": "Machines",
+    "faq": "FAQ",
+    "contact": "Contact",
+    "cart": "Panier",
+    "cartLabel": "{count, plural, =0 {Panier, vide} one {Panier, # article} other {Panier, # articles}}",
+    "mainNav": "Navigation principale",
+    "language": "Langue",
+    "openMenu": "Ouvrir le menu",
+    "closeMenu": "Fermer le menu",
+    "whatsapp": "Nous écrire sur WhatsApp"
+  },
+  "Footer": {
+    "tagline": "Machines à espresso manuelles, sans électricité ni batterie.",
+    "shopTitle": "Boutique",
+    "infoTitle": "Informations",
+    "contactTitle": "Nous contacter",
+    "shippingReturns": "Livraison et retours",
+    "about": "À propos",
+    "address": "Shabespresso by Aromesso, Jérusalem",
+    "copyright": "Shabespresso by Aromesso. Tous droits réservés."
+  }
+}
