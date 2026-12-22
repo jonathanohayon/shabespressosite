@@ -4,7 +4,7 @@ import "server-only";
 import { recordPayment, refund, resolveRefund } from "@/lib/orders/by-hand";
 import { send } from "@/lib/orders/fulfil";
 import { countAttempts, paidOrders } from "@/lib/orders/stats";
-import { claimRetry, findOrder, listOrders, setCancelled } from "@/lib/orders/store";
+import { claimRetry, findOrder, listOrders, setCancelled, settleSecondPayment } from "@/lib/orders/store";
 import { overrideOf } from "@/lib/catalog/base";
 import { listHistory, loadShop, saveOverride, saveSettings } from "@/lib/catalog/store";
 import { products } from "@/lib/products";
@@ -50,7 +50,8 @@ const toDetail = (order: Found): OrderDetail => ({
   customer: order.customer,
   paidWith: order.paidWith ?? null,
   transactionId: order.transactionId,
-  secondPayment: order.secondPayment && { with: order.secondPayment.with, transactionId: order.secondPayment.id },
+  secondPayment: order.secondPayment && { with: order.secondPayment.with, transactionId: order.secondPayment.id, outcome: order.secondPayment.outcome },
+  typedTransactionId: order.typedTransactionId,
   refundTransactionId: order.refundTransactionId,
 });
 
@@ -80,6 +81,7 @@ export const adminService: AdminService = {
   recordPayment,
   refund,
   resolveRefund,
+  settleSecondPayment,
   async listProducts() {
     const shop = await loadShop();
     return products.map((base) => toAdminProduct(base, overrideOf(shop, base.id), new Date()));

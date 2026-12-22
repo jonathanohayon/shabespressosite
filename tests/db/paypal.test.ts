@@ -1,7 +1,15 @@
+import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
+vi.mock("@/lib/admin/session", async (load) => ({
+  ...(await load<typeof import("@/lib/admin/session")>()),
+  readSession: () => ({ openedAt: Date.now(), expiresAt: Date.now() + 1000 }),
+}));
+
 import { POST as captureRoute } from "@/app/api/paypal/capture/route";
 import { POST as createRoute } from "@/app/api/paypal/create-order/route";
 import { POST as webhookRoute } from "@/app/api/paypal/webhook/route";
+import { POST as settleRoute } from "@/app/api/admin/orders/[id]/second-payment/route";
 import { GET as getCatalog } from "@/app/api/catalog/route";
 import { adminService } from "@/lib/admin/service";
 import { query } from "@/lib/db";
@@ -18,7 +26,7 @@ const KEYS = {
 };
 
 type Unit = { custom_id: string; amount: { currency_code: string; value: string } };
-type Kept = { status: string; unit: Unit; captures: object[]; sent: unknown };
+type Kept = { status: string; unit: Unit; captures: { id: string; status: string; amount?: unknown }[]; sent: unknown };
 
 /** PayPal, reduced to what the documentation says of each call. */
 function stubPayPal() {
@@ -29,6 +37,10 @@ function stubPayPal() {
     ...providers,
     orders,
     captureCalls: 0,
+    refundCalls: 0,
+    /** What the next refunds do. */
+    refundMode: "COMPLETED" as string,
+    unreadableOrder: "",
     /** What the next captures do. */
     mode: "COMPLETED" as string,
     readable: true,
@@ -48,6 +60,19 @@ function stubPayPal() {
       paypal.webhookBody = String(init?.body);
       return Response.json({ verification_status: paypal.authentic ? "SUCCESS" : "FAILURE" });
     }
+    const [, captureId, refund] = /^\/v2\/payments\/captures\/(\w+)(\/refund)?$/.exec(url.pathname) ?? [];
+    if (captureId) {
+      const kept = [...orders.values()].flatMap((order) => order.captures).find(({ id }) => id === captureId);
+      if (!paypal.readable || !kept) return new Response("", { status: kept ? 503 : 404 });
+      if (!refund) return Response.json({ id: captureId, status: kept.status });
+      paypal.refundCalls += 1;
+      if (paypal.refundMode === "silent") throw new Error("no answer");
+      if (paypal.refundMode === "PENDING") return Response.json({ id: "REFUND01", status: "PENDING" }, { status: 201 });
+      if (paypal.refundMode === "TRANSACTION_DISPUTED") return refused(paypal.refundMode);
+      kept.status = "REFUNDED";
+      if (paypal.refundMode === "lost") throw new Error("no answer");
+      return Response.json({ id: "REFUND01", status: "COMPLETED" }, { status: 201 });
+    }
     const [, id, action] = /^\/v2\/checkout\/orders(?:\/(\w+))?(?:\/(capture))?$/.exec(url.pathname)!;
     if (!id) {
       const sent = JSON.parse(String(init?.body));
@@ -58,7 +83,7 @@ function stubPayPal() {
     const order = orders.get(id);
     if (!order) return Response.json({ name: "RESOURCE_NOT_FOUND" }, { status: 404 });
     if (!action) {
-      if (!paypal.readable) return new Response("", { status: 503 });
+      if (!paypal.readable || id === paypal.unreadableOrder) return new Response("", { status: 503 });
       const { custom_id } = order.unit;
       return Response.json({ id, status: order.status, purchase_units: [{ custom_id, payments: { captures: order.captures } }] });
     }
@@ -88,6 +113,16 @@ const notify = (type: string, orderId: string, id = "CAPTUREID01") =>
     `{"event_type":"${type}",  "resource":{"id":"${id}","supplementary_data":{"related_ids":{"order_id":"${orderId}"}}}}`,
     Object.fromEntries(["auth-algo", "cert-url", "transmission-id", "transmission-sig", "transmission-time"].map((h) => [`paypal-${h}`, "x"])),
   ));
+/** Only a link names the payment here, as for a refund. */
+const notifyRefund = (captureId: string) =>
+  webhookRoute(post(
+    { event_type: "PAYMENT.CAPTURE.REFUNDED", resource: { id: "REFUND01", links: [{ rel: "self", href: "https://x/v2/payments/refunds/REFUND01" }, { rel: "up", href: `https://x/v2/payments/captures/${captureId}` }] } },
+    Object.fromEntries(["auth-algo", "cert-url", "transmission-id", "transmission-sig", "transmission-time"].map((h) => [`paypal-${h}`, "x"])),
+  ));
+const adminPost = (body: unknown) =>
+  new NextRequest("https://shop.test/x", {
+    method: "POST", headers: { origin: "https://shop.test", host: "shop.test" }, body: JSON.stringify(body),
+  });
 const ordersOf = (attemptId: string) =>
   query<{ id: string; status: string }>("SELECT id, status FROM orders WHERE attempt_id = $1 ORDER BY created_at", [attemptId]);
 
@@ -306,7 +341,7 @@ describe("an order paid twice", () => {
     const { card, orderId } = await paidByPayPal();
     for (let i = 0; i < 2; i++) expect((await confirm(redirectFor(card, { id: "405000001" }))).body.ok).toBe(true);
     expect(await adminService.getOrder(orderId)).toMatchObject({
-      paidWith: "paypal", secondPayment: { with: "hyp", transactionId: "405000001" },
+      paidWith: "paypal", secondPayment: { with: "hyp", transactionId: "405000001", outcome: null },
     });
     expect(paypal.invoice).toHaveLength(1);
     expect((await adminService.listAudit(`order:${orderId}`)).map((l) => [l.field, l.newValue])).toEqual([["paidTwice", "hyp"]]);
@@ -318,15 +353,13 @@ describe("an order paid twice", () => {
     expect((await confirm(redirectFor(next.body, { id: "405000001" }))).body).toEqual({ ok: false, error: "payment_not_verified" });
   });
 
-  it("keeps a card payment the owner records, and never refunds PayPal at Hyp", async () => {
-    const { card, orderId } = await paidByPayPal();
-    expect(await adminService.refund(orderId, card.amount)).toEqual({ ok: false, error: "refund_in_paypal" });
+  it("keeps a card payment the owner records", async () => {
+    const { orderId } = await paidByPayPal();
     expect(await adminService.recordPayment(orderId, { transactionId: "405000002", sendDocuments: true })).toEqual({
       ok: true, invoice: "sent", email: "sent", paidTwice: true,
     });
-    expect((await adminService.getOrder(orderId))!.secondPayment).toEqual({ with: "hyp", transactionId: "405000002" });
+    expect((await adminService.getOrder(orderId))!.secondPayment).toEqual({ with: "hyp", transactionId: "405000002", outcome: null });
     expect(paypal.invoice).toHaveLength(1);
-    expect(paypal.cancel).toEqual([]);
   });
 
   it("keeps a PayPal payment that lands after the card", async () => {
@@ -341,9 +374,156 @@ describe("an order paid twice", () => {
     await notify("PAYMENT.CAPTURE.COMPLETED", body.paypalOrderId);
     expect(await adminService.getOrder(body.orderId)).toMatchObject({
       paidWith: "hyp", transactionId: "405000003",
-      secondPayment: { with: "paypal", transactionId: `CAPTURE${body.paypalOrderId}` },
+      secondPayment: { with: "paypal", transactionId: `CAPTURE${body.paypalOrderId}`, outcome: null },
     });
     expect(paypal.invoice).toHaveLength(1);
+  });
+
+  const settle = async (orderId: string, body: unknown) =>
+    answer(await settleRoute(adminPost(body), { params: Promise.resolve({ id: orderId }) }));
+  const inAttention = async (id: string) =>
+    (await adminService.listOrders({ needsAttention: true })).orders.some((order) => order.id === id);
+
+  it("closes when the owner gave the card payment back, and PayPal can then be refunded", async () => {
+    const { card, orderId } = await paidByPayPal();
+    await confirm(redirectFor(card, { id: "405000011" }));
+    const captureId = (await adminService.getOrder(orderId))!.transactionId!;
+    for (const [body, status, error] of [
+      [{ transactionId: "405000011" }, 400, "invalid_request"],
+      [{ transactionId: "999", outcome: "given_back" }, 409, "unknown_transaction"],
+      [{ transactionId: captureId, outcome: "wrong_number" }, 409, "payment_is_real"],
+    ] as const) {
+      expect(await settle(orderId, body)).toMatchObject({ status, body: { error } });
+    }
+    expect(await inAttention(orderId)).toBe(true);
+    expect(await settle(orderId, { transactionId: "405000011", outcome: "given_back" })).toEqual({ status: 200, body: { ok: true } });
+    expect(await settle(orderId, { transactionId: "405000011", outcome: "given_back" })).toMatchObject({ body: { error: "already_settled" } });
+    expect(await inAttention(orderId)).toBe(false);
+    expect(await adminService.getOrder(orderId)).toMatchObject({
+      status: "paid", refund: "none", paidWith: "paypal", transactionId: captureId,
+      secondPayment: { with: "hyp", transactionId: "405000011", outcome: "given_back" },
+    });
+    await confirm(redirectFor(card, { id: "405000011" })); // the buyer reloads the page
+    expect(await inAttention(orderId)).toBe(false);
+    expect(await adminService.refund(orderId, card.amount)).toMatchObject({ ok: true });
+    expect(paypal.cancel).toEqual([]);
+  });
+
+  it("keeps the card payment when PayPal gave its own back, and refunds that one at Hyp", async () => {
+    const { card, orderId } = await paidByPayPal();
+    await confirm(redirectFor(card, { id: "405000012" }));
+    const captureId = (await adminService.getOrder(orderId))!.transactionId!;
+    const [kept] = [...paypal.orders.values()].flatMap((order) => order.captures);
+    kept.status = "REFUNDED";
+    expect((await notifyRefund(captureId)).status).toBe(204);
+    expect(await adminService.getOrder(orderId)).toMatchObject({
+      refund: "none", paidWith: "hyp", transactionId: "405000012",
+      secondPayment: { with: "paypal", transactionId: captureId, outcome: "given_back" },
+    });
+    expect(await adminService.refund(orderId, card.amount)).toMatchObject({ ok: true, how: "cancelled" });
+    expect(paypal.cancel).toEqual([expect.objectContaining({ TransId: "405000012" })]);
+    expect(paypal.refundCalls).toBe(0);
+  });
+
+  it("closes a number typed by mistake, which may be the real one of another order", async () => {
+    const { body: order } = await create(checkout({ attemptId: newAttempt() }));
+    await adminService.recordPayment(order.orderId, { transactionId: "405000021", sendDocuments: false });
+    await confirm(redirectFor(order, { id: "405000022" }));
+    expect(await settle(order.orderId, { transactionId: "405000021", outcome: "wrong_number" })).toMatchObject({ status: 200 });
+    expect(await adminService.getOrder(order.orderId)).toMatchObject({
+      transactionId: "405000022", secondPayment: { transactionId: "405000021", outcome: "wrong_number" },
+    });
+    expect((await adminService.listAudit(`order:${order.orderId}`))[0]).toMatchObject({ field: "wrongNumber", newValue: "405000021" });
+    // Nothing had been sent for the wrong number: the real payment gets its documents.
+    expect(await adminService.getOrder(order.orderId)).toMatchObject({ invoice: "failed", email: "failed" });
+    expect(await adminService.retry(order.orderId, { what: "invoice" })).toEqual({ ok: true, status: "sent" });
+
+    const { body: other } = await create(checkout({ attemptId: newAttempt() }));
+    expect((await confirm(redirectFor(other, { id: "405000021" }))).body.ok).toBe(true);
+    expect(await settle(other.orderId, { transactionId: "405000021", outcome: "given_back" })).toMatchObject({ body: { error: "not_paid_twice" } });
+    expect(await settle("SBNOPE", { transactionId: "1", outcome: "given_back" })).toMatchObject({ status: 404 });
+  });
+});
+
+it("lets the owner type the right card number after a wrong one", async () => {
+  const { body } = await open({ attemptId: newAttempt() });
+  paypal.approve(body.paypalOrderId);
+  await capture(body.paypalOrderId);
+  const id = body.orderId;
+  for (const transactionId of ["405000031", "405000032"]) {
+    expect(await adminService.recordPayment(id, { transactionId, sendDocuments: false })).toMatchObject({ ok: true, paidTwice: true });
+    expect(await adminService.getOrder(id)).toMatchObject({
+      paidWith: "paypal", typedTransactionId: transactionId, invoice: "sent",
+      secondPayment: { with: "hyp", transactionId, outcome: null },
+    });
+    expect(await adminService.settleSecondPayment(id, { transactionId, outcome: "wrong_number" })).toEqual({ ok: true });
+    expect((await adminService.getOrder(id))!.invoice).toBe("sent");
+  }
+});
+
+describe("a PayPal refund", () => {
+  async function paid() {
+    const { body } = await open({ attemptId: newAttempt() });
+    paypal.approve(body.paypalOrderId);
+    await capture(body.paypalOrderId);
+    const { orderId, amount } = body as { orderId: string; amount: number };
+    return { orderId, amount, captureId: `CAPTURE${body.paypalOrderId}`, kept: paypal.orders.get(body.paypalOrderId)!.captures[0] };
+  }
+  const stateOf = async (id: string) => {
+    const { refund, refundTransactionId } = (await adminService.getOrder(id))!;
+    return [refund, refundTransactionId];
+  };
+
+  it("gives the money back once, in PayPal and never in Hyp", async () => {
+    const { orderId, amount, captureId } = await paid();
+    expect(await adminService.refund(orderId, 1)).toEqual({ ok: false, error: "amount_mismatch" });
+    const [one, two] = await Promise.all([adminService.refund(orderId, amount), adminService.refund(orderId, amount)]);
+    expect([one.ok, two.ok].sort()).toEqual([false, true]);
+    expect(await stateOf(orderId)).toEqual(["refunded", "REFUND01"]);
+    expect((await notifyRefund(captureId)).status).toBe(204);
+    expect(paypal.refundCalls).toBe(1);
+    expect([...paypal.cancel, ...paypal.refund]).toEqual([]);
+    expect((await adminService.listAudit(`order:${orderId}`)).map((line) => line.field)).toEqual(["refunded"]);
+  });
+
+  it("can be tried again only when no money moved", async () => {
+    const { orderId, amount } = await paid();
+    paypal.refundMode = "TRANSACTION_DISPUTED";
+    expect(await adminService.refund(orderId, amount)).toEqual({
+      ok: false, error: "refused", reason: "other", code: "TRANSACTION_DISPUTED",
+    });
+    paypal.readable = false;
+    expect(await adminService.refund(orderId, amount)).toMatchObject({ error: "refused", code: "PAYPAL_UNAVAILABLE" });
+    expect(paypal.refundCalls).toBe(1);
+    paypal.readable = true;
+    paypal.refundMode = "lost";
+    expect(await adminService.refund(orderId, amount)).toMatchObject({ ok: true });
+    expect(await stateOf(orderId)).toEqual(["refunded", null]);
+  });
+
+  it.each(["silent", "PENDING"])("stays unknown when PayPal is %s, until the hourly check", async (mode) => {
+    const { orderId, amount, kept } = await paid();
+    paypal.refundMode = mode;
+    expect(await adminService.refund(orderId, amount)).toEqual({ ok: false, error: "unknown" });
+    expect(await adminService.refund(orderId, amount)).toEqual({ ok: false, error: "unknown" });
+    expect(paypal.refundCalls).toBe(1);
+    kept.status = "REFUNDED";
+    await query("UPDATE orders SET refund_at = now() - interval '1 hour' WHERE id = $1", [orderId]);
+    await runHourlyJobs();
+    expect(await stateOf(orderId)).toEqual(["refunded", null]);
+  });
+
+  it("made in PayPal shows on the order; a partial one is left to the owner", async () => {
+    const { orderId, amount, captureId, kept } = await paid();
+    kept.status = "PARTIALLY_REFUNDED";
+    await notifyRefund(captureId);
+    expect(await stateOf(orderId)).toEqual(["none", null]);
+    expect(logs.join()).toContain("partial");
+    expect(await adminService.refund(orderId, amount)).toMatchObject({ error: "refused", code: "PARTIALLY_REFUNDED" });
+    kept.status = "REFUNDED";
+    await notifyRefund(captureId);
+    expect(await stateOf(orderId)).toEqual(["refunded", null]);
+    expect(paypal.refundCalls).toBe(0);
   });
 });
 
@@ -378,6 +558,25 @@ describe("notifications", () => {
     await notify("PAYMENT.CAPTURE.REVERSED", body.paypalOrderId);
     expect(logs.join()).toMatch(/no order of ours.*money given back/);
   });
+});
+
+it("checks the other payments when PayPal cannot read one", async () => {
+  await query("DELETE FROM orders");
+  const held = [];
+  for (let i = 0; i < 2; i++) {
+    const { body } = await open({ attemptId: newAttempt() });
+    paypal.approve(body.paypalOrderId);
+    paypal.mode = "PENDING";
+    await capture(body.paypalOrderId);
+    paypal.setCapture(body.paypalOrderId, { status: "COMPLETED" });
+    held.push(body);
+  }
+  await query("UPDATE orders SET created_at = created_at - interval '1 hour'");
+  paypal.unreadableOrder = held[1].paypalOrderId; // the newest, so the first to be read
+  await runHourlyJobs();
+  expect((await adminService.getOrder(held[0].orderId))!.status).toBe("paid");
+  expect((await adminService.getOrder(held[1].orderId))!.status).toBe("created");
+  expect(logs.join()).toMatch(/not checked, next try in an hour.*"count":1/);
 });
 
 it("checks PayPal every hour, then says which unpaid orders have a paid twin", async () => {

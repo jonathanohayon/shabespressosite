@@ -5,13 +5,23 @@ import type { Consent } from "@/lib/payment/consent";
 import { toAgorot, type OrderDraft } from "@/lib/payment/order";
 import {
   capturePayPalOrder,
+  captureStatus,
   createPayPalOrder,
   getPayPalOrder,
   isShekels,
   type PayPalOrder,
 } from "@/lib/paypal";
 import { markPaid, type Paid } from "./confirm";
-import { findByPayPal, findOrder, openPayPalOrders, orderForAttempt, savePayPalId, type StoredOrder } from "./store";
+import {
+  findByPayPal,
+  findOrder,
+  notePayPalRefund,
+  openPayPalOrders,
+  orderForAttempt,
+  savePayPalId,
+  unclearPayPalRefunds,
+  type StoredOrder,
+} from "./store";
 
 export type CaptureResult =
   | Paid
@@ -111,7 +121,21 @@ export async function checkPayPal(paypalOrderId: string): Promise<boolean> {
   return true;
 }
 
-/** For a notification that never came. */
+/** Writes a refund down once PayPal confirms it. "partial": only the owner knows what it was for. */
+export async function checkPayPalRefund(captureId: string): Promise<"noted" | "partial" | "none" | "not_ours"> {
+  const status = await captureStatus(captureId);
+  if (status === "PARTIALLY_REFUNDED") return "partial";
+  if (status !== "REFUNDED") return "none";
+  return (await notePayPalRefund(captureId)) ? "noted" : "not_ours";
+}
+
+/** For notifications that never came. An order PayPal cannot read does not stop the others. */
 export async function checkOpenPayPal(): Promise<void> {
-  for (const id of await openPayPalOrders()) await checkPayPal(id);
+  let failed = 0;
+  const each = async (ids: string[], check: (id: string) => Promise<unknown>) => {
+    for (const id of ids) await check(id).catch(() => (failed += 1));
+  };
+  await each(await openPayPalOrders(), checkPayPal);
+  await each(await unclearPayPalRefunds(), checkPayPalRefund);
+  if (failed) console.error("[paypal] payments not checked, next try in an hour", { count: failed });
 }

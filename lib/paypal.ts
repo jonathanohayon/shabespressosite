@@ -176,6 +176,50 @@ export async function getPayPalOrder(id: string): Promise<PayPalOrder | null> {
   };
 }
 
+/** COMPLETED, DECLINED, PARTIALLY_REFUNDED, PENDING, REFUNDED or FAILED. Throws when PayPal does not say. */
+export async function captureStatus(id: string): Promise<string> {
+  const { status, body, debugId } = await call("GET", `/v2/payments/captures/${id}`);
+  if (status !== 200 || typeof body.status !== "string") {
+    console.error("[paypal] payment unreadable", { captureId: id, status, debugId });
+    throw new Error("PayPal payment unreadable");
+  }
+  return body.status;
+}
+
+export type PayPalRefund =
+  | { result: "refunded"; id: string | null }
+  /** Certain: no money moved. */
+  | { result: "refused"; code: string }
+  | { result: "unknown" };
+
+/** Gives the whole payment back. Whatever is not a clear answer is checked, then "unknown". */
+export async function refundPayPal(captureId: string): Promise<PayPalRefund> {
+  // Asked first: the owner may have done it in PayPal, in full or in part.
+  let before: string;
+  try {
+    before = await captureStatus(captureId);
+  } catch {
+    return { result: "refused", code: "PAYPAL_UNAVAILABLE" };
+  }
+  if (before === "REFUNDED") return { result: "refunded", id: null };
+  if (before !== "COMPLETED") return { result: "refused", code: before };
+
+  let refusal: string | null = null;
+  try {
+    const { status, body, debugId } = await call("POST", `/v2/payments/captures/${captureId}/refund`, "{}");
+    if (status < 300 && body.status === "COMPLETED") {
+      return { result: "refunded", id: typeof body.id === "string" ? body.id : null };
+    }
+    console.error("[paypal] refund not completed", { captureId, status, issue: issueOf(body), debugId });
+    if (status >= 400 && status < 500) refusal = issueOf(body) || String(status);
+  } catch {
+    // No answer: the money may have moved.
+  }
+  const after = await captureStatus(captureId).catch(() => null);
+  if (after === "REFUNDED") return { result: "refunded", id: null };
+  return after === "COMPLETED" && refusal ? { result: "refused", code: refusal } : { result: "unknown" };
+}
+
 export const isShekels = (currency: string) => currency === CURRENCY;
 
 /**
