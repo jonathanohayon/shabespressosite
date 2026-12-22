@@ -1,3 +1,4 @@
+import type { Currency } from "@/config/currencies";
 import type { Locale } from "@/config/locales";
 
 /** The part of PayPal's JavaScript SDK (v5, buttons) used here. */
@@ -13,8 +14,6 @@ export type PayPalSdk = {
 };
 
 const SDK_LOCALE: Record<Locale, string> = { fr: "fr_FR", en: "en_US", he: "he_IL" };
-
-type Currency = "ILS" | "USD";
 
 /** One script takes one currency. Each has its own name in `window`, so both can be on the page. */
 const loading: Partial<Record<Currency, Promise<PayPalSdk>>> = {};

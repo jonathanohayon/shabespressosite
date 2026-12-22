@@ -2,12 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import type { Currency } from "@/config/currencies";
 import type { OrderDetail, PaidWith, SecondPaymentOutcome, SettleSecondPaymentResult } from "@/lib/admin/types";
 import { adminRequest } from "./api";
 import ConfirmDialog from "./ConfirmDialog";
-import { formatDollars, formatMoney } from "./format";
+import { formatAmount } from "./format";
 
-type Payment = { with: PaidWith; transactionId: string; charged: { currency: "ILS" | "USD"; total: number } };
+type Payment = { with: PaidWith; transactionId: string; charged: { currency: Currency; total: number } };
 
 type Props = {
   orderId: string;
@@ -19,7 +20,7 @@ type Props = {
 
 const NAME: Record<PaidWith, string> = { hyp: "par carte (Hyp)", paypal: "PayPal" };
 
-const amountOf = ({ charged }: Payment) => (charged.currency === "USD" ? formatDollars : formatMoney)(charged.total);
+const amountOf = ({ charged }: Payment) => formatAmount(charged.total, charged.currency);
 
 const ERRORS: Record<Extract<SettleSecondPaymentResult, { ok: false }>["error"], string> = {
   not_found: "Cette commande n’existe plus. Rien n’a été enregistré.",

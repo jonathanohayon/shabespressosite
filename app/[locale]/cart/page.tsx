@@ -13,12 +13,13 @@ import AlreadyPaid from "@/components/payment/AlreadyPaid";
 import Choice from "@/components/payment/Choice";
 import PaymentMethods from "@/components/payment/PaymentMethods";
 import PayPalPayment, { type Means } from "@/components/payment/PayPalPayment";
+import { currencyOf, type ForeignCurrency } from "@/config/currencies";
 import { pickLocale } from "@/config/locales";
 import { CONSENT_VERSION, CONSENT_WORDINGS } from "@/config/marketing-consent";
 import { HYP_RETURNS_BUYERS, ONLINE_PAYMENT_OPEN } from "@/config/payment";
 import { useCart } from "@/context/CartContext";
 import { useCatalog, useRefreshCatalog } from "@/context/CatalogContext";
-import { inDollars } from "@/lib/exchange-rate";
+import { inForeign } from "@/lib/exchange-rate";
 import { homeDeliveryFee } from "@/lib/catalog/pricing";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
 import PickupDetails from "@/components/pickup/PickupDetails";
@@ -74,8 +75,8 @@ export default function CartPage() {
   const [quote, setQuote] = useState<Quote>(null);
   /** What the buyer saw when they chose to pay; a new price needs a new yes. */
   const [agreedTotal, setAgreedTotal] = useState(0);
-  /** The same for PayPal, when it is in dollars. null = shekels. */
-  const [agreedDollars, setAgreedDollars] = useState<number | null>(null);
+  /** The same for PayPal, when it is in another currency. null = shekels. */
+  const [agreedForeign, setAgreedForeign] = useState<{ currency: ForeignCurrency; total: number } | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [means, setMeans] = useState<Means>("card");
   const [offSaleTried, setOffSaleTried] = useState(false);
@@ -156,14 +157,19 @@ export default function CartPage() {
   const estimatedShipping = method === "home" ? homeCost : method === "pickup" ? 0 : null;
   const currentTotal = totalPrice + (estimatedShipping ?? 0);
 
-  // PayPal takes dollars from a buyer in the United States. Cards are always in shekels.
-  const dollars =
-    country === "US" && method === "home" && paypalClientId && catalog.dollarRate
-      ? inDollars(
-          items.map(({ product, quantity }) => ({ id: product.id, price: product.price, quantity })),
-          homeCost,
-          catalog.dollarRate,
-        )
+  // PayPal takes the currency of the delivery country, when the shop has its rate. Cards are always in shekels.
+  const abroad = currencyOf(country);
+  const rate = method === "home" && paypalClientId && abroad !== "ILS" ? catalog.rates?.[abroad] : null;
+  const foreign =
+    rate && abroad !== "ILS"
+      ? {
+          currency: abroad,
+          ...inForeign(
+            items.map(({ product, quantity }) => ({ id: product.id, price: product.price, quantity })),
+            homeCost,
+            rate,
+          ),
+        }
       : null;
 
   const setField = (name: FieldName, value: string) => setInfo((p) => ({ ...p, [name]: value }));
@@ -205,7 +211,7 @@ export default function CartPage() {
     setQuote(null);
     setRefusal(null);
     setAgreedTotal(currentTotal);
-    setAgreedDollars(dollars?.total ?? null);
+    setAgreedForeign(foreign && { currency: foreign.currency, total: foreign.total });
     setStep("pay");
   }
 
@@ -229,11 +235,11 @@ export default function CartPage() {
   const changed = step === "pay" && refusal?.kind === "price_changed" ? refusal : null;
   // The figures follow the means of payment chosen, and a new price its own currency.
   const shown =
-    step === "pay" && means === "paypal" && dollars && agreedDollars !== null && changed?.currency !== "ILS" ? dollars : null;
-  const currency = shown ? "USD" : "ILS";
+    step === "pay" && means === "paypal" && foreign && agreedForeign && changed?.currency !== "ILS" ? foreign : null;
+  const currency = shown?.currency ?? "ILS";
   const subtotal = shown?.subtotal ?? serverQuote?.subtotal ?? totalPrice;
   const shippingCost = shown?.shippingCost ?? serverQuote?.shippingCost ?? estimatedShipping;
-  const total = changed?.amount ?? (shown ? agreedDollars! : (serverQuote?.amount ?? currentTotal));
+  const total = changed?.amount ?? (shown && agreedForeign ? agreedForeign.total : (serverQuote?.amount ?? currentTotal));
 
   /** A choice between card and PayPal, when the shop has PayPal. */
   const payPal = (card: React.ReactNode) => {
@@ -242,8 +248,11 @@ export default function CartPage() {
     return (
       <PayPalPayment
         clientId={paypalClientId}
-        request={request && (agreedDollars === null ? { ...request, expectedTotal: agreedTotal } : { ...request, currency: "USD", expectedTotal: agreedDollars })}
-        inDollars={agreedDollars === null ? null : { card: serverQuote?.amount ?? agreedTotal, paypal: agreedDollars }}
+        request={request && {
+          ...request,
+          ...(agreedForeign ? { currency: agreedForeign.currency, expectedTotal: agreedForeign.total } : { expectedTotal: agreedTotal }),
+        }}
+        foreign={agreedForeign && { currency: agreedForeign.currency, paypal: agreedForeign.total, card: serverQuote?.amount ?? agreedTotal }}
         onRefused={refused}
         means={means}
         onMeans={setMeans}
@@ -535,11 +544,11 @@ export default function CartPage() {
                         type="button"
                         className="btn-primary mt-5"
                         onClick={() => {
-                          if (refusal.currency === "USD") setAgreedDollars(refusal.amount);
+                          if (refusal.currency !== "ILS") setAgreedForeign({ currency: refusal.currency, total: refusal.amount });
                           else {
                             setAgreedTotal(refusal.amount);
-                            // PayPal answered in shekels: dollars are gone.
-                            if (means === "paypal") setAgreedDollars(null);
+                            // PayPal answered in shekels: it no longer takes the other currency.
+                            if (means === "paypal") setAgreedForeign(null);
                           }
                           setRefusal(null);
                         }}

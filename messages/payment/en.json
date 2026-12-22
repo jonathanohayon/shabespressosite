@@ -15,8 +15,11 @@
     "retry": "Try again",
     "instalments": "or {count} payments of {amount}",
     "card": "Credit card",
-    "inShekels": "Charged in Israeli shekels",
-    "inDollars": "Charged in US dollars",
+    "charged": {
+      "ILS": "Charged in Israeli shekels",
+      "USD": "Charged in US dollars",
+      "EUR": "Charged in euros"
+    },
     "toPay": "Total to pay",
     "priceChanged": "The price changed while you were ordering. New total to pay:",
     "acceptTotal": "Continue with this total",

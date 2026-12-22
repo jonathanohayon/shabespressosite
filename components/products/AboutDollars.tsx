@@ -2,11 +2,18 @@
 
 import { useLocale } from "next-intl";
 import { useCatalog } from "@/context/CatalogContext";
-import { toDollars } from "@/lib/exchange-rate";
+import { toForeign } from "@/lib/exchange-rate";
 
-/** "≈ $75" beside a price in shekels, on the English pages, while the shop has a rate to trust. */
-export default function AboutDollars({ shekels }: { shekels: number }) {
-  const { dollarRate } = useCatalog();
-  if (useLocale() !== "en" || !dollarRate) return null;
-  return <span className="whitespace-nowrap font-sans text-sm font-normal text-muted">≈ ${toDollars(shekels, dollarRate).toLocaleString("en-US")}</span>;
+/** Beside a price in shekels: "≈ $75" on the English pages, "≈ 65 €" on the French ones, while the shop has a rate to trust. */
+export default function AboutPrice({ shekels }: { shekels: number }) {
+  const { rates } = useCatalog();
+  const locale = useLocale();
+  const rate = locale === "en" ? rates?.USD : locale === "fr" ? rates?.EUR : null;
+  if (!rate) return null;
+  const amount = toForeign(shekels, rate);
+  return (
+    <span className="whitespace-nowrap font-sans text-sm font-normal text-muted">
+      ≈ {locale === "en" ? `$${amount.toLocaleString("en-US")}` : `${amount.toLocaleString("fr-FR")}\u00a0€`}
+    </span>
+  );
 }

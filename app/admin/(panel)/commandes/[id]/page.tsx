@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import AuditList from "@/components/admin/AuditList";
 import CancelOrder from "@/components/admin/CancelOrder";
-import { formatDollars, formatInstant, formatMoney } from "@/components/admin/format";
+import { formatAmount, formatInstant, formatMoney } from "@/components/admin/format";
 import { countryName, LOCALE_NAMES, METHOD_NAMES } from "@/components/admin/labels";
 import { CancelledBadge, DeliveryBadge, OrderBadge, RefundBadge } from "@/components/admin/order-badges";
 import PaidTwice, { PaidTwiceSettled } from "@/components/admin/PaidTwice";
@@ -28,11 +28,12 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     : null;
   /** Paid twice, and one payment still to give back. */
   const unsettled = order.secondPayment?.outcome === null;
-  /** What the buyer paid: dollars, or shekels. The shekel value stays in `order`. */
-  const { dollars } = order;
-  const paid = dollars ?? order;
-  const format = dollars ? formatDollars : formatMoney;
-  const unitPrice = (item: (typeof order.items)[number]) => dollars?.unitPrices[item.productId] ?? item.unitPrice;
+  /** What the buyer paid, in another currency or in shekels. The shekel value stays in `order`. */
+  const { foreign } = order;
+  const paid = foreign ?? order;
+  const currency = foreign?.currency ?? "ILS";
+  const format = (amount: number) => formatAmount(amount, currency);
+  const unitPrice = (item: (typeof order.items)[number]) => foreign?.unitPrices[item.productId] ?? item.unitPrice;
   // The same words as `Info` in lib/hyp.ts, which Hyp shows on the transaction.
   const description = `${order.items.map((i) => `${i.name} x${i.quantity}`).join(", ")} | ${
     order.method === "pickup" ? `Retrait ${order.pickupCity}` : `Livraison ${order.shippingCost}₪`
@@ -54,7 +55,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <PaidTwice
             orderId={order.id}
             payments={[
-              { with: order.paidWith, transactionId: order.transactionId, charged: { currency: dollars ? "USD" : "ILS", total: paid.total } },
+              { with: order.paidWith, transactionId: order.transactionId, charged: { currency, total: paid.total } },
               order.secondPayment,
             ]}
             typed={order.typedTransactionId}
@@ -89,10 +90,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               <dd className="tabular-nums">{format(paid.total)}</dd>
             </div>
           </dl>
-          {dollars && (
+          {foreign && (
             <p className="mt-3 text-sm text-muted">
               Valeur en shekels : {formatMoney(order.total)}. Taux de la Banque d’Israël :{" "}
-              {dollars.rate.toLocaleString("fr-FR", { maximumFractionDigits: 4 })} ₪ pour 1 $, le {formatInstant(dollars.rateDate)}.
+              {foreign.rate.toLocaleString("fr-FR", { maximumFractionDigits: 4 })} ₪ pour {formatAmount(1, foreign.currency)}, le {formatInstant(foreign.rateDate)}.
             </p>
           )}
         </section>
@@ -137,7 +138,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 id: order.id,
                 createdAt: order.createdAt,
                 total: order.total,
-                dollars: order.dollars,
+                foreign: order.foreign,
                 customerName: order.customerName,
                 paidWith: order.paidWith,
                 transactionId: order.transactionId,

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { WHATSAPP_URL } from "@/components/info/contact";
 import Price from "@/components/Price";
 import Choice from "./Choice";
+import type { ForeignCurrency } from "@/config/currencies";
 import { pickLocale } from "@/config/locales";
 import { useRouter } from "@/lib/navigation";
 import { checkoutAttemptId, type Refusal } from "@/lib/payment/checkout-client";
@@ -17,8 +18,8 @@ type Props = {
   clientId: string;
   /** The body of a payment request, without the attempt id. null = nothing that can be sold. */
   request: object | null;
-  /** Set for a buyer who pays PayPal in dollars; the card stays in shekels. */
-  inDollars: { card: number; paypal: number } | null;
+  /** Set for a buyer who pays PayPal in another currency; the card stays in shekels. */
+  foreign: { currency: ForeignCurrency; paypal: number; card: number } | null;
   onRefused: (refusal: Refusal) => void;
   means: Means;
   onMeans: (means: Means) => void;
@@ -28,12 +29,12 @@ type Props = {
 
 type Notice = "cancelled" | "declined" | "failed";
 
-export default function PayPalPayment({ clientId, request, inDollars, onRefused, means, onMeans, children }: Props) {
+export default function PayPalPayment({ clientId, request, foreign, onRefused, means, onMeans, children }: Props) {
   const t = useTranslations("Payment.paypal");
   const tp = useTranslations("Payment");
   const locale = pickLocale(useLocale());
   const router = useRouter();
-  const currency = inDollars ? "USD" : "ILS";
+  const currency = foreign?.currency ?? "ILS";
   const target = useRef<HTMLDivElement>(null);
   const [button, setButton] = useState<"loading" | "ready" | "absent">("loading");
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -163,16 +164,16 @@ export default function PayPalPayment({ clientId, request, inDollars, onRefused,
             checked={means === "card"}
             onSelect={() => onMeans("card")}
             title={tp("card")}
-            detail={inDollars ? tp("inShekels") : undefined}
-            price={inDollars && <Price amount={inDollars.card} />}
+            detail={foreign ? tp("charged.ILS") : undefined}
+            price={foreign && <Price amount={foreign.card} />}
           />
           <Choice
             name="payment-means"
             checked={means === "paypal"}
             onSelect={() => onMeans("paypal")}
             title="PayPal"
-            detail={inDollars ? tp("inDollars") : undefined}
-            price={inDollars && <Price amount={inDollars.paypal} currency="USD" />}
+            detail={foreign ? tp(`charged.${foreign.currency}`) : undefined}
+            price={foreign && <Price amount={foreign.paypal} currency={foreign.currency} />}
           />
         </fieldset>
       )}

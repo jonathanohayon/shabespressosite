@@ -1,5 +1,6 @@
 /** Browser side of the checkout: request shape, and what the success page shows. */
 
+import type { Currency } from "@/config/currencies";
 import { CONSENT_VERSION } from "@/config/marketing-consent";
 import type { Customer } from "@/lib/hyp";
 
@@ -32,8 +33,8 @@ export function toCheckoutRequest(
 
 /** Why the server gave no payment link, as far as the buyer is concerned. */
 export type Refusal =
-  /** `amount`: what the order costs now. In shekels after a price in dollars: no dollars any more. */
-  | { kind: "price_changed"; amount: number; currency: "ILS" | "USD" }
+  /** `amount`: what the order costs now. In shekels after another currency: not that one any more. */
+  | { kind: "price_changed"; amount: number; currency: Currency }
   | { kind: "unavailable"; productIds: string[] }
   | { kind: "invalid" }
   /** This attempt was paid already, by any means. */
@@ -44,7 +45,7 @@ export type Refusal =
 export function readRefusal(status: number, body: unknown): Refusal {
   const { error, amount, currency, productIds, orderId } = (body ?? {}) as Record<string, unknown>;
   if (status === 409 && error === "price_changed" && typeof amount === "number") {
-    return { kind: "price_changed", amount, currency: currency === "USD" ? "USD" : "ILS" };
+    return { kind: "price_changed", amount, currency: currency === "USD" || currency === "EUR" ? currency : "ILS" };
   }
   if (status === 409 && error === "unavailable" && Array.isArray(productIds)) {
     return { kind: "unavailable", productIds: productIds.filter((id) => typeof id === "string") };
