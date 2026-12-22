@@ -69,6 +69,9 @@ export const adminService: AdminService = {
       ? { ok: true, cancelledAt: result.cancelledAt?.toISOString() ?? null }
       : result;
   },
+  async recordPayment() {
+    throw new Error("server part to come");
+  },
   async listProducts() {
     const shop = await loadShop();
     return products.map((base) => toAdminProduct(base, overrideOf(shop, base.id), new Date()));

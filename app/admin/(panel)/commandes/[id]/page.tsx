@@ -6,6 +6,7 @@ import CancelOrder from "@/components/admin/CancelOrder";
 import { formatInstant, formatMoney } from "@/components/admin/format";
 import { countryName, LOCALE_NAMES, METHOD_NAMES } from "@/components/admin/labels";
 import { CancelledBadge, DeliveryBadge, OrderBadge } from "@/components/admin/order-badges";
+import RecordPayment from "@/components/admin/RecordPayment";
 import RetryButton from "@/components/admin/RetryButton";
 import { getAdminService, requireAdmin } from "@/lib/admin";
 import { getPublicCatalog } from "@/lib/catalog";
@@ -96,6 +97,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               {METHOD_NAMES[order.method]}{city && ` : ${city}`} · Langue : {LOCALE_NAMES[order.locale]}
             </p>
           </section>
+          {order.status !== "paid" && customer && (
+            <RecordPayment order={{ id: order.id, total: order.total, customerName: order.customerName }} />
+          )}
           {order.status === "paid" && <CancelOrder orderId={order.id} cancelled={order.cancelledAt !== null} />}
         </div>
       </div>

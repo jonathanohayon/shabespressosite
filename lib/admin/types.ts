@@ -168,6 +168,16 @@ export type CancelResult =
   | { ok: true; cancelledAt: IsoUtc | null }
   | { ok: false; error: "not_found" | "not_paid" };
 
+export type RecordPaymentRequest = {
+  /** Hyp's number for the transaction, digits only. */
+  transactionId: string;
+};
+
+/** Sends the invoice and the confirmation at once. Cannot be undone from the admin. */
+export type RecordPaymentResult =
+  | { ok: true; invoice: DeliveryStatus; email: DeliveryStatus }
+  | { ok: false; error: "not_found" | "already_paid" | "invalid_transaction" | "transaction_used" | "customer_deleted" };
+
 /* ---------- dashboard ---------- */
 
 export type StatsRange =
@@ -248,6 +258,7 @@ export interface AdminService {
   /** A cancelled order is `not_retryable`. */
   retry(orderId: string, request: RetryRequest): Promise<RetryResult>;
   setCancelled(orderId: string, cancelled: boolean): Promise<CancelResult>;
+  recordPayment(orderId: string, request: RecordPaymentRequest): Promise<RecordPaymentResult>;
   /** null when the range is not valid. */
   getStats(range: StatsRange): Promise<StatsReport | null>;
   /** Newest first, at most 100; of one subject, or of all. */
