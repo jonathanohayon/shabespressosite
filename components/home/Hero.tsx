@@ -23,6 +23,7 @@ export default async function Hero() {
         width={1080}
         height={960}
         preload
+        fetchPriority="high"
         sizes="(min-width: 1152px) 560px, (min-width: 768px) 52vw, calc(100vw - 2.5rem)"
         className="h-auto w-full rounded-xl"
       />

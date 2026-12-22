@@ -7,7 +7,7 @@ import CountrySelect from "@/components/CountrySelect";
 import HypPayIframe from "@/components/HypPayIframe";
 import Price from "@/components/Price";
 import { PICKUP_CITIES, homeDeliveryCost, type PickupCity } from "@/config/shipping";
-import { useCart } from "@/context/CartContext";
+import { MAX_QUANTITY, useCart } from "@/context/CartContext";
 import { pickupCityLabel } from "@/lib/cities";
 import { Link } from "@/lib/navigation";
 
@@ -16,7 +16,6 @@ type PayProps = ComponentProps<typeof HypPayIframe>;
 type Quote = Parameters<NonNullable<PayProps["onQuote"]>>[0];
 
 const STEPS: Step[] = ["info", "shipping", "pay"];
-const MAX_QTY = 99;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Info = {
@@ -121,11 +120,10 @@ export default function CartPage() {
   function changeCountry(code: string) {
     setCountry(code);
     if (code === "IL") setField("zip", "");
-    else if (method === "pickup") {
-      // Pickup only exists in Israel.
-      setMethod(null);
-      setPickupCity("");
-    }
+    // Choices and prices depend on the country: pickup only exists in Israel.
+    setMethod(null);
+    setPickupCity("");
+    setShippingTried(false);
   }
 
   function submitInfo(e: React.FormEvent<HTMLFormElement>) {
@@ -223,7 +221,7 @@ export default function CartPage() {
                         <button
                           type="button"
                           aria-label={t("increase", { name: product.name })}
-                          disabled={quantity >= MAX_QTY}
+                          disabled={quantity >= MAX_QUANTITY}
                           onClick={() => updateQty(product.id, quantity + 1)}
                           className="h-11 w-11 text-lg disabled:text-line"
                         >
