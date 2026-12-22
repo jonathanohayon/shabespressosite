@@ -7,6 +7,7 @@
 
 import { LOCALES, type Locale } from "@/config/locales";
 import { PICKUP_COST } from "@/config/shipping";
+import { homeDeliveryFee } from "@/lib/catalog/pricing";
 import type { PublicCatalog } from "@/lib/catalog/types";
 import { findCountry } from "@/lib/countries";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
@@ -75,11 +76,12 @@ function parseItems(input: unknown, products: PublicCatalog["products"]): CartLi
 /** Country lives in the shipping choice only; pickup exists in Israel only. */
 function parseShipping(
   input: unknown,
-  { delivery, pickupPoints }: PublicCatalog,
+  items: CartLine[],
+  catalog: PublicCatalog,
 ): { shipping: ShippingChoice; country: string } | null {
   if (!isRecord(input)) return null;
   if (input.method === "pickup") {
-    const city = pickupPoints.find((p) => p.id === input.city)?.id;
+    const city = catalog.pickupPoints.find((p) => p.id === input.city)?.id;
     if (!city) return null;
     return {
       shipping: { method: "pickup", pickupCity: city, cost: PICKUP_COST },
@@ -90,8 +92,9 @@ function parseShipping(
     if (typeof input.country !== "string") return null;
     const country = findCountry(input.country);
     if (!country) return null;
+    const lines = items.map(({ product, quantity }) => ({ id: product.id, quantity }));
     return {
-      shipping: { method: "home", cost: country.code === "IL" ? delivery.israel : delivery.international },
+      shipping: { method: "home", cost: homeDeliveryFee(country.code, lines, catalog) },
       country: country.code,
     };
   }
@@ -144,7 +147,7 @@ export function buildOrderDraft(input: unknown, catalog: PublicCatalog): DraftRe
   const items = parseItems(input.items, catalog.products);
   if (!items) return { ok: false, problem: { error: "invalid_items" } };
 
-  const delivery = parseShipping(input.shipping, catalog);
+  const delivery = parseShipping(input.shipping, items, catalog);
   if (!delivery) return { ok: false, problem: { error: "invalid_shipping" } };
 
   const customer = parseCustomer(input.customer, delivery.country);

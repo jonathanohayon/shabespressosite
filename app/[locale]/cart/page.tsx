@@ -15,6 +15,7 @@ import { CONSENT_VERSION, CONSENT_WORDINGS } from "@/config/marketing-consent";
 import { HYP_RETURNS_BUYERS, ONLINE_PAYMENT_OPEN } from "@/config/payment";
 import { useCart } from "@/context/CartContext";
 import { useCatalog, useRefreshCatalog } from "@/context/CatalogContext";
+import { homeDeliveryFee } from "@/lib/catalog/pricing";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
 import PickupDetails from "@/components/pickup/PickupDetails";
 import { Link } from "@/lib/navigation";
@@ -52,7 +53,8 @@ export default function CartPage() {
   const t = useTranslations("Cart");
   const tp = useTranslations("Payment");
   const locale = useLocale();
-  const { delivery, pickupPoints } = useCatalog();
+  const catalog = useCatalog();
+  const { pickupPoints } = catalog;
   const refreshCatalog = useRefreshCatalog();
 
   const [step, setStep] = useState<Step>("info");
@@ -139,7 +141,11 @@ export default function CartPage() {
   }
 
   const hasOffSale = items.some((i) => !i.available);
-  const homeCost = isIsrael ? delivery.israel : delivery.international;
+  const homeCost = homeDeliveryFee(
+    country,
+    items.map(({ product, quantity }) => ({ id: product.id, quantity })),
+    catalog,
+  );
   const estimatedShipping = method === "home" ? homeCost : method === "pickup" ? 0 : null;
   const currentTotal = totalPrice + (estimatedShipping ?? 0);
 

@@ -10,6 +10,7 @@ const sale = (startsOn: string | null, endsOn: string | null) => ({
   price: 300,
   sale: { price: 250, startsOn, endsOn },
   available: true,
+  deliveryAbroad: null,
 });
 
 describe("price timeline", () => {
