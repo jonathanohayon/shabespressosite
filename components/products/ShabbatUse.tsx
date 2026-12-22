@@ -19,7 +19,15 @@ export default function ShabbatUse({ tsometApproval }: { tsometApproval?: string
       </ul>
       {tsometApproval && (
         <div className="mt-6 border-t border-line pt-6">
-          <h3 className="font-semibold">{t("tsomet_title", { number: tsometApproval })}</h3>
+          <h3 className="font-semibold">
+            {t.rich("tsomet_title", {
+              number: () => (
+                <bdi dir="ltr" className="whitespace-nowrap">
+                  {tsometApproval}
+                </bdi>
+              ),
+            })}
+          </h3>
           <ol className="mt-3 list-decimal space-y-2 ps-5 leading-relaxed marker:text-copper">
             <li>{t("tsomet_vessel")}</li>
             <li>{t("tsomet_gauge")}</li>

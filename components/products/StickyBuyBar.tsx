@@ -19,9 +19,11 @@ export default function StickyBuyBar({ slug, price, watchId }: Props) {
     const target = document.getElementById(watchId);
     if (!target) return;
     const observer = new IntersectionObserver(
-      ([entry]) => setVisible(!entry.isIntersecting && entry.boundingClientRect.top < window.innerHeight / 2),
-      // The sticky navbar hides the top of the viewport.
-      { rootMargin: "-64px 0px 0px 0px" },
+      ([entry]) => setVisible(!entry.isIntersecting),
+      // Top: the sticky navbar hides that strip. Bottom: everything below the
+      // fold counts as visible, so only scrolling past the button shows the bar,
+      // even when the page jumps straight over it.
+      { rootMargin: "-64px 0px 100000px 0px" },
     );
     observer.observe(target);
     return () => observer.disconnect();
