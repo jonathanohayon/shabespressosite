@@ -7,7 +7,8 @@ import "server-only";
 
 import { cache } from "react";
 import type { Locale } from "@/config/locales";
-import { ONLINE_PAYMENT_OPEN } from "@/config/payment";
+import { DOLLARS_OPEN, ONLINE_PAYMENT_OPEN } from "@/config/payment";
+import { getDollarRate } from "@/lib/orders/dollar-rate";
 import { paypalClientId } from "@/lib/paypal";
 import { baseShop, sellableProducts, toPublicCatalog, type Shop } from "./base";
 import { loadShop } from "./store";
@@ -42,7 +43,14 @@ export async function getSellableProduct(
 }
 
 export async function getPublicCatalog(now = new Date()): Promise<PublicCatalog> {
-  return { ...toPublicCatalog(await shopForPages(), now), paypalClientId: ONLINE_PAYMENT_OPEN ? paypalClientId() : null };
+  const clientId = ONLINE_PAYMENT_OPEN ? paypalClientId() : null;
+  // Only PayPal takes dollars.
+  const rate = DOLLARS_OPEN && clientId ? await getDollarRate(now).catch(() => null) : null;
+  return {
+    ...toPublicCatalog(await shopForPages(), now),
+    paypalClientId: clientId,
+    dollarRate: rate && { tenThousandths: rate.tenThousandths },
+  };
 }
 
 /** What an order is priced from. Throws when the database is down. */

@@ -7,11 +7,10 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { BRAND } from "@/config/brand";
-import type { Order } from "@/lib/payment/order";
+import type { OrderDraft } from "@/lib/payment/order";
 
 const TIMEOUT_MS = 20_000;
 const HOSTS = { live: "https://api-m.paypal.com", sandbox: "https://api-m.sandbox.paypal.com" } as const;
-const CURRENCY = "ILS";
 
 /** Railway sets several variables with this prefix on everything it runs. */
 const onRailway = () => Object.keys(process.env).some((name) => name.startsWith("RAILWAY_"));
@@ -83,10 +82,12 @@ async function call(method: "GET" | "POST", path: string, body?: string): Promis
 const PAYPAL_ID = /^[A-Za-z0-9-]{8,64}$/;
 export const isPayPalId = (value: unknown): value is string => typeof value === "string" && PAYPAL_ID.test(value);
 
-const money = (shekels: number) => ({ currency_code: CURRENCY, value: shekels.toFixed(2) });
 
 /** Tells PayPal what is bought and our order number, and nothing about the buyer. */
-export async function createPayPalOrder(order: Order): Promise<string> {
+export async function createPayPalOrder(order: OrderDraft & { id: string }): Promise<string> {
+  const { dollars } = order;
+  const money = (amount: number) => ({ currency_code: dollars ? "USD" : "ILS", value: amount.toFixed(2) });
+  const { total, subtotal, shippingCost } = dollars ?? { ...order, shippingCost: order.shipping.cost };
   const { status, body, debugId } = await call(
     "POST",
     "/v2/checkout/orders",
@@ -97,13 +98,13 @@ export async function createPayPalOrder(order: Order): Promise<string> {
           custom_id: order.id,
           invoice_id: order.id,
           amount: {
-            ...money(order.total),
-            breakdown: { item_total: money(order.subtotal), shipping: money(order.shipping.cost) },
+            ...money(total),
+            breakdown: { item_total: money(subtotal), shipping: money(shippingCost) },
           },
           items: order.items.map(({ product, quantity }) => ({
             name: product.name,
             quantity: String(quantity),
-            unit_amount: money(product.price),
+            unit_amount: money(dollars ? dollars.unitPrices[product.id] : product.price),
           })),
         },
       ],
@@ -219,8 +220,6 @@ export async function refundPayPal(captureId: string): Promise<PayPalRefund> {
   if (after === "REFUNDED") return { result: "refunded", id: null };
   return after === "COMPLETED" && refusal ? { result: "refused", code: refusal } : { result: "unknown" };
 }
-
-export const isShekels = (currency: string) => currency === CURRENCY;
 
 /**
  * Asks PayPal whether it sent this notification. `raw` is passed on byte for byte:

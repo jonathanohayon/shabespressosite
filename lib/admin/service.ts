@@ -7,6 +7,7 @@ import { countAttempts, paidOrders } from "@/lib/orders/stats";
 import { claimRetry, findOrder, listOrders, setCancelled, settleSecondPayment } from "@/lib/orders/store";
 import { overrideOf } from "@/lib/catalog/base";
 import { listHistory, loadShop, saveOverride, saveSettings } from "@/lib/catalog/store";
+import { dollarsOf } from "@/lib/payment/order";
 import { products } from "@/lib/products";
 import { previousDays, resolveRange } from "./range";
 import { toAdminProduct } from "./rules";
@@ -26,6 +27,7 @@ const toSummary = (order: Found): OrderSummary => ({
   cancelledAt: order.cancelledAt?.toISOString() ?? null,
   customerName: order.customer && `${order.customer.firstName} ${order.customer.lastName}`,
   total: order.total,
+  dollars: dollarsOf(order),
   method: order.shipping.method,
   country: order.country,
   locale: order.locale,
@@ -50,7 +52,15 @@ const toDetail = (order: Found): OrderDetail => ({
   customer: order.customer,
   paidWith: order.paidWith ?? null,
   transactionId: order.transactionId,
-  secondPayment: order.secondPayment && { with: order.secondPayment.with, transactionId: order.secondPayment.id, outcome: order.secondPayment.outcome },
+  secondPayment: order.secondPayment && {
+    with: order.secondPayment.with,
+    transactionId: order.secondPayment.id,
+    outcome: order.secondPayment.outcome,
+    charged:
+      order.secondPayment.with === "paypal" && order.dollars
+        ? { currency: "USD", total: order.dollars.total }
+        : { currency: "ILS", total: order.total },
+  },
   typedTransactionId: order.typedTransactionId,
   refundTransactionId: order.refundTransactionId,
 });

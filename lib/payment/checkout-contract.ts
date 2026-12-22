@@ -22,7 +22,9 @@ export type CreatePaymentRequest = {
    * The total the buyer was looking at, delivery included. Only compared,
    * never charged: the server's own amount is the only one sent to Hyp.
    */
-  expectedTotal?: WholeShekels;
+  expectedTotal?: number;
+  /** The currency of `expectedTotal`. "USD": PayPal only, delivery to the United States only. Absent = "ILS". */
+  currency?: "ILS" | "USD";
   /** Random id kept until the order is paid, so that several links count as one attempt. */
   attemptId?: string;
   /**
@@ -42,13 +44,26 @@ export type CreatePaymentReply = {
 };
 
 /** `POST /api/paypal/create-order`, with the body of a card payment. */
-export type CreatePayPalReply = Omit<CreatePaymentReply, "url"> & { paypalOrderId: string };
+export type CreatePayPalReply = {
+  paypalOrderId: string;
+  orderId: string;
+  /** What PayPal will charge. All three are in `currency`. */
+  amount: number;
+  subtotal: number;
+  shippingCost: number;
+  currency: "ILS" | "USD";
+};
 
 export type CreatePaymentError =
   /** 400 */
   | { error: "invalid_request" | "invalid_items" | "invalid_shipping" | "invalid_customer" }
   /** 409: reload `GET /api/catalog` and show the new total before paying. */
-  | { error: "price_changed"; amount: WholeShekels }
+  | {
+      error: "price_changed";
+      amount: number;
+      /** Absent = shekels, even for a buyer who asked for dollars: there are none now. */
+      currency?: "USD";
+    }
   /** 409: an order of this attempt is paid. Forget the attempt; the next purchase is another one. */
   | { error: "already_paid"; orderId: string }
   /** 409: these machines are off sale. */

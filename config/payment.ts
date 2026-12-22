@@ -23,6 +23,12 @@ export const ONLINE_PAYMENT_OPEN: boolean = true;
  */
 export const HYP_RETURNS_BUYERS: boolean = false;
 
+/**
+ * true = buyers in the United States may pay in dollars with PayPal. It waits for
+ * an invoice in dollars: until then `sendInvoice` refuses these orders.
+ */
+export const DOLLARS_OPEN: boolean = false;
+
 /** Hyp `tmp` template ID. Currently uses the short form (no address fields,
  *  installments + explicit ApplePay). Switch in one place if Hyp adds new
  *  templates on the masof. */

@@ -14,13 +14,14 @@
  *   POST /api/admin/orders/{id}/retry     RetryRequest → RetryResult (404, 409 when refused)
  *   POST /api/admin/orders/{id}/cancel    {cancelled: boolean} → CancelResult (404, 409 when refused)
  *   POST /api/admin/orders/{id}/payment   RecordPaymentRequest → RecordPaymentResult (400, 404, 409)
- *   POST /api/admin/orders/{id}/refund    {amount: WholeShekels} → RefundResult (404, 409 when refused)
+ *   POST /api/admin/orders/{id}/refund    {amount: `dollars.total`, or `total`} → RefundResult (404, 409 when refused)
  *   POST /api/admin/orders/{id}/refund/outcome  {saw: RefundSeen} → ResolveRefundResult (404, 409)
  *
  * Amounts are whole shekels. Instants are ISO 8601 in UTC (`IsoUtc`); calendar
  * days are YYYY-MM-DD in Asia/Jerusalem (`ShopDate`).
  */
 
+import type { DollarAmounts } from "@/lib/exchange-rate";
 import type { OverrideError } from "@/lib/catalog/pricing";
 import type { ShopDate } from "@/lib/catalog/dates";
 import type {
@@ -134,8 +135,13 @@ export type OrderSummary = {
   refundHow: RefundHow | null;
   /** null once the details of an unpaid order are deleted, after 30 days. */
   customerName: string | null;
-  /** Delivery included. */
+  /** Delivery included. The order's value in shekels, whatever its currency: the only amount to add up. */
   total: WholeShekels;
+  /**
+   * What the buyer paid, or was asked for, in dollars: show these amounts and not the
+   * shekels, and send `dollars.total` to refund. null = shekels, as for every card.
+   */
+  dollars: DollarAmounts | null;
   method: "pickup" | "home";
   country: string;
   locale: Locale;
@@ -182,7 +188,13 @@ export type OrderDetail = OrderSummary & {
    * the two back, or say that its number was wrong. Then this is the payment that
    * went away, and `paidWith` and `transactionId` are the one that stays.
    */
-  secondPayment: { with: PaidWith; transactionId: string; outcome: SecondPaymentOutcome | null } | null;
+  secondPayment: {
+    with: PaidWith;
+    transactionId: string;
+    outcome: SecondPaymentOutcome | null;
+    /** What this one took. The other took `dollars.total`, or `total` in shekels. */
+    charged: { currency: "ILS" | "USD"; total: number };
+  } | null;
   /** The Hyp number the owner typed, if any: the only one that can be a "wrong_number". */
   typedTransactionId: string | null;
   /** Hyp's number of the refund, when it made a second transaction. */
@@ -370,7 +382,7 @@ export interface AdminService {
   retry(orderId: string, request: RetryRequest): Promise<RetryResult>;
   setCancelled(orderId: string, cancelled: boolean): Promise<CancelResult>;
   recordPayment(orderId: string, request: RecordPaymentRequest): Promise<RecordPaymentResult>;
-  refund(orderId: string, amount: WholeShekels): Promise<RefundResult>;
+  refund(orderId: string, amount: number): Promise<RefundResult>;
   resolveRefund(orderId: string, saw: RefundSeen): Promise<ResolveRefundResult>;
   settleSecondPayment(orderId: string, request: SettleSecondPaymentRequest): Promise<SettleSecondPaymentResult>;
   /** null when the range is not valid. */

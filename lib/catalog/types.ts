@@ -72,4 +72,9 @@ export type PublicCatalog = {
   banner: Localized<string> | null;
   /** PayPal's public id of the shop. Missing or null = PayPal is not offered. */
   paypalClientId?: string | null;
+  /**
+   * Shekels for one dollar, in ten-thousandths, for `inDollars` in `lib/exchange-rate.ts`.
+   * Missing or null = no price in dollars now.
+   */
+  dollarRate?: { tenThousandths: number } | null;
 };

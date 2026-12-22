@@ -6,7 +6,7 @@ import { paypalClientId } from "@/lib/paypal";
 
 /** Nothing is charged here: the buyer still has to approve, then `capture` runs. */
 export async function POST(req: Request) {
-  const checkout = await readCheckout(req);
+  const checkout = await readCheckout(req, { dollars: true });
   if ("refusal" in checkout) return checkout.refusal;
   if (!paypalClientId()) return refuse({ error: "payment_unavailable" }, 502);
 
@@ -14,12 +14,13 @@ export async function POST(req: Request) {
   try {
     const opened = await openPayPal(draft, attemptId, consent);
     if ("paidOrderId" in opened) return refuse({ error: "already_paid", orderId: opened.paidOrderId }, 409);
+    const { total, subtotal, shippingCost } = draft.dollars ?? { ...draft, shippingCost: draft.shipping.cost };
     return NextResponse.json({
       ...opened,
-      amount: draft.total,
-      subtotal: draft.subtotal,
-      shippingCost: draft.shipping.cost,
-      currency: "ILS",
+      amount: total,
+      subtotal,
+      shippingCost,
+      currency: draft.dollars ? "USD" : "ILS",
     } satisfies CreatePayPalReply);
   } catch (error) {
     // The code only: a message can quote the customer's details.

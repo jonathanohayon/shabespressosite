@@ -189,4 +189,10 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
       );
     `,
   },
+  {
+    // `DollarAmounts`: what PayPal charges for this order. null = shekels. The
+    // columns in agorot always hold the shekel value, the only one ever added up.
+    id: "014-order-dollars",
+    sql: `ALTER TABLE orders ADD COLUMN dollars jsonb;`,
+  },
 ];

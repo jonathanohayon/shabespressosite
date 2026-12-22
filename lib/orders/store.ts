@@ -22,7 +22,8 @@ import type { Locale } from "@/config/locales";
 import { query, transaction } from "@/lib/db";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
 import type { Consent } from "@/lib/payment/consent";
-import { toAgorot, type Order, type OrderDraft } from "@/lib/payment/order";
+import type { DollarAmounts } from "@/lib/exchange-rate";
+import { dollarsOf, toAgorot, type Order, type OrderDraft } from "@/lib/payment/order";
 import type { SendOutcome } from "./types";
 
 const ID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // 32 symbols, no I L O U
@@ -64,6 +65,7 @@ export type OrderRow = {
   subtotal_agorot: number;
   shipping_agorot: number;
   total_agorot: number;
+  dollars: DollarAmounts | null;
   customer: Customer | null;
   created_at: Date;
   paid_at: Date | null;
@@ -92,7 +94,7 @@ const current = (what: "invoice" | "email" | "refund") =>
         THEN 'unknown' ELSE ${what} END`;
 
 export const ORDER_COLUMNS = `id, status, locale, method, pickup_city, country, items, subtotal_agorot,
-  shipping_agorot, total_agorot, customer, created_at, paid_at, cancelled_at,
+  shipping_agorot, total_agorot, dollars, customer, created_at, paid_at, cancelled_at,
   ${current("invoice")} AS invoice, ${current("email")} AS email,
   hyp_id, paid_with, paypal_capture_id, second_with, second_id, second_outcome, typed_id, ${current("refund")} AS refund, refund_at, refund_how, refund_hyp_id`;
 
@@ -111,6 +113,7 @@ export function toOrder(row: OrderRow): StoredOrder & { country: string } {
     country: row.country,
     subtotal: row.subtotal_agorot / 100,
     total: row.total_agorot / 100,
+    dollars: row.dollars,
     customer: row.customer,
     createdAt: row.created_at,
     paidAt: row.paid_at,
@@ -168,7 +171,12 @@ export async function findLocale(id: string): Promise<Locale | null> {
 }
 
 /** A payment as its provider numbers it: Hyp's transaction, PayPal's capture. */
-export type Payment = { with: PaidWith; id: string };
+export type Payment = {
+  with: PaidWith;
+  id: string;
+  /** What PayPal charged, when it was not shekels. */
+  dollars?: DollarAmounts | null;
+};
 
 /**
  * "second": the order was already paid, by another payment, and both are kept. A
@@ -191,6 +199,11 @@ export async function claimPaid(
       "INSERT INTO shop_history (subject, field, old_value, new_value) VALUES ($1, $2, 'false', $3)",
       [`order:${id}`, field, JSON.stringify(value)],
     );
+  // Another tab may have opened a newer PayPal payment at another rate since.
+  const keepDollars = async (client: PoolClient) => {
+    if (payment.with !== "paypal") return;
+    await client.query("UPDATE orders SET dollars = $2 WHERE id = $1", [id, payment.dollars ? JSON.stringify(payment.dollars) : null]);
+  };
   try {
     return await transaction(async (client) => {
       const { rows } = await client.query<{
@@ -222,6 +235,7 @@ export async function claimPaid(
             WHERE id = $1`,
           [id, payment.with, payment.id, silent ? "skipped" : "pending"],
         );
+        await keepDollars(client);
         if (byHand) {
           await client.query("UPDATE orders SET typed_id = $2 WHERE id = $1", [id, payment.id]);
           await history(client, "paid", true);
@@ -235,6 +249,7 @@ export async function claimPaid(
                              typed_id = CASE WHEN $4 THEN $3 ELSE typed_id END WHERE id = $1`,
           [id, payment.with, payment.id, byHand],
         );
+        await keepDollars(client);
         await history(client, "paidTwice", payment.with);
         return "second";
       }
@@ -270,7 +285,7 @@ export async function orderForAttempt(
   draft: OrderDraft,
   attemptId: string | null,
   consent: Consent,
-): Promise<{ paidOrderId: string } | { orderId: string; paypalOrderId: string | null }> {
+): Promise<{ paidOrderId: string } | { orderId: string; paypalOrderId: string | null; dollars: DollarAmounts | null }> {
   return transaction(async (client) => {
     if (attemptId) {
       // Two clicks at once would otherwise both find nothing.
@@ -279,7 +294,7 @@ export async function orderForAttempt(
       if (paid[0]) return { paidOrderId: paid[0].id };
       const { shipping, customer } = draft;
       // One already listed to the shop as unpaid would never be listed again.
-      const { rows: same } = await client.query<{ id: string; paypal_order_id: string | null }>(
+      const { rows: same } = await client.query<{ id: string; paypal_order_id: string | null; dollars: DollarAmounts | null }>(
         `UPDATE orders SET marketing_accepted = $9, marketing_version = $10
           WHERE id = (SELECT id FROM orders
                        WHERE attempt_id = $1 AND status = 'created' AND reported_at IS NULL
@@ -287,30 +302,43 @@ export async function orderForAttempt(
                          AND items = $5::jsonb AND shipping_agorot = $6 AND total_agorot = $7
                          AND customer = $8::jsonb
                        ORDER BY paypal_order_id IS NULL, created_at DESC LIMIT 1)
-          RETURNING id, paypal_order_id`,
+          RETURNING id, paypal_order_id, dollars`,
         [
           attemptId, draft.locale, shipping.method, shipping.method === "pickup" ? shipping.pickupCity : null,
           JSON.stringify(draft.items), toAgorot(shipping.cost), toAgorot(draft.total), JSON.stringify(customer),
           consent.accepted, consent.version,
         ],
       );
-      if (same[0]) return { orderId: same[0].id, paypalOrderId: same[0].paypal_order_id };
+      if (same[0]) return { orderId: same[0].id, paypalOrderId: same[0].paypal_order_id, dollars: same[0].dollars };
     }
     const order = { ...draft, id: newOrderId() };
     await createOrder(order, attemptId, consent, client);
-    return { orderId: order.id, paypalOrderId: null };
+    return { orderId: order.id, paypalOrderId: null, dollars: null };
   });
 }
 
-/** Saves PayPal's number unless another request did it first; returns the one saved. */
-export async function savePayPalId(orderId: string, before: string | null, created: string): Promise<string> {
+/**
+ * Saves PayPal's number, with the dollars it was asked for, unless another request
+ * did it first; returns what is saved.
+ */
+export async function savePayPalId(
+  orderId: string,
+  before: string | null,
+  created: string,
+  dollars: DollarAmounts | null,
+): Promise<{ paypalOrderId: string; dollars: DollarAmounts | null }> {
   const rows = await query(
-    "UPDATE orders SET paypal_order_id = $3 WHERE id = $1 AND paypal_order_id IS NOT DISTINCT FROM $2 RETURNING id",
-    [orderId, before, created],
+    `UPDATE orders SET paypal_order_id = $3, dollars = $4
+      WHERE id = $1 AND paypal_order_id IS NOT DISTINCT FROM $2 AND status <> 'paid' RETURNING id`,
+    [orderId, before, created, dollars && JSON.stringify(dollars)],
   );
-  if (rows.length) return created;
-  const [saved] = await query<{ paypal_order_id: string }>("SELECT paypal_order_id FROM orders WHERE id = $1", [orderId]);
-  return saved.paypal_order_id;
+  if (rows.length) return { paypalOrderId: created, dollars };
+  const [saved] = await query<{ paypal_order_id: string | null; dollars: DollarAmounts | null }>(
+    "SELECT paypal_order_id, dollars FROM orders WHERE id = $1",
+    [orderId],
+  );
+  if (!saved.paypal_order_id) throw new Error("this order was paid meanwhile");
+  return { paypalOrderId: saved.paypal_order_id, dollars: saved.dollars };
 }
 
 export async function findByPayPal(paypalOrderId: string) {
@@ -462,7 +490,9 @@ export async function claimRefund(
       [id],
     );
     if (!rows[0]) return { ok: false, error: "not_found" };
-    const { status, refund, transactionId, total, paidWith, secondPayment } = toOrder(rows[0]);
+    const order = toOrder(rows[0]);
+    const { status, refund, transactionId, paidWith, secondPayment } = order;
+    const { total } = dollarsOf(order) ?? order;
     if (status !== "paid") return { ok: false, error: "not_paid" };
     // "Refunded" would hide the payment that stays.
     if (secondPayment && !secondPayment.outcome) return { ok: false, error: "paid_twice" };
