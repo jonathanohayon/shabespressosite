@@ -2,8 +2,8 @@
  * Branded order-confirmation email renderer, used by the sender in `lib/email`.
  */
 
-import { currencySymbol } from "@/config/currencies";
 import { isRtl, pickLocale, type Locale } from "@/config/locales";
+import { formatPrice } from "@/lib/format-price";
 import type { PickupPoint } from "@/lib/catalog/types";
 import type { ForeignAmounts } from "@/lib/exchange-rate";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
@@ -28,7 +28,7 @@ export type RenderedEmail = {
   html: string;
 };
 
-export const money = (n: number, symbol = currencySymbol("ILS")): string => `${symbol}${n}`;
+export const money = (shekels: number): string => `₪${shekels}`;
 
 /** What the shop typed, as HTML. A range such as 9:00–18:00 would read backwards inside Hebrew. */
 const typed = (text: string): string =>
@@ -69,7 +69,7 @@ export function renderOrderEmail(input: RenderInput): RenderedEmail {
   const moneyAlign = dir === "rtl" ? "left" : "right";
 
   const { foreign } = input;
-  const amount = (n: number) => money(n, currencySymbol(foreign?.currency ?? "ILS"));
+  const amount = (n: number) => (foreign ? formatPrice(n, foreign.currency, locale) : money(n));
   const priceOf = ({ product }: CartLine) => (foreign ? foreign.unitPrices[product.id] : product.price);
   const subtotal = input.items.reduce((s, it) => s + priceOf(it) * it.quantity, 0);
   const shippingCost = foreign?.shippingCost ?? (input.shipping?.method === "home" ? input.shipping.cost : 0);
