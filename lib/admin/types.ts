@@ -74,6 +74,13 @@ export type ShopSettings = {
   /** Where the shop's copy of each order goes; null = no copy is sent. */
   orderCopyEmail: string | null;
   banner: { enabled: boolean; text: Localized<string> };
+  /**
+   * E-mails sent some days after a purchase (`config/follow-ups.ts`). Turning
+   * one on concerns only orders paid from then on. Replies go to
+   * `orderCopyEmail`; without it none is sent.
+   */
+  tipsEmail: boolean;
+  reviewEmail: boolean;
 };
 
 export type SettingsSaveError =

@@ -62,5 +62,8 @@ export function parseSettings(input: unknown): ShopSettings | null {
     pickupPoints: points,
     orderCopyEmail: orderCopyEmail === null ? null : text(orderCopyEmail),
     banner: { enabled: banner.enabled, text: localized(banner.text) },
+    // Never on by accident: saved before the switch existed, or not a clear yes.
+    tipsEmail: input.tipsEmail === true,
+    reviewEmail: input.reviewEmail === true,
   };
 }

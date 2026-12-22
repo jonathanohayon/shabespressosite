@@ -46,6 +46,8 @@ export function baseShop(orderCopyEmail: string | null = null): Shop {
       })),
       orderCopyEmail,
       banner: { enabled: false, text: { ...EMPTY } },
+      tipsEmail: false,
+      reviewEmail: false,
     },
   };
 }
