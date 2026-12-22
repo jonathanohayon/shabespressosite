@@ -50,13 +50,14 @@ export async function refund(orderId: string, amount: number): Promise<RefundRes
     answer = { result: "refused", code: "", traces: [] };
   }
   try {
+    // As JSON, to stay on one line: Railway shows each line as a separate entry.
     switch (answer.result) {
       case "refused":
-        console.error("[hyp] refund refused", { orderId, code: answer.code, traces: JSON.stringify(answer.traces) });
+        console.error("[hyp] refund refused", JSON.stringify({ orderId, code: answer.code, traces: answer.traces }));
         await saveRefund(orderId, { refund: "none" });
         return { ok: false, error: "refused", reason: reasonOf(answer.code), code: answer.code };
       case "unknown":
-        console.error("[hyp] refund unknown, check in Hyp", { orderId, traces: JSON.stringify(answer.traces) });
+        console.error("[hyp] refund unknown, check in Hyp", JSON.stringify({ orderId, traces: answer.traces }));
         await saveRefund(orderId, { refund: "unknown" });
         return { ok: false, error: "unknown" };
       default: {
