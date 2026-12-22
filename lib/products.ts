@@ -21,7 +21,7 @@ export const products: Product[] = [
     description: "Machine espresso manuelle portable 2-en-1, sans électricité. Certifiée Kosher.",
     longDescription:
       "La Soprano Shabespresso est une machine à espresso manuelle portable conçue pour les amateurs de café en déplacement — et parfaite pour le Shabbat. Sans batterie ni électricité, elle produit un espresso riche avec une crème de 9mm. Compatible capsules Nespresso et café moulu.",
-    price: 1,
+    price: 295,
     originalPrice: 295,
     currency: "ILS",
     image: "/soprano.jpg",
