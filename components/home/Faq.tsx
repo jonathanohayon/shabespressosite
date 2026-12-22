@@ -10,7 +10,7 @@ export default async function Faq() {
   return (
     <section className="section">
       <div className="container-page grid gap-8 md:grid-cols-[1fr_2fr] md:gap-16">
-        <div>
+        <div data-reveal="">
           <h2 className="font-display text-3xl font-semibold text-balance text-ink md:text-4xl">{t("title")}</h2>
           <Link
             href="/faq"
@@ -20,7 +20,7 @@ export default async function Faq() {
             <Arrow />
           </Link>
         </div>
-        <div className="border-t border-line">
+        <div data-reveal="" className="border-t border-line">
           {QUESTIONS.map((key) => (
             <details key={key} className="group border-b border-line">
               <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-6 py-4 text-start font-semibold text-ink hover:text-copper [&::-webkit-details-marker]:hidden">

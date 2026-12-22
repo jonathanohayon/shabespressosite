@@ -8,13 +8,12 @@
       "title": "Shabath espresso, pressed by hand",
       "text": "Hot water, coffee and a little arm strength. Our machines run without a battery or electricity.",
       "cta": "See the machines",
+      "highlights": {
+        "shabbat": { "title": "Shabath", "text": "No electricity, 100% by hand" },
+        "kashrut": { "title": "Kashrut", "text": "Badatz Ohel Moshe for all three machines · Tsomet too for the Baryton" },
+        "coffee": { "title": "Coffee quality", "text": "Soprano: 5 mm crema, capsules or ground coffee" }
+      },
       "imageAlt": "A black and gold Shabespresso machine on a dark background, between a steaming cup of espresso with coffee beans and four capsules"
-    },
-    "facts": {
-      "label": "At a glance",
-      "power": { "title": "No electricity", "text": "No plug, no battery. The pressure comes from your hand." },
-      "coffee": { "title": "Capsules and ground coffee", "text": "Soprano and Tenor take Nespresso-type capsules and ground coffee." },
-      "warranty": { "title": "12-month warranty", "text": "A full year of cover on your machine." }
     },
     "steps": {
       "title": "How it works on Shabbat",

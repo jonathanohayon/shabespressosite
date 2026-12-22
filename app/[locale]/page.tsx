@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import Certificates from "@/components/home/Certificates";
-import Facts from "@/components/home/Facts";
 import Faq from "@/components/home/Faq";
 import FinalCta from "@/components/home/FinalCta";
 import Hero from "@/components/home/Hero";
 import Machines from "@/components/home/Machines";
+import RevealOnScroll from "@/components/home/RevealOnScroll";
 import Reviews from "@/components/home/Reviews";
 import Shipping from "@/components/home/Shipping";
 import Steps from "@/components/home/Steps";
@@ -24,7 +24,6 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   return (
     <>
       <Hero />
-      <Facts />
       <Steps />
       <Machines />
       <Reviews />
@@ -32,6 +31,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       <Faq />
       <Shipping />
       <FinalCta />
+      <RevealOnScroll />
     </>
   );
 }

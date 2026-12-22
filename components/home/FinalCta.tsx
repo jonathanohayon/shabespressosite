@@ -6,7 +6,7 @@ export default async function FinalCta() {
 
   return (
     <section className="section">
-      <div className="container-page flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
+      <div data-reveal="" className="container-page flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
         <div>
           <h2 className="font-display text-3xl font-semibold text-balance text-ink md:text-4xl">{t("title")}</h2>
           <p className="mt-3 max-w-xl leading-relaxed text-muted">{t("text")}</p>
