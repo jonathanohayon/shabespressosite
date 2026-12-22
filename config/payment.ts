@@ -17,6 +17,9 @@ export const HYP_BASE_URL =
 
 export const HYP_CURRENCY_CODE = "1"; // 1 = ILS in Hyp's PayProtocol
 
+/** Most monthly payments a buyer can choose on Hyp's page, without interest. */
+export const MAX_INSTALMENTS = 3;
+
 /** Yeshinvoice document type IDs (from WC plugin source). */
 export const YESHINVOICE_DOCUMENT_TYPE = {
   receipt: 6,

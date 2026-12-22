@@ -48,6 +48,26 @@ describe("create-payment", () => {
     expect(JSON.stringify(body)).not.toMatch(/fake-(hyp|passp|masof)/);
   });
 
+  it("offers 1 to 3 payments without interest on every order", async () => {
+    const calls = stubProviders();
+    for (const { id } of products) {
+      for (const locale of ["fr", "en", "he"]) {
+        for (const shipping of [{ method: "home", country: "FR" }, { method: "pickup", city: "Ashdod" }]) {
+          const order = checkout({
+            locale, shipping, items: [{ id, quantity: 1 }], customer: { ...customer, zip: "75001" },
+          });
+          expect((await create(order)).status).toBe(200);
+        }
+      }
+    }
+    expect(calls.sign).toHaveLength(products.length * 6);
+    for (const { searchParams } of calls.sign) {
+      expect(searchParams.getAll("Tash")).toEqual(["3"]);
+      expect(searchParams.getAll("tashType")).toEqual(["1"]);
+      expect(searchParams.has("FixTash")).toBe(false); // the buyer chooses
+    }
+  });
+
   it("refuses bad input before calling Hyp", async () => {
     const calls = stubProviders();
     expect(await create(checkout({ items: [] }))).toEqual({ status: 400, body: { error: "invalid_items" } });
