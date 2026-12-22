@@ -7,6 +7,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { BRAND } from "@/config/brand";
+import type { Locale } from "@/config/locales";
 import type { OrderDraft } from "@/lib/payment/order";
 
 const TIMEOUT_MS = 20_000;
@@ -79,6 +80,12 @@ async function call(method: "GET" | "POST", path: string, body?: string): Promis
   };
 }
 
+const PAYPAL_LOCALE: Record<Locale, string> = { fr: "fr-FR", en: "en-US", he: "he-IL" };
+
+/** To a buyer in Israel, PayPal offers Hebrew and English only: asked for French, it opens in Hebrew. */
+const paypalLocale = ({ locale, customer }: Pick<OrderDraft, "locale" | "customer">) =>
+  PAYPAL_LOCALE[locale === "fr" && customer.country === "IL" ? "en" : locale];
+
 const PAYPAL_ID = /^[A-Za-z0-9-]{8,64}$/;
 export const isPayPalId = (value: unknown): value is string => typeof value === "string" && PAYPAL_ID.test(value);
 
@@ -112,6 +119,7 @@ export async function createPayPalOrder(order: OrderDraft & { id: string }): Pro
         paypal: {
           experience_context: {
             brand_name: BRAND.name,
+            locale: paypalLocale(order),
             shipping_preference: "NO_SHIPPING",
             user_action: "PAY_NOW",
           },
