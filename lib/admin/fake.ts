@@ -227,6 +227,17 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       record(`order:${orderId}`, { refunded: false }, { refunded: true });
       return { ok: true, refundedAt, how: end };
     },
+    async resolveRefund(orderId, saw) {
+      const order = orders.find((o) => o.id === orderId);
+      if (!order) return { ok: false, error: "not_found" };
+      if (order.refund !== "unknown") return { ok: false, error: "not_unknown" };
+      const refundHow = saw === "nothing" ? null : saw;
+      const refund = refundHow ? "refunded" : "none";
+      const refundedAt = refundHow && clock().toISOString();
+      Object.assign(order, { refund, refundedAt, refundHow } satisfies Partial<OrderDetail>);
+      record<object>(`order:${orderId}`, { refunded: "unknown" }, { refunded: refundHow !== null });
+      return { ok: true, refund, refundedAt };
+    },
     async getStats(range) {
       const days = resolveRange(range, clock());
       return days

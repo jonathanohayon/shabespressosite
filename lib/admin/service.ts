@@ -1,7 +1,7 @@
 /** The admin's real data. */
 import "server-only";
 
-import { recordPayment, refund } from "@/lib/orders/by-hand";
+import { recordPayment, refund, resolveRefund } from "@/lib/orders/by-hand";
 import { send } from "@/lib/orders/fulfil";
 import { countAttempts, paidOrders } from "@/lib/orders/stats";
 import { claimRetry, findOrder, listOrders, setCancelled } from "@/lib/orders/store";
@@ -77,6 +77,7 @@ export const adminService: AdminService = {
   },
   recordPayment,
   refund,
+  resolveRefund,
   async listProducts() {
     const shop = await loadShop();
     return products.map((base) => toAdminProduct(base, overrideOf(shop, base.id), new Date()));

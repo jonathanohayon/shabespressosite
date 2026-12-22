@@ -140,4 +140,10 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
         ADD CHECK ((refund = 'refunded') = (refund_how IS NOT NULL));
     `,
   },
+  {
+    // Set once an unknown refund was ended by hand: from then on the site may
+    // still cancel the payment at Hyp, but never asks for a second transaction.
+    id: "010-refund-doubted",
+    sql: `ALTER TABLE orders ADD COLUMN refund_doubted boolean NOT NULL DEFAULT false;`,
+  },
 ];
