@@ -15,8 +15,13 @@ export default function Reviews() {
       <div className="container-page">
         <h2 className="font-display text-3xl font-semibold text-balance text-ink md:text-4xl">{t("title")}</h2>
         <ul className="mt-10 grid gap-10 md:mt-12 md:grid-cols-3 md:gap-8">
-          {REVIEWS.map((key) => (
-            <li key={key} className="border-t border-ink pt-5">
+          {REVIEWS.map((key, i) => (
+            <li
+              key={key}
+              data-reveal=""
+              style={{ "--delay": `${i * 90}ms` } as React.CSSProperties}
+              className="border-t border-ink pt-5"
+            >
               <figure className="flex h-full flex-col">
                 <blockquote className="leading-relaxed text-ink">{t(`${key}.text`)}</blockquote>
                 <figcaption className="mt-auto pt-5">
