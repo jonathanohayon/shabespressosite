@@ -64,4 +64,6 @@ export type PublicCatalog = {
   pickupPoints: Omit<PickupPoint, "active">[];
   /** null = banner off. */
   banner: Localized<string> | null;
+  /** PayPal's public id of the shop. Missing or null = PayPal is not offered. */
+  paypalClientId?: string | null;
 };

@@ -10,6 +10,7 @@ import Reassurance from "@/components/Reassurance";
 import CheckoutSteps from "@/components/payment/CheckoutSteps";
 import PaymentClosed from "@/components/payment/PaymentClosed";
 import PaymentMethods from "@/components/payment/PaymentMethods";
+import PayPalPayment from "@/components/payment/PayPalPayment";
 import { pickLocale } from "@/config/locales";
 import { HYP_RETURNS_BUYERS, ONLINE_PAYMENT_OPEN } from "@/config/payment";
 import { useCart } from "@/context/CartContext";
@@ -17,7 +18,7 @@ import { useCatalog, useRefreshCatalog } from "@/context/CatalogContext";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
 import PickupDetails from "@/components/pickup/PickupDetails";
 import { Link } from "@/lib/navigation";
-import type { Refusal } from "@/lib/payment/checkout-client";
+import { toCheckoutRequest, type Refusal } from "@/lib/payment/checkout-client";
 
 type Step = "info" | "shipping" | "pay";
 type PayProps = ComponentProps<typeof HypPayIframe>;
@@ -51,7 +52,7 @@ export default function CartPage() {
   const t = useTranslations("Cart");
   const tp = useTranslations("Payment");
   const locale = useLocale();
-  const { delivery, pickupPoints } = useCatalog();
+  const { delivery, pickupPoints, paypalClientId } = useCatalog();
   const refreshCatalog = useRefreshCatalog();
 
   const [step, setStep] = useState<Step>("info");
@@ -201,6 +202,21 @@ export default function CartPage() {
   const shippingCost = serverQuote?.shippingCost ?? estimatedShipping;
   const total =
     serverQuote?.amount ?? (step === "pay" && refusal?.kind === "price_changed" ? refusal.amount : currentTotal);
+
+  /** PayPal above the card payment, when the shop has it. */
+  const payPal = (card: React.ReactNode) => {
+    if (!paypalClientId || !shipping) return card;
+    const request = toCheckoutRequest(locale, items, customer, shipping);
+    return (
+      <PayPalPayment
+        clientId={paypalClientId}
+        request={request && { ...request, expectedTotal: agreedTotal }}
+        onRefused={refused}
+      >
+        {card}
+      </PayPalPayment>
+    );
+  };
 
   const field = (name: FieldName, autoComplete: string, type = "text") => (
     <Field
@@ -480,11 +496,12 @@ export default function CartPage() {
                   )}
                 </div>
               ) : (
+                payPal(
                 <>
                   <PaymentMethods secured className="mb-5" />
                   {!HYP_RETURNS_BUYERS && (
                     <div className="mb-5 space-y-2 rounded-lg border border-line bg-paper p-4 text-sm">
-                      <p>{tp("afterPayment")}</p>
+                      <p>{tp(paypalClientId ? "afterCardPayment" : "afterPayment")}</p>
                       <p className="font-semibold">{tp("payOnce")}</p>
                     </div>
                   )}
@@ -495,7 +512,8 @@ export default function CartPage() {
                     onQuote={setQuote}
                     onRefused={refused}
                   />
-                </>
+                </>,
+                )
               )}
             </div>
           )}

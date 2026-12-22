@@ -80,6 +80,24 @@ export function handoverText(
   return pickupCity ? t("pickup", { city: pickupCity }) : t("delivery");
 }
 
+/** What the server says of a paid order, whatever the means of payment. */
+export function readConfirmation(data: Record<string, unknown>): Confirmation {
+  const failed = [data.invoice, data.email].some((s) => s === "failed" || s === "unknown");
+  return {
+    screen: failed ? "confirmed_follow_up" : "confirmed",
+    pickupCity: typeof data.pickupCity === "string" ? data.pickupCity : undefined,
+  };
+}
+
+/** The order is paid: the next one is another attempt. */
+export function forgetAttempt(): void {
+  try {
+    window.sessionStorage.removeItem(ATTEMPT_KEY);
+  } catch {
+    // Storage blocked: there was nothing to forget.
+  }
+}
+
 /** Asks the server about the payment; anything but its `ok: true` is not paid. */
 export async function confirmPayment(query: string): Promise<Confirmation> {
   if (!new URLSearchParams(query).get("Order")) return { screen: "nothing_to_confirm" };
@@ -92,16 +110,8 @@ export async function confirmPayment(query: string): Promise<Confirmation> {
     });
     const data = await res.json();
     if (data?.ok === true) {
-      try {
-        window.sessionStorage.removeItem(ATTEMPT_KEY);
-      } catch {
-        // Storage blocked: there was nothing to forget.
-      }
-      const failed = [data.invoice, data.email].some((s) => s === "failed" || s === "unknown");
-      return {
-        screen: failed ? "confirmed_follow_up" : "confirmed",
-        pickupCity: typeof data.pickupCity === "string" ? data.pickupCity : undefined,
-      };
+      forgetAttempt();
+      return readConfirmation(data);
     }
     return {
       screen: data?.error === "payment_not_completed" ? "not_completed" : "not_confirmed",

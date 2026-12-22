@@ -9,6 +9,7 @@
     "showOrder": "Voir la commande",
     "hideOrder": "Masquer la commande",
     "afterPayment": "Après le paiement, Hyp affiche sa propre confirmation. Votre commande est ensuite vérifiée par la boutique, qui vous envoie la facture et la confirmation par e-mail.",
+    "afterCardPayment": "Après un paiement par carte, Hyp affiche sa propre confirmation. Votre commande est ensuite vérifiée par la boutique, qui vous envoie la facture et la confirmation par e-mail.",
     "payOnce": "Ne payez pas une deuxième fois : en cas de doute, écrivez-nous.",
     "frameSlow": "La page de paiement ne s’affiche pas. Rien n’a été débité.",
     "retry": "Réessayer",
@@ -24,6 +25,18 @@
       "text": "Commandez par WhatsApp, nous vous répondons.",
       "button": "Commander par WhatsApp",
       "message": "Bonjour, je souhaite commander :"
+    },
+    "paypal": {
+      "orCard": "ou par carte",
+      "cancelled": "Paiement PayPal annulé. Rien n’a été débité.",
+      "declined": "PayPal a refusé ce paiement. Rien n’a été débité. Choisissez un autre moyen dans PayPal, ou payez par carte.",
+      "failed": "Le paiement PayPal n’a pas abouti. Rien n’a été débité.",
+      "checking": "Nous confirmons votre paiement PayPal. Ne fermez pas cette page.",
+      "unknownTitle": "Ne payez pas une deuxième fois.",
+      "unknownText": "Nous n’avons pas reçu de réponse claire de PayPal : votre paiement est peut-être passé. Vérifiez à nouveau, ou écrivez-nous avec le numéro {order}.",
+      "checkAgain": "Vérifier à nouveau",
+      "write": "Nous écrire",
+      "message": "Bonjour, mon paiement PayPal n’est pas confirmé. Commande : {order}"
     }
   }
 }
