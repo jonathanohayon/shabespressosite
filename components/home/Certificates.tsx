@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { TsometConditions } from "@/components/info/TsometConditions";
+import { BarytonCertificates } from "@/components/info/BarytonCertificates";
 import { Link } from "@/lib/navigation";
 import Arrow from "./Arrow";
 
@@ -12,7 +12,7 @@ export default async function Certificates() {
         <h2 className="font-display text-3xl font-semibold text-balance text-ink md:text-4xl">{t("title")}</h2>
         <div>
           <h3 className="text-lg font-semibold text-ink">{t("baryton.title")}</h3>
-          <TsometConditions />
+          <BarytonCertificates />
           <div className="mt-8 border-t border-ink/20 pt-8">
             <h3 className="text-lg font-semibold text-ink">{t("portable.title")}</h3>
             <p className="mt-2 leading-relaxed text-ink">{t("portable.text")}</p>

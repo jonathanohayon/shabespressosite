@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { InfoPage, InfoSection } from "@/components/info/InfoPage";
-import { TsometConditions } from "@/components/info/TsometConditions";
+import { BarytonCertificates } from "@/components/info/BarytonCertificates";
 import { pageMetadata } from "@/lib/seo";
 
 type Props = { params: Promise<{ locale: string }> };
@@ -21,7 +21,7 @@ export default async function CertificatesPage({ params }: Props) {
   return (
     <InfoPage title={t("title")} intro={t("intro")}>
       <InfoSection id="baryton" title={home("baryton.title")}>
-        <TsometConditions />
+        <BarytonCertificates />
       </InfoSection>
       <InfoSection id="soprano-tenor" title={home("portable.title")}>
         <p className="text-ink">{home("portable.text")}</p>

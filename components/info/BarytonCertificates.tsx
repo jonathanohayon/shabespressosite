@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 
-/** The Tsomet approval of the Baryton, always with its conditions and end date. */
-export async function TsometConditions() {
+/** The certificates of the Baryton; Tsomet always with its conditions and end date. */
+export async function BarytonCertificates() {
   const t = await getTranslations("Home.certificates.baryton");
   return (
     <>
@@ -22,6 +22,7 @@ export async function TsometConditions() {
         <li>{t("idle")}</li>
       </ul>
       <p className="mt-4 text-muted">{t("valid")}</p>
+      <p className="mt-4 text-ink">{t("badatz")}</p>
     </>
   );
 }
