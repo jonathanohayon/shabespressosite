@@ -216,6 +216,8 @@ describe("refunding", () => {
   });
 
   it("logs what Hyp's answer looked like, and nothing it said", async () => {
+    // One text, so one line in the log, which `captureLogs` quotes once more.
+    const tracesOf = (line: string) => JSON.parse(JSON.parse(line.slice(line.indexOf('" "') + 2))).traces;
     const answers: [string, object][] = [
       [`TransId=${HYP_ID}&CCode=0&Hesh=EZ&ClientName=Dana`, {
         status: 200, ccode: "0", fields: ["TransId", "CCode", "Hesh", "ClientName"], transId: "same", reversalStatus: "absent",
@@ -231,15 +233,13 @@ describe("refunding", () => {
       logs.length = 0;
       stubProviders({ cancel: text(answer.replace(HYP_ID, `${HYP_ID}${i}`)) });
       await admin.refund(orderId, amount);
-      const [, details] = /(\{.*\})/.exec(logs[0])!;
-      expect(JSON.parse(JSON.parse(details).traces)).toEqual([expect.objectContaining({ action: "CancelTrans", ...expected })]);
+      expect(tracesOf(logs[0])).toEqual([expect.objectContaining({ action: "CancelTrans", ...expected })]);
     }
     const { orderId, amount } = await recorded(false, "777777");
     logs.length = 0;
     stubProviders({ cancel: text(TOO_LATE), refund: boom });
     await admin.refund(orderId, amount);
-    const { traces } = JSON.parse(/(\{.*\})/.exec(logs[0])![1]);
-    expect(JSON.parse(traces)).toEqual([
+    expect(tracesOf(logs[0])).toEqual([
       expect.objectContaining({ action: "CancelTrans", ccode: "920", transId: "different" }),
       { action: "zikoyAPI", failure: "Error" },
     ]);
