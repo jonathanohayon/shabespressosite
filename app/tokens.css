@@ -1,0 +1,28 @@
+/* Design tokens. One copper accent, solid ink, warm paper. No gradient text. */
+:root {
+  --paper: #fbf8f4;
+  --surface: #ffffff;
+  --sand: #f3ece3;
+  --ink: #1c0f08;
+  --muted: #6b5040;
+  --copper: #b04615;
+  --copper-dark: #8a3510;
+  --line: #e6dace;
+  --danger: #b3261e;
+  --night: #030201; /* the edge colour of the hero photo */
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sand: var(--sand);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-copper: var(--copper);
+  --color-copper-dark: var(--copper-dark);
+  --color-line: var(--line);
+  --color-danger: var(--danger);
+  --color-night: var(--night);
+  --font-display: var(--font-playfair), Georgia, serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+}

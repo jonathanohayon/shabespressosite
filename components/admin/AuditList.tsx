@@ -1,0 +1,72 @@
+import type { AuditEntry, ShopSettings } from "@/lib/admin/types";
+import type { Sale } from "@/lib/catalog/types";
+import { products } from "@/lib/products";
+import { formatDay, formatInstant, formatMoney } from "./format";
+
+const FIELDS: Record<string, string> = {
+  price: "Prix",
+  sale: "Promotion",
+  available: "Disponible",
+  delivery: "Frais de livraison",
+  pickupPoints: "Villes de retrait",
+  orderCopyEmail: "Copie des commandes",
+  banner: "Bandeau",
+};
+
+function describe(entry: AuditEntry, value: unknown): string {
+  switch (entry.field) {
+    case "price": {
+      const base = products.find((p) => `product:${p.id}` === entry.subject)?.price;
+      return typeof value === "number" ? formatMoney(value) : base ? formatMoney(base) : "prix d’origine";
+    }
+    case "sale": {
+      const sale = value as Sale | null;
+      if (!sale) return "aucune";
+      const from = sale.startsOn ? ` du ${formatDay(sale.startsOn)}` : "";
+      const to = sale.endsOn ? ` jusqu’au ${formatDay(sale.endsOn)}` : "";
+      return `${formatMoney(sale.price)}${from}${to}`;
+    }
+    case "available":
+      return value ? "oui" : "non";
+    case "delivery": {
+      const fees = value as ShopSettings["delivery"];
+      return `Israël ${formatMoney(fees.israel)}, étranger ${formatMoney(fees.international)}`;
+    }
+    case "pickupPoints":
+      return (value as ShopSettings["pickupPoints"]).filter((p) => p.active).map((p) => p.name.fr).join(", ") || "aucune";
+    case "orderCopyEmail":
+      return typeof value === "string" ? value : "aucune";
+    case "banner": {
+      const banner = value as ShopSettings["banner"];
+      return banner.enabled ? `« ${banner.text.fr} »` : "masqué";
+    }
+    default:
+      return "modifié";
+  }
+}
+
+export default function AuditList({ entries }: { entries: AuditEntry[] }) {
+  return (
+    <section aria-labelledby="audit-title" className="mt-10">
+      <h2 id="audit-title" className="text-lg font-semibold">Derniers changements</h2>
+      {entries.length === 0 ? (
+        <p className="mt-2 text-muted">Aucun changement pour l’instant.</p>
+      ) : (
+        <ul className="panel mt-3 divide-y divide-line">
+          {entries.map((entry) => (
+            <li key={`${entry.at} ${entry.subject} ${entry.field}`} className="grid gap-x-6 gap-y-1 px-4 py-3 text-sm sm:grid-cols-[11rem_1fr] sm:px-5">
+              <span className="text-muted">{formatInstant(entry.at)}</span>
+              <span>
+                <strong className="font-semibold">
+                  {products.find((p) => `product:${p.id}` === entry.subject)?.name ?? "Réglages"}
+                </strong>
+                , {(FIELDS[entry.field] ?? entry.field).toLowerCase()} : {describe(entry, entry.oldValue)}{" "}
+                <span aria-label="devient">→</span> {describe(entry, entry.newValue)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
