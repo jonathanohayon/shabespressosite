@@ -28,5 +28,15 @@
     "copyright": "Shabespresso by Aromesso. All rights reserved.",
     "cancelOrder": "Cancel an order",
     "certificates": "Certificates"
+  },
+  "Reassurance": {
+    "label": "What you can count on",
+    "warranty": "12-month warranty",
+    "pickup": "Free pickup in Israel",
+    "payment": "Secure payment by Hyp",
+    "certificates": "Kashrut certificates",
+    "delivery": "Delivery in Israel (about 5 days) and abroad",
+    "returns": "Returns within 14 days",
+    "newTab": "(new tab)"
   }
 }

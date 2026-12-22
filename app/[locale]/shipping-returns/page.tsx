@@ -28,7 +28,7 @@ export default async function ShippingReturnsPage({ params }: Props) {
           <PickupLink className="inline-flex min-h-11 items-center text-copper underline underline-offset-4" />
         </InfoSection>
       )}
-      <InfoSection title={t("homeTitle")}>
+      <InfoSection id="delivery" title={t("homeTitle")}>
         <dl>
           {[
             [t("israel"), facts.priceIsrael],
@@ -42,7 +42,7 @@ export default async function ShippingReturnsPage({ params }: Props) {
         </dl>
         <p>{t("time")}</p>
       </InfoSection>
-      <InfoSection title={t("warrantyTitle")}>
+      <InfoSection id="warranty" title={t("warrantyTitle")}>
         <p>{t("warranty")}</p>
       </InfoSection>
       <InfoSection id="cancel" title={t("returnsTitle")}>

@@ -54,9 +54,43 @@ html[lang="he"] * { letter-spacing: normal !important; }
     mask-composite: intersect;
   }
 
+  /* A step's top line, drawn when the step is revealed. */
+  .step-line::before {
+    content: ""; position: absolute; inset-inline: 0; top: 0; height: 1px;
+    background: var(--ink); transform-origin: left;
+  }
+  [dir="rtl"] .step-line::before { transform-origin: right; }
+
+  .btn-primary:active, .btn-secondary:active { transform: scale(0.98); }
+
   /* Directional arrows: wrap in .flip-rtl to mirror them in Hebrew. */
   [dir="rtl"] .flip-rtl { transform: scaleX(-1); }
 }
+
+/* Movement: transform and opacity only, and none at all with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-slide { animation: slide-up 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+  .hero-rise { animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) var(--delay, 0s) backwards; }
+  .hero-settle { animation: settle 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+
+  /* Set by RevealOnScroll. */
+  [data-reveal="wait"] { opacity: 0; transform: translateY(1rem); }
+  [data-reveal="wait"].step-line::before { transform: scaleX(0); }
+  [data-reveal="in"] { animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) var(--delay, 0s) backwards; }
+  [data-reveal="in"].step-line::before { animation: draw 0.8s ease-out var(--delay, 0s) backwards; }
+
+  /* Light parallax, desktop browsers that can tie it to the scroll without script. */
+  @supports (animation-timeline: scroll()) {
+    @media (min-width: 1024px) and (hover: hover) {
+      .hero-drift { animation: drift linear both; animation-timeline: scroll(); animation-range: 0 40rem; }
+    }
+  }
+}
+@keyframes slide-up { from { transform: translateY(0.75rem); } }
+@keyframes rise { from { opacity: 0; transform: translateY(1rem); } }
+@keyframes settle { from { transform: scale(1.04); } }
+@keyframes draw { from { transform: scaleX(0); } }
+@keyframes drift { to { transform: translateY(2.5rem); } }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
