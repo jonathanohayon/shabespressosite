@@ -1,0 +1,173 @@
+/**
+ * Turns an untrusted checkout request into a server-priced order.
+ * Pure: no network, no environment. Prices come from the catalogue and shipping
+ * from `config/shipping.ts`; any price, cost or total in the request is never read.
+ */
+
+import { LOCALES, type Locale } from "@/config/locales";
+import { PICKUP_CITIES, PICKUP_COST, homeDeliveryCost } from "@/config/shipping";
+import { findCountry } from "@/lib/countries";
+import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
+import { products } from "@/lib/products";
+
+export type OrderDraft = {
+  locale: Locale;
+  items: CartLine[];
+  shipping: ShippingChoice;
+  customer: Customer;
+  /** Shekels. */
+  subtotal: number;
+  total: number;
+};
+
+export type Order = OrderDraft & {
+  id: string;
+  /** Epoch milliseconds. */
+  issuedAt: number;
+};
+
+export type CheckoutError =
+  | "invalid_request"
+  | "invalid_items"
+  | "invalid_shipping"
+  | "invalid_customer";
+
+export type DraftResult =
+  | { ok: true; draft: OrderDraft }
+  | { ok: false; error: CheckoutError };
+
+export const MAX_QUANTITY = 99;
+
+const MAX_LENGTH = {
+  firstName: 60,
+  lastName: 60,
+  email: 254,
+  phone: 30,
+  address: 200,
+  city: 100,
+  zip: 20,
+} as const;
+
+// The cart form's shape, minus characters that mean something in a mail header.
+const EMAIL_RE = /^[^\s@<>()[\],;:"\\]+@[^\s@<>()[\],;:"\\]+\.[^\s@<>()[\],;:"\\]+$/;
+const CONTROL_RE = /\p{Cc}/u;
+
+export const toAgorot = (shekels: number): number => Math.round(shekels * 100);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseItems(input: unknown): CartLine[] | null {
+  if (!Array.isArray(input) || input.length === 0 || input.length > products.length) {
+    return null;
+  }
+  const seen = new Set<string>();
+  const lines: CartLine[] = [];
+  for (const item of input) {
+    if (!isRecord(item)) return null;
+    const { id, quantity } = item;
+    if (typeof quantity !== "number" || !Number.isInteger(quantity)) return null;
+    if (quantity < 1 || quantity > MAX_QUANTITY) return null;
+    const product = products.find((p) => p.id === id);
+    if (!product || seen.has(product.id)) return null;
+    seen.add(product.id);
+    lines.push({
+      product: { id: product.id, name: product.name, price: product.price },
+      quantity,
+    });
+  }
+  return lines;
+}
+
+/** Country lives in the shipping choice only; pickup exists in Israel only. */
+function parseShipping(
+  input: unknown,
+): { shipping: ShippingChoice; country: string } | null {
+  if (!isRecord(input)) return null;
+  if (input.method === "pickup") {
+    const city = PICKUP_CITIES.find((c) => c === input.city);
+    if (!city) return null;
+    return {
+      shipping: { method: "pickup", pickupCity: city, cost: PICKUP_COST },
+      country: "IL",
+    };
+  }
+  if (input.method === "home") {
+    if (typeof input.country !== "string") return null;
+    const country = findCountry(input.country);
+    if (!country) return null;
+    return {
+      shipping: { method: "home", cost: homeDeliveryCost(country.code === "IL") },
+      country: country.code,
+    };
+  }
+  return null;
+}
+
+/** Trimmed text, "" when absent, null when the value is not acceptable. */
+function text(input: Record<string, unknown>, field: keyof typeof MAX_LENGTH) {
+  const value = input[field];
+  if (value === undefined || value === null) return "";
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (trimmed.length > MAX_LENGTH[field] || CONTROL_RE.test(trimmed)) return null;
+  return trimmed;
+}
+
+function parseCustomer(input: unknown, country: string): Customer | null {
+  if (!isRecord(input)) return null;
+  const firstName = text(input, "firstName");
+  const lastName = text(input, "lastName");
+  const email = text(input, "email");
+  const phone = text(input, "phone");
+  const address = text(input, "address");
+  const city = text(input, "city");
+  const zip = text(input, "zip");
+  if (!firstName || !lastName || !email || !phone || !address || !city) return null;
+  if (!EMAIL_RE.test(email)) return null;
+  if (zip === null || (country !== "IL" && !zip)) return null;
+  return {
+    firstName,
+    lastName,
+    email,
+    phone,
+    address,
+    city,
+    country,
+    ...(zip ? { zip } : {}),
+  };
+}
+
+export function buildOrderDraft(input: unknown): DraftResult {
+  if (!isRecord(input)) return { ok: false, error: "invalid_request" };
+  const locale = LOCALES.find((l) => l === input.locale);
+  if (!locale) return { ok: false, error: "invalid_request" };
+
+  const items = parseItems(input.items);
+  if (!items) return { ok: false, error: "invalid_items" };
+
+  const delivery = parseShipping(input.shipping);
+  if (!delivery) return { ok: false, error: "invalid_shipping" };
+
+  const customer = parseCustomer(input.customer, delivery.country);
+  if (!customer) return { ok: false, error: "invalid_customer" };
+
+  // Summed in agorot so that a future non-integer price cannot drift.
+  const subtotal = items.reduce(
+    (sum, { product, quantity }) => sum + toAgorot(product.price) * quantity,
+    0,
+  );
+  const total = subtotal + toAgorot(delivery.shipping.cost);
+  return {
+    ok: true,
+    draft: {
+      locale,
+      items,
+      shipping: delivery.shipping,
+      customer,
+      subtotal: subtotal / 100,
+      total: total / 100,
+    },
+  };
+}

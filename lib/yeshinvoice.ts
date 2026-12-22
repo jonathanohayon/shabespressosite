@@ -8,29 +8,16 @@
  */
 
 import { BRAND } from "@/config/brand";
-import { YESHINVOICE_LANG_ID, pickLocale } from "@/config/locales";
+import { YESHINVOICE_LANG_ID } from "@/config/locales";
 import { INVOICE_DEFAULTS, YESHINVOICE_BASE_URL } from "@/config/payment";
-import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
+import type { Order } from "@/lib/payment/order";
+
+const TIMEOUT_MS = 20_000;
 
 const SHIPPING_LABEL: Record<"fr" | "en" | "he", string> = {
   fr: "Livraison",
   en: "Shipping",
   he: "משלוח",
-};
-
-export type SendInvoiceInput = {
-  items: CartLine[];
-  customer: Customer;
-  total: number;
-  shipping?: ShippingChoice;
-  locale: string;
-  orderId?: string;
-};
-
-export type YeshinvoiceResult = {
-  ok: boolean;
-  pdfUrl?: string;
-  raw: unknown;
 };
 
 type YeshinvoiceProduct = {
@@ -43,9 +30,8 @@ type YeshinvoiceProduct = {
   busid: number;
 };
 
-function buildProducts(input: SendInvoiceInput): YeshinvoiceProduct[] {
-  const locale = pickLocale(input.locale);
-  const products: YeshinvoiceProduct[] = input.items.map((line) => ({
+function buildProducts(order: Order): YeshinvoiceProduct[] {
+  const products: YeshinvoiceProduct[] = order.items.map((line) => ({
     description: line.product.name,
     quantity: line.quantity,
     price: line.product.price,
@@ -55,11 +41,11 @@ function buildProducts(input: SendInvoiceInput): YeshinvoiceProduct[] {
     busid: 0,
   }));
 
-  if (input.shipping?.method === "home" && input.shipping.cost > 0) {
+  if (order.shipping.method === "home" && order.shipping.cost > 0) {
     products.push({
-      description: SHIPPING_LABEL[locale],
+      description: SHIPPING_LABEL[order.locale],
       quantity: 1,
-      price: input.shipping.cost,
+      price: order.shipping.cost,
       sku: "shipping",
       taxable: true,
       tax: 0,
@@ -70,10 +56,10 @@ function buildProducts(input: SendInvoiceInput): YeshinvoiceProduct[] {
   return products;
 }
 
-function buildOrderDetails(input: SendInvoiceInput) {
-  const c = input.customer;
+function buildOrderDetails(order: Order) {
+  const c = order.customer;
   return {
-    id: input.orderId ?? "",
+    id: order.id,
     billing_first_name: c.firstName,
     billing_last_name: c.lastName,
     billing_email: c.email,
@@ -82,20 +68,21 @@ function buildOrderDetails(input: SendInvoiceInput) {
     billing_city: c.city,
     billing_country: c.country,
     billing_postcode: c.zip ?? "",
-    total: Number(input.total).toFixed(2),
+    total: order.total.toFixed(2),
     payment_method: "Hyp Credit Card",
   };
 }
 
-export async function sendInvoice(
-  input: SendInvoiceInput,
-): Promise<YeshinvoiceResult> {
+/**
+ * True only when Yeshinvoice confirms the document. A throw or a timeout leaves
+ * its existence unknown, so callers must never retry on their own.
+ */
+export async function sendInvoice(order: Order): Promise<boolean> {
   const SecretKey = process.env.YESHINVOICE_SECRET_KEY;
   const UserKey = process.env.YESHINVOICE_USER_KEY;
   if (!SecretKey || !UserKey) {
-    throw new Error(
-      "Yeshinvoice non configuré (YESHINVOICE_SECRET_KEY / YESHINVOICE_USER_KEY manquants)",
-    );
+    console.error("[yeshinvoice] YESHINVOICE_SECRET_KEY / YESHINVOICE_USER_KEY missing");
+    return false;
   }
 
   const body = {
@@ -103,13 +90,13 @@ export async function sendInvoice(
     UserKey,
     InvoiceTitle: BRAND.name,
     CurrencyID: INVOICE_DEFAULTS.currencyId,
-    LangID: YESHINVOICE_LANG_ID[pickLocale(input.locale)],
+    LangID: YESHINVOICE_LANG_ID[order.locale],
     DocumentType: INVOICE_DEFAULTS.documentType,
     includeVat: INVOICE_DEFAULTS.includeVat,
     sendinvoice: INVOICE_DEFAULTS.sendSms,
     sendemail: INVOICE_DEFAULTS.sendEmail,
-    OrderDetails: buildOrderDetails(input),
-    Products: buildProducts(input),
+    OrderDetails: buildOrderDetails(order),
+    Products: buildProducts(order),
     Coupons: [],
     Businesses: [],
   };
@@ -118,25 +105,8 @@ export async function sendInvoice(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-
-  const text = await res.text();
-  let parsed: unknown = null;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    parsed = { raw: text };
-  }
-
-  const ok =
-    typeof parsed === "object" &&
-    parsed !== null &&
-    (parsed as { Success?: boolean }).Success === true;
-
-  const pdfUrl =
-    typeof parsed === "object" && parsed !== null
-      ? (parsed as { ReturnValue?: { pdfurl?: string } }).ReturnValue?.pdfurl
-      : undefined;
-
-  return { ok, pdfUrl: pdfUrl || undefined, raw: parsed };
+  const reply = (await res.json()) as { Success?: unknown } | null;
+  return reply?.Success === true;
 }

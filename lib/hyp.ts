@@ -6,14 +6,19 @@
  */
 
 import { HYP_BASE_URL, HYP_CURRENCY_CODE, HYP_TEMPLATE_ID } from "@/config/payment";
-import { HYP_PAGE_LANG, pickLocale } from "@/config/locales";
+import { SITE_BASE_URL } from "@/config/brand";
+import { HYP_PAGE_LANG } from "@/config/locales";
+import type { Order } from "@/lib/payment/order";
+
+const HYP_TIMEOUT_MS = 15_000;
 
 function creds() {
   const Masof = process.env.HYP_TERMINAL;
   const PassP = process.env.HYP_PASSP;
   const KEY = process.env.HYP_KEY;
   if (!Masof || !PassP || !KEY) {
-    throw new Error("Hyp non configuré (HYP_TERMINAL / HYP_PASSP / HYP_KEY manquants)");
+    console.error("[hyp] HYP_TERMINAL / HYP_PASSP / HYP_KEY missing");
+    throw new Error("Hyp is not configured");
   }
   return { Masof, PassP, KEY };
 }
@@ -38,33 +43,22 @@ export type ShippingChoice =
   | { method: "pickup"; pickupCity: string; cost: 0 }
   | { method: "home"; cost: number };
 
-export type PaySignInput = {
-  total: number;
-  items: CartLine[];
-  locale: string;
-  baseUrl: string;
-  order?: string;
-  customer?: Customer;
-  shipping?: ShippingChoice;
-};
-
 /**
- * Build the user-facing Hyp payment URL.
+ * Build the user-facing Hyp payment URL from a server-priced order.
  * Uses Hyp's APISign endpoint so signing is done by Hyp itself (HMAC-SHA256).
+ * Errors never include the request URL or Hyp's reply: both can hold credentials.
  */
-export async function createPaymentUrl(input: PaySignInput): Promise<string> {
+export async function createPaymentUrl(order: Order): Promise<string> {
   const { Masof, PassP, KEY } = creds();
-  const order = input.order ?? `SB${Date.now()}`;
+  const { customer: c, shipping } = order;
 
-  const itemsLabel = input.items
+  const itemsLabel = order.items
     .map((i) => `${i.product.name} x${i.quantity}`)
     .join(", ");
-  const shippingLabel = input.shipping
-    ? input.shipping.method === "pickup"
-      ? ` | Retrait ${input.shipping.pickupCity}`
-      : ` | Livraison ${input.shipping.cost}₪`
-    : "";
-  const info = (itemsLabel + shippingLabel).slice(0, 160) || "Shabespresso";
+  const shippingLabel =
+    shipping.method === "pickup"
+      ? ` | Retrait ${shipping.pickupCity}`
+      : ` | Livraison ${shipping.cost}₪`;
 
   const params = new URLSearchParams({
     action: "APISign",
@@ -72,71 +66,49 @@ export async function createPaymentUrl(input: PaySignInput): Promise<string> {
     KEY,
     PassP,
     Masof,
-    Amount: Number(input.total).toFixed(2),
-    Info: info,
-    Order: order,
+    Amount: order.total.toFixed(2),
+    Info: (itemsLabel + shippingLabel).slice(0, 160),
+    Order: order.id,
     UTF8: "True",
     UTF8out: "True",
     Sign: "True",
     MoreData: "True",
-    PageLang: HYP_PAGE_LANG[pickLocale(input.locale)],
+    PageLang: HYP_PAGE_LANG[order.locale],
     tmp: HYP_TEMPLATE_ID,
     Coin: HYP_CURRENCY_CODE,
-    successUrl: `${input.baseUrl}/${input.locale}/success`,
-    cancelUrl: `${input.baseUrl}/${input.locale}/cart`,
+    successUrl: `${SITE_BASE_URL}/${order.locale}/success`,
+    cancelUrl: `${SITE_BASE_URL}/${order.locale}/cart`,
+    ClientName: c.firstName,
+    ClientLName: c.lastName,
+    email: c.email,
+    cell: c.phone,
+    street: c.address,
+    city: c.city,
   });
+  if (c.zip) params.set("zip", c.zip);
 
-  if (input.customer) {
-    const c = input.customer;
-    if (c.firstName) params.set("ClientName", c.firstName);
-    if (c.lastName) params.set("ClientLName", c.lastName);
-    if (c.email) params.set("email", c.email);
-    if (c.phone) params.set("cell", c.phone);
-    if (c.address) params.set("street", c.address);
-    if (c.city) params.set("city", c.city);
-    if (c.zip) params.set("zip", c.zip);
-  }
-
-  const res = await fetch(`${HYP_BASE_URL}?${params.toString()}`);
+  const res = await fetch(`${HYP_BASE_URL}?${params.toString()}`, {
+    signal: AbortSignal.timeout(HYP_TIMEOUT_MS),
+  });
   const body = (await res.text()).trim();
-
-  if (!res.ok || !body.includes("signature=")) {
-    throw new Error(`Hyp APISign failed: ${body.slice(0, 300)}`);
-  }
+  if (!res.ok || !body.includes("signature=")) throw new Error("Hyp SIGN refused");
 
   return `${HYP_BASE_URL}?${body}`;
 }
 
 /**
- * Verify the redirect-back from Hyp via APISign&What=VERIFY.
- * Returns the parsed Hyp response. CCode === "0" means success.
+ * Ask Hyp whether a payment redirect is authentic. `forwarded` comes from
+ * `parseRedirect`: original order, without the names we set ourselves.
+ * True means "signed by Hyp", NOT "paid": see `lib/payment/paid-order.ts`.
  */
-export async function verifyPayment(
-  redirectParams: Record<string, string>,
-): Promise<{
-  ok: boolean;
-  ccode: string | null;
-  raw: Record<string, string>;
-}> {
+export async function verifyRedirect(forwarded: string): Promise<boolean> {
   const { Masof, PassP, KEY } = creds();
+  const ours = new URLSearchParams({ action: "APISign", What: "VERIFY", Masof, KEY, PassP });
 
-  const params = new URLSearchParams({
-    action: "APISign",
-    What: "VERIFY",
-    KEY,
-    PassP,
-    Masof,
-    ...redirectParams,
+  const res = await fetch(`${HYP_BASE_URL}?${ours.toString()}&${forwarded}`, {
+    signal: AbortSignal.timeout(HYP_TIMEOUT_MS),
   });
-
-  const res = await fetch(`${HYP_BASE_URL}?${params.toString()}`);
-  const body = (await res.text()).trim();
-  const parsed: Record<string, string> = {};
-  for (const [k, v] of new URLSearchParams(body)) parsed[k] = v;
-
-  return {
-    ok: parsed["CCode"] === "0",
-    ccode: parsed["CCode"] ?? null,
-    raw: parsed,
-  };
+  if (!res.ok) throw new Error("Hyp VERIFY unavailable");
+  const codes = new URLSearchParams((await res.text()).trim()).getAll("CCode");
+  return codes.length === 1 && codes[0] === "0";
 }
