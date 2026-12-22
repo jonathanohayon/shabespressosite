@@ -8,7 +8,9 @@
 import type { Locale } from "@/config/locales";
 
 /**
- * false = no payment link is given and no order is recorded.
+ * false = the shop takes orders on WhatsApp: no personal details asked, no
+ * payment page, no payment methods shown, and the server gives no payment link.
+ * true reopens everything.
  * Closed on 2026-12-22: Hyp does not bring buyers back to this site after they
  * pay, so their order is never confirmed. Open it once a real payment came back.
  */
