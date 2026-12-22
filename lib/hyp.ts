@@ -5,7 +5,12 @@
  * Magic numbers (template ID, currency, page-lang map) live in `config/`.
  */
 
-import { HYP_BASE_URL, HYP_CURRENCY_CODE, HYP_TEMPLATE_ID } from "@/config/payment";
+import {
+  HYP_BASE_URL,
+  HYP_CURRENCY_CODE,
+  HYP_TEMPLATE_ID,
+  MAX_INSTALMENTS,
+} from "@/config/payment";
 import { SITE_BASE_URL } from "@/config/brand";
 import { HYP_PAGE_LANG } from "@/config/locales";
 import type { Order } from "@/lib/payment/order";
@@ -76,6 +81,11 @@ export async function createPaymentUrl(order: Order): Promise<string> {
     PageLang: HYP_PAGE_LANG[order.locale],
     tmp: HYP_TEMPLATE_ID,
     Coin: HYP_CURRENCY_CODE,
+    // Tash is the highest number the buyer can pick; type 1 is without interest.
+    // https://developers.hyp.co.il/pay/common-use-cases/installments
+    Tash: String(MAX_INSTALMENTS),
+    tashType: "1",
+    ShowEngTashText: "True",
     successUrl: `${SITE_BASE_URL}/${order.locale}/success`,
     cancelUrl: `${SITE_BASE_URL}/${order.locale}/cart`,
     ClientName: c.firstName,
