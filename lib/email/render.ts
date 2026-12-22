@@ -22,7 +22,7 @@ export type RenderedEmail = {
   html: string;
 };
 
-const escape = (s: string): string =>
+export const escape = (s: string): string =>
   s
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -30,7 +30,7 @@ const escape = (s: string): string =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
-const money = (n: number): string => `${CURRENCY_SYMBOL}${n}`;
+export const money = (n: number): string => `${CURRENCY_SYMBOL}${n}`;
 
 function shippingLineLabel(t: EmailStrings, shipping?: ShippingChoice): string {
   if (!shipping) return "";

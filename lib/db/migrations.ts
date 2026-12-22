@@ -58,4 +58,12 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
       );
     `,
   },
+  {
+    // The daily e-mail about unconfirmed orders: one row per day it was sent.
+    id: "004-unconfirmed-report",
+    sql: `
+      ALTER TABLE orders ADD COLUMN reported_at timestamptz;
+      CREATE TABLE unconfirmed_reports (day date PRIMARY KEY);
+    `,
+  },
 ];

@@ -1,4 +1,4 @@
-/** Sends the order e-mail through Resend, to the customer or to the shop. */
+/** Sends e-mails through Resend. */
 
 import { Resend } from "resend";
 import { EMAIL_FROM } from "@/config/brand";
@@ -8,11 +8,22 @@ import { renderOrderEmail } from "./render";
 
 const TIMEOUT_MS = 10_000;
 
-/** "failed" only when Resend refuses the e-mail; "unknown" when it did not say. */
 export async function sendOrderEmail(
   order: Order,
   to: string,
   audience: "customer" | "shop",
+): Promise<SendOutcome> {
+  const { subject, html } = renderOrderEmail({ ...order, orderId: order.id });
+  return sendEmail({ to, subject, html }, `order/${audience}/${order.id}`);
+}
+
+/**
+ * "failed" only when Resend refuses the e-mail; "unknown" when it did not say.
+ * Resend sends an e-mail once per key, for 24 hours.
+ */
+export async function sendEmail(
+  message: { to: string; subject: string; html: string },
+  idempotencyKey: string,
 ): Promise<SendOutcome> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
@@ -20,17 +31,13 @@ export async function sendOrderEmail(
     return "failed";
   }
 
-  const { subject, html } = renderOrderEmail({ ...order, orderId: order.id });
   // The SDK takes no abort signal, so the wait is bounded here.
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<SendOutcome>((resolve) => {
     timer = setTimeout(() => resolve("unknown"), TIMEOUT_MS);
   });
   const sending = new Resend(apiKey).emails
-    .send(
-      { from: EMAIL_FROM, to, subject, html },
-      { idempotencyKey: `order/${audience}/${order.id}` },
-    )
+    .send({ from: EMAIL_FROM, ...message }, { idempotencyKey })
     .then(({ error }): SendOutcome => {
       if (!error) return "sent";
       // 409 = the same e-mail is being sent by another request.
