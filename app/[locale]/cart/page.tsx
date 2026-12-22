@@ -9,8 +9,9 @@ import Price from "@/components/Price";
 import Reassurance from "@/components/Reassurance";
 import CheckoutSteps from "@/components/payment/CheckoutSteps";
 import PaymentClosed from "@/components/payment/PaymentClosed";
+import Choice from "@/components/payment/Choice";
 import PaymentMethods from "@/components/payment/PaymentMethods";
-import PayPalPayment from "@/components/payment/PayPalPayment";
+import PayPalPayment, { type Means } from "@/components/payment/PayPalPayment";
 import { pickLocale } from "@/config/locales";
 import { CONSENT_VERSION, CONSENT_WORDINGS } from "@/config/marketing-consent";
 import { HYP_RETURNS_BUYERS, ONLINE_PAYMENT_OPEN } from "@/config/payment";
@@ -70,6 +71,7 @@ export default function CartPage() {
   /** What the buyer saw when they chose to pay; a new price needs a new yes. */
   const [agreedTotal, setAgreedTotal] = useState(0);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [means, setMeans] = useState<Means>("card");
   const [offSaleTried, setOffSaleTried] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -206,7 +208,7 @@ export default function CartPage() {
   const total =
     serverQuote?.amount ?? (step === "pay" && refusal?.kind === "price_changed" ? refusal.amount : currentTotal);
 
-  /** PayPal above the card payment, when the shop has it. */
+  /** A choice between card and PayPal, when the shop has PayPal. */
   const payPal = (card: React.ReactNode) => {
     if (!paypalClientId || !shipping) return card;
     const request = toCheckoutRequest(locale, items, customer, shipping, marketing);
@@ -215,6 +217,8 @@ export default function CartPage() {
         clientId={paypalClientId}
         request={request && { ...request, expectedTotal: agreedTotal }}
         onRefused={refused}
+        means={means}
+        onMeans={setMeans}
       >
         {card}
       </PayPalPayment>
@@ -411,6 +415,7 @@ export default function CartPage() {
                 <div className="mt-6 space-y-3">
                   {isIsrael && pickupPoints.length > 0 && (
                     <Choice
+                    name="shipping-method"
                       checked={method === "pickup"}
                       onSelect={() => setMethod("pickup")}
                       title={t("pickup")}
@@ -443,6 +448,7 @@ export default function CartPage() {
                     </div>
                   )}
                   <Choice
+                    name="shipping-method"
                     checked={method === "home"}
                     onSelect={() => setMethod("home")}
                     title={t("homeDelivery")}
@@ -548,41 +554,6 @@ function Arrow() {
     <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flip-rtl">
       <path d="M5 12h14M13 6l6 6-6 6" />
     </svg>
-  );
-}
-
-function Choice({
-  checked,
-  onSelect,
-  title,
-  detail,
-  price,
-}: {
-  checked: boolean;
-  onSelect: () => void;
-  title: string;
-  detail: string;
-  price: React.ReactNode;
-}) {
-  return (
-    <label
-      className={`flex cursor-pointer items-center gap-4 rounded-lg border p-4 ${
-        checked ? "border-copper bg-paper" : "border-line hover:border-muted"
-      }`}
-    >
-      <input
-        type="radio"
-        name="shipping-method"
-        checked={checked}
-        onChange={onSelect}
-        className="h-5 w-5 shrink-0 accent-copper"
-      />
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold">{title}</span>
-        <span className="block text-sm text-muted">{detail}</span>
-      </span>
-      <span className="font-semibold">{price}</span>
-    </label>
   );
 }
 

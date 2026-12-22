@@ -27,7 +27,8 @@
       "message": "Hello, I would like to order:"
     },
     "paypal": {
-      "orCard": "or by card",
+      "loading": "Loading PayPal…",
+      "absent": "PayPal is not available right now. You have not been charged. You can pay by card.",
       "cancelled": "PayPal payment cancelled. You have not been charged.",
       "declined": "PayPal declined this payment. You have not been charged. Choose another means in PayPal, or pay by card.",
       "failed": "The PayPal payment did not go through. You have not been charged.",

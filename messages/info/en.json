@@ -133,7 +133,7 @@
     "browserTitle": "What stays in your browser",
     "browser1": "Your cart (items and quantities) is kept in your browser. An attempt number is also kept there until you pay or close the tab; it is recorded with the order. A cookie remembers the language of the site.",
     "browser2": "We use no audience measurement tool and no targeted advertising. Every page loads a technical payment file from CreditGuard, so that company can see the IP address of your connection.",
-    "browser3": "When the shop offers PayPal, the payment step also loads a file from PayPal: that company can then see the IP address of your connection and use its own cookies, even if you pay by card.",
+    "browser3": "If you choose PayPal at the payment step, the page also loads a file from PayPal: that company can then see the IP address of your connection and use its own cookies.",
     "whatsappTitle": "WhatsApp",
     "whatsapp1": "The WhatsApp button opens a conversation with us. We only receive your number and your messages through WhatsApp if you write to us.",
     "whatsapp2": "We use them to answer you, and to prepare your order if you order that way. Your messages stay in WhatsApp: the site does not record them.",

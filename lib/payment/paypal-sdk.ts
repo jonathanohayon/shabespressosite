@@ -16,7 +16,7 @@ const SDK_LOCALE: Record<Locale, string> = { fr: "fr_FR", en: "en_US", he: "he_I
 
 let loading: Promise<PayPalSdk> | null = null;
 
-/** Called at the payment step only, so PayPal sees nobody who is just looking around. */
+/** Called once the buyer chose PayPal, so PayPal sees nobody else. */
 export function loadPayPal(clientId: string, locale: Locale): Promise<PayPalSdk> {
   loading ??= new Promise<PayPalSdk>((resolve, reject) => {
     const script = document.createElement("script");

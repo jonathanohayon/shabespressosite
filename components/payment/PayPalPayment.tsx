@@ -3,25 +3,31 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { WHATSAPP_URL } from "@/components/info/contact";
+import Choice from "./Choice";
 import { pickLocale } from "@/config/locales";
 import { useRouter } from "@/lib/navigation";
 import { checkoutAttemptId, type Refusal } from "@/lib/payment/checkout-client";
 import { capturePayPal, createPayPalOrder, openPayment, rememberOpenPayment, type OpenPayment } from "@/lib/payment/paypal-client";
 import { loadPayPal } from "@/lib/payment/paypal-sdk";
 
+export type Means = "card" | "paypal";
+
 type Props = {
   clientId: string;
   /** The body of a payment request, without the attempt id. null = nothing that can be sold. */
   request: object | null;
   onRefused: (refusal: Refusal) => void;
-  /** The card payment, shown below unless a PayPal payment may have gone through. */
+  means: Means;
+  onMeans: (means: Means) => void;
+  /** The card payment. Hidden, never removed, when PayPal is chosen: coming back would make another order. */
   children: React.ReactNode;
 };
 
 type Notice = "cancelled" | "declined" | "failed";
 
-export default function PayPalPayment({ clientId, request, onRefused, children }: Props) {
+export default function PayPalPayment({ clientId, request, onRefused, means, onMeans, children }: Props) {
   const t = useTranslations("Payment.paypal");
+  const tp = useTranslations("Payment");
   const locale = pickLocale(useLocale());
   const router = useRouter();
   const target = useRef<HTMLDivElement>(null);
@@ -32,6 +38,9 @@ export default function PayPalPayment({ clientId, request, onRefused, children }
   const [checking, setChecking] = useState(false);
   /** Reloaded on an unclear payment: no button until its end is known. */
   const [resumed, setResumed] = useState(open !== null);
+  /** PayPal's file is loaded for a buyer who chose PayPal, and its button is then kept. */
+  const [asked, setAsked] = useState(means === "paypal");
+  if (means === "paypal" && !asked) setAsked(true);
   const latest = useRef({ request, onRefused });
   const created = useRef<OpenPayment | null>(null);
 
@@ -43,6 +52,7 @@ export default function PayPalPayment({ clientId, request, onRefused, children }
   async function capture(payment: OpenPayment): Promise<boolean> {
     rememberOpenPayment(payment);
     setNotice(null);
+    onMeans("paypal"); // after a reload the card is selected: the answer shows under PayPal
     setOpen(payment);
     setChecking(true);
     const { state } = await capturePayPal(payment.paypalOrderId);
@@ -66,7 +76,7 @@ export default function PayPalPayment({ clientId, request, onRefused, children }
   });
 
   useEffect(() => {
-    if (resumed) return;
+    if (resumed || !asked) return;
     let gone = false;
     let close = () => {};
     loadPayPal(clientId, locale)
@@ -107,7 +117,7 @@ export default function PayPalPayment({ clientId, request, onRefused, children }
       gone = true;
       close();
     };
-  }, [clientId, locale, resumed]);
+  }, [clientId, locale, resumed, asked]);
 
   return (
     <>
@@ -136,18 +146,21 @@ export default function PayPalPayment({ clientId, request, onRefused, children }
           )}
         </div>
       )}
-      {button !== "absent" && (
-        // Hidden, not removed: after a refusal PayPal goes on in the same window.
-        <section aria-label="PayPal" className={open ? "hidden" : "mb-6 mt-4"}>
-          {/* PayPal's own pages are light: its button is drawn for a light ground. */}
-          <div ref={target} className="min-h-12" />
-          <p role="status" className="mt-3 text-sm empty:hidden">{notice && t(notice)}</p>
-          <p className="mt-6 flex items-center gap-4 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
-            {t("orCard")}
-          </p>
-        </section>
+      {!open && (
+        <fieldset className="mb-5 mt-4 space-y-3">
+          <legend className="sr-only">{tp("methods")}</legend>
+          <Choice name="payment-means" checked={means === "card"} onSelect={() => onMeans("card")} title={tp("card")} />
+          <Choice name="payment-means" checked={means === "paypal"} onSelect={() => onMeans("paypal")} title="PayPal" />
+        </fieldset>
       )}
-      {!open && children}
+      {/* Hidden, not removed: after a refusal PayPal goes on in the same window. */}
+      <section aria-label="PayPal" hidden={open !== null || means !== "paypal"}>
+        {button === "loading" && <p role="status" className="text-sm text-muted">{t("loading")}</p>}
+        {button === "absent" && <p role="alert">{t("absent")}</p>}
+        <div ref={target} />
+        <p role="status" className="mt-3 text-sm empty:hidden">{notice && t(notice)}</p>
+      </section>
+      {!resumed && <div hidden={open !== null || means !== "card"}>{children}</div>}
     </>
   );
 }

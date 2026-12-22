@@ -27,7 +27,8 @@
       "message": "Bonjour, je souhaite commander :"
     },
     "paypal": {
-      "orCard": "ou par carte",
+      "loading": "Chargement de PayPal…",
+      "absent": "PayPal n’est pas disponible pour le moment. Rien n’a été débité. Vous pouvez payer par carte.",
       "cancelled": "Paiement PayPal annulé. Rien n’a été débité.",
       "declined": "PayPal a refusé ce paiement. Rien n’a été débité. Choisissez un autre moyen dans PayPal, ou payez par carte.",
       "failed": "Le paiement PayPal n’a pas abouti. Rien n’a été débité.",

@@ -133,7 +133,7 @@
     "browserTitle": "Ce qui reste dans votre navigateur",
     "browser1": "Votre panier (articles et quantités) est gardé dans votre navigateur. Un numéro de tentative y est aussi gardé jusqu'au paiement ou à la fermeture de l'onglet ; il est enregistré avec la commande. Un cookie retient la langue du site.",
     "browser2": "Nous n'utilisons ni outil de mesure d'audience ni publicité ciblée. Chaque page charge un fichier technique de paiement depuis CreditGuard : cette société peut donc voir l'adresse IP de votre connexion.",
-    "browser3": "Quand la boutique propose PayPal, l'étape du paiement charge aussi un fichier de PayPal : cette société peut alors voir l'adresse IP de votre connexion et utiliser ses propres cookies, même si vous payez par carte.",
+    "browser3": "Si vous choisissez PayPal à l'étape du paiement, la page charge aussi un fichier de PayPal : cette société peut alors voir l'adresse IP de votre connexion et utiliser ses propres cookies.",
     "whatsappTitle": "WhatsApp",
     "whatsapp1": "Le bouton WhatsApp ouvre une conversation avec nous. Nous ne recevons votre numéro et vos messages par WhatsApp que si vous nous écrivez.",
     "whatsapp2": "Nous nous en servons pour vous répondre et pour préparer votre commande si vous commandez ainsi. Vos messages restent dans WhatsApp : le site ne les enregistre pas.",
