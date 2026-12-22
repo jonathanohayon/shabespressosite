@@ -94,5 +94,16 @@
     "intro": "Each certificate covers the machine itself, under the conditions it states.",
     "badatzRead": "The document, in Hebrew, explains how to use the machine on Shabbat according to different customs. Please read it in full.",
     "open": "Open the certificate (PDF, in Hebrew)"
+  },
+  "PickupPoint": {
+    "title": "Pickup points",
+    "metaTitle": "Pickup points | Shabespresso",
+    "metaDescription": "Where to collect your Shabespresso order: addresses and opening hours.",
+    "intro": "Pickup is free. Choose your city in the cart.",
+    "address": "Address",
+    "hours": "Hours",
+    "contact": "Contact",
+    "phone": "Phone",
+    "instructions": "Instructions"
   }
 }

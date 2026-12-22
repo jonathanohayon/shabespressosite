@@ -94,5 +94,16 @@
     "intro": "Chaque certificat porte sur la machine elle-même, dans les conditions qu'il indique.",
     "badatzRead": "Le document, en hébreu, précise la manière d'utiliser la machine pendant Shabbat selon les coutumes. Lisez-le en entier.",
     "open": "Ouvrir le certificat (PDF, en hébreu)"
+  },
+  "PickupPoint": {
+    "title": "Points de retrait",
+    "metaTitle": "Points de retrait | Shabespresso",
+    "metaDescription": "Où retirer votre commande Shabespresso : adresses et horaires.",
+    "intro": "Le retrait est gratuit. Choisissez votre ville dans le panier.",
+    "address": "Adresse",
+    "hours": "Horaires",
+    "contact": "Contact",
+    "phone": "Téléphone",
+    "instructions": "Consignes"
   }
 }

@@ -6,7 +6,7 @@ const LEGACY: [source: string, destination: string][] = [
   ["/product-page/soprano-shabespresso", "/products/soprano-shabespresso"],
   ["/product-page/shabespresso-tenor", "/products/tenor-shabespresso"],
   ["/product-page/platinium-shabespresso", "/products/baryton-shabespresso"],
-  ["/our-shops", "/shipping-returns"],
+  ["/our-shops", "/pickup-points"],
   ["/kosher-certificate", "/certificates"],
   ["/terms", "/shipping-returns"],
   ["/category/:name*", "/products"],
