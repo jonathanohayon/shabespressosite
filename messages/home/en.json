@@ -20,8 +20,7 @@
       "title": "How it works on Shabbat",
       "water": { "title": "Prepare the hot water before Shabbat", "text": "Heat it before candle lighting and keep it hot." },
       "coffee": { "title": "Add the water and coffee", "text": "Put the coffee in place, then pour the hot water into the machine." },
-      "press": { "title": "Press by hand", "text": "The espresso runs into the cup, with nothing to switch on." },
-      "rabbi": "For use on Shabbat, follow your own rabbi’s ruling."
+      "press": { "title": "Press by hand", "text": "The espresso runs into the cup, with nothing to switch on." }
     },
     "machines": {
       "title": "Three machines, three ways to use them",
