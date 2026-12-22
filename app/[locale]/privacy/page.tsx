@@ -21,7 +21,7 @@ const SECTIONS = [
   { title: "cardTitle", texts: ["card1"] },
   { title: "browserTitle", texts: ["browser1", "browser2"] },
   { title: "whatsappTitle", texts: ["whatsapp1", "whatsapp2"] },
-  { title: "keepTitle", texts: ["keep1", "keep2", "keep3", "keep4"] },
+  { title: "keepTitle", texts: ["keep1", "keep2", "keep3"] },
   { title: "emailsTitle", texts: ["emails1"] },
   { title: "rightsTitle", texts: ["rights1"] },
 ] as const;
