@@ -17,7 +17,20 @@ import { forgetAfter } from "./store";
 /** Any fixed number no other lock uses, the same in every container. */
 const REPORT_LOCK = 7_422_104;
 
-type Row = { id: string; total_agorot: number; created_at: Date; customer: Customer; erased_at: Date };
+type Row = {
+  /** Another order of the same buyer attempt, which is paid. */
+  twin_id: string | null;
+  twin_with: "hyp" | "paypal" | null;
+  has_paypal: boolean;
+  id: string; total_agorot: number; created_at: Date; customer: Customer; erased_at: Date;
+};
+
+const MEANS = { hyp: "par carte", paypal: "avec PayPal" };
+
+function remark({ twin_id, twin_with, has_paypal }: Pick<Row, "twin_id" | "twin_with" | "has_paypal">): string {
+  if (twin_id) return `Même tentative d’achat que ${twin_id}, payée ${MEANS[twin_with ?? "hyp"]}`;
+  return has_paypal ? "Page PayPal ouverte : regardez aussi dans PayPal" : "";
+}
 
 /** Off unless switched on: an order that looks unpaid may have been paid. */
 export const erasesUnpaidCustomers = () => process.env.DELETE_UNPAID_CUSTOMERS === "on";
@@ -33,14 +46,15 @@ function render(orders: Row[]) {
   const cell = (text: string) =>
     `<td style="padding:8px 12px 8px 0;border-bottom:1px solid #e6ddd3;">${escape(text)}</td>`;
   const erases = erasesUnpaidCustomers();
-  const headings = ["Commande", "Montant", "Heure", "Acheteur", ...(erases ? ["Coordonnées effacées le"] : [])];
+  const headings = ["Commande", "Montant", "Heure", "Acheteur", "Remarque", ...(erases ? ["Coordonnées effacées le"] : [])];
   const rows = orders.map(
-    ({ id, total_agorot, created_at, customer, erased_at }) =>
+    ({ id, total_agorot, created_at, customer, erased_at, ...payments }) =>
       `<tr>${[
         id,
         money(total_agorot / 100),
         WHEN.format(created_at),
         `${customer.firstName} ${customer.lastName}`,
+        remark(payments),
         ...(erases ? [DAY.format(erased_at)] : []),
       ]
         .map(cell)
@@ -86,7 +100,11 @@ export async function reportUnconfirmed(): Promise<void> {
     if (sentToday) return;
 
     const { rows: orders } = await client.query<Row>(
-      `SELECT id, total_agorot, created_at, customer, ${forgetAfter("now()")} AS erased_at FROM orders
+      `SELECT id, total_agorot, created_at, customer, ${forgetAfter("now()")} AS erased_at,
+              paypal_order_id IS NOT NULL AS has_paypal, twin_id, twin_with
+         FROM orders LEFT JOIN LATERAL (
+           SELECT paid.id AS twin_id, COALESCE(paid.paid_with, 'hyp') AS twin_with FROM orders AS paid
+            WHERE paid.attempt_id = orders.attempt_id AND paid.status = 'paid' LIMIT 1) AS twin ON true
         WHERE status = 'created' AND reported_at IS NULL AND customer IS NOT NULL
           AND created_at < now() - interval '2 hours'
           AND created_at > now() - interval '60 days'

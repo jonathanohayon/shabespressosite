@@ -34,7 +34,7 @@ npm run dev        # http://localhost:3000
 The pages work without any variable. Payment needs the variables below, in a
 `.env.local` file, which git ignores.
 
-> **Warning:** there is no sandbox mode in this code. With real keys, a local
+> **Warning:** only PayPal has a sandbox mode in this code. With real keys, a local
 > checkout takes a real payment and issues a real tax invoice.
 
 ## Checks
@@ -56,6 +56,7 @@ NEXT_PUBLIC_BASE_URL=http://localhost:3000 npx next build
 | `EMAIL_FROM` | Sender of the e-mails | Falls back to Resend's test sender |
 | `ORDER_COPY_EMAIL` | The shop's copy of each order, until an address is saved in the admin settings | The shop gets no copy, and no list of unconfirmed orders |
 | `DELETE_UNPAID_CUSTOMERS` | `on` deletes the customer details of unpaid orders after 30 days, once the shop has been sent them in a list, and after 60 days in any case | Nothing is deleted |
+| `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_ENV` (`sandbox` or `live`) | PayPal | PayPal is not offered |
 | `NEXT_PUBLIC_BASE_URL` | Return links after payment, SEO links | Falls back to Railway's own domain |
 | `EMAIL_ASSETS_BASE_URL` | Logo in e-mails | Falls back to the site address |
 | `DATABASE_URL` | Checkout and admin | No payment link is given, admin sign-in is refused; the pages work |

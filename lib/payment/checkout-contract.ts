@@ -41,11 +41,16 @@ export type CreatePaymentReply = {
   currency: "ILS";
 };
 
+/** `POST /api/paypal/create-order`, with the body of a card payment. */
+export type CreatePayPalReply = Omit<CreatePaymentReply, "url"> & { paypalOrderId: string };
+
 export type CreatePaymentError =
   /** 400 */
   | { error: "invalid_request" | "invalid_items" | "invalid_shipping" | "invalid_customer" }
   /** 409: reload `GET /api/catalog` and show the new total before paying. */
   | { error: "price_changed"; amount: WholeShekels }
+  /** 409: an order of this attempt is paid. Forget the attempt; the next purchase is another one. */
+  | { error: "already_paid"; orderId: string }
   /** 409: these machines are off sale. */
   | { error: "unavailable"; productIds: string[] }
   /** 502 */

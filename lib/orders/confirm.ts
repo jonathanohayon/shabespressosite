@@ -1,6 +1,6 @@
 /**
  * The single definition of "this order is paid". Everything it trusts comes from
- * our own table and from Hyp's signature, never from the browser.
+ * our own table and from the provider, never from the browser.
  */
 import "server-only";
 
@@ -10,7 +10,7 @@ import { verifyRedirect } from "@/lib/hyp";
 import { toAgorot } from "@/lib/payment/order";
 import { parseRedirect } from "@/lib/payment/redirect";
 import { fulfil } from "./fulfil";
-import { claimPaid, findOrder, markFailed, saveOutcome } from "./store";
+import { claimPaid, findOrder, markFailed, saveOutcome, type Payment, type StoredOrder } from "./store";
 
 export type PaymentError =
   | "invalid_request"
@@ -19,18 +19,18 @@ export type PaymentError =
   | "payment_not_verified"
   | "verification_unavailable";
 
-export type ConfirmResult =
-  | {
-      ok: true;
-      orderId: string;
-      /** Its name in the buyer's language. */
-      pickupCity: string | null;
-      /** The `id` of its pickup point. */
-      pickupCityId: string | null;
-      invoice: DeliveryStatus;
-      email: DeliveryStatus;
-    }
-  | { ok: false; error: PaymentError };
+export type Paid = {
+  ok: true;
+  orderId: string;
+  /** Its name in the buyer's language. */
+  pickupCity: string | null;
+  /** The `id` of its pickup point. */
+  pickupCityId: string | null;
+  invoice: DeliveryStatus;
+  email: DeliveryStatus;
+};
+
+export type ConfirmResult = Paid | { ok: false; error: PaymentError };
 
 /** Authorised, not charged: neither paid nor refused. */
 const HELD = new Set(["700", "800"]);
@@ -45,7 +45,7 @@ export async function confirmOrder(query: unknown): Promise<ConfirmResult> {
   if (!order || redirect.amountAgorot !== toAgorot(order.total)) {
     return { ok: false, error: "invalid_order" };
   }
-  const { id: orderId, shipping } = order;
+  const { id: orderId } = order;
 
   // VERIFY only says the redirect is authentic, so the code counts too.
   const refused = /^[1-9]\d{0,3}$/.test(redirect.ccode) && !HELD.has(redirect.ccode);
@@ -64,24 +64,34 @@ export async function confirmOrder(query: unknown): Promise<ConfirmResult> {
     return { ok: false, error: "payment_not_completed" };
   }
   if (!authentic) return { ok: false, error: "payment_not_verified" };
+  return (await markPaid(order, { with: "hyp", id: redirect.id })) ?? { ok: false, error: "payment_not_verified" };
+}
+
+/**
+ * For a payment its provider has just vouched for, whichever it is: one caller
+ * sends the documents. null = this payment already paid another order.
+ */
+export async function markPaid(order: StoredOrder, payment: Payment): Promise<Paid | null> {
+  const { id: orderId, shipping, customer } = order;
   const pickupCityId = shipping.method === "pickup" ? shipping.pickupCity : null;
   const pickupCity = pickupCityId === null ? null : await pickupCityName(pickupCityId, order.locale);
+  const paid = { ok: true, orderId, pickupCity, pickupCityId } as const;
 
-  const claim = await claimPaid(orderId, redirect.id);
+  const claim = await claimPaid(orderId, payment);
   if (claim === "used") {
-    console.error("[order] this Hyp transaction already paid another order", { orderId });
-    return { ok: false, error: "payment_not_verified" };
+    console.error("[order] this payment already paid another order", { orderId, with: payment.with });
+    return null;
   }
-  if (claim === "already") {
+  if (claim === "second") console.error("[order] paid twice, one payment is to be refunded", { orderId, with: payment.with });
+  if (claim !== "claimed") {
     const { invoice, email } = (await findOrder(orderId)) ?? order;
-    return { ok: true, orderId, pickupCity, pickupCityId, invoice, email };
+    return { ...paid, invoice, email };
   }
-  const { customer } = order;
   if (!customer) {
     // Paid through a link more than 30 days old. The invoice must be made by hand.
     console.error("[order] paid after its customer was deleted", { orderId });
     await Promise.all([saveOutcome(orderId, "invoice", "failed"), saveOutcome(orderId, "email", "failed")]);
-    return { ok: true, orderId, pickupCity, pickupCityId, invoice: "failed", email: "failed" };
+    return { ...paid, invoice: "failed", email: "failed" };
   }
-  return { ok: true, orderId, pickupCity, pickupCityId, ...(await fulfil({ ...order, customer })) };
+  return { ...paid, ...(await fulfil({ ...order, customer, paidWith: payment.with })) };
 }

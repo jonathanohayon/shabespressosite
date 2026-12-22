@@ -146,4 +146,20 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
     id: "010-refund-doubted",
     sql: `ALTER TABLE orders ADD COLUMN refund_doubted boolean NOT NULL DEFAULT false;`,
   },
+  {
+    // `paid_with` is null on orders paid before PayPal: those are Hyp's.
+    // `second_*`: another payment for an order already paid. One is to give back.
+    id: "011-paypal",
+    sql: `
+      ALTER TABLE orders
+        ADD COLUMN paid_with text CHECK (paid_with IN ('hyp', 'paypal')),
+        ADD COLUMN paypal_order_id text UNIQUE,
+        ADD COLUMN paypal_capture_id text UNIQUE,
+        ADD COLUMN second_with text CHECK (second_with IN ('hyp', 'paypal')),
+        ADD COLUMN second_id text,
+        ADD CHECK ((second_with IS NULL) = (second_id IS NULL)),
+        ADD CHECK (second_with IS NULL OR status = 'paid');
+      CREATE INDEX orders_attempt ON orders (attempt_id);
+    `,
+  },
 ];

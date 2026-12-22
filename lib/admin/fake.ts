@@ -37,7 +37,7 @@ const REFUND_ENDS: Record<string, "refused" | "refunded" | "unknown"> = {
   SBFAKE0016: "unknown",
 };
 
-/** 4 unpaid, 6 cancelled, 9 unpaid and its buyer deleted, 11 refunded, 12 refund unknown, 17 nothing sent. */
+/** 4 unpaid, 6 cancelled, 9 unpaid and its buyer deleted, 11 refunded, 12 refund unknown, 17 nothing sent, 20 PayPal, 22 paid twice. */
 function sampleOrders(now: Date): OrderDetail[] {
   return Array.from({ length: 60 }, (_, i): OrderDetail => {
     const product = products[i % products.length];
@@ -60,7 +60,9 @@ function sampleOrders(now: Date): OrderDetail[] {
       refund: i === 11 ? "refunded" : i === 12 ? "unknown" : "none",
       refundedAt: i === 11 ? createdAt : null,
       refundHow: i === 11 ? "cancelled" : null,
-      transactionId: paid ? String(400_000_000 + i) : null,
+      paidWith: !paid ? null : i === 20 || i === 22 ? "paypal" : "hyp",
+      transactionId: !paid ? null : i === 20 || i === 22 ? `FAKEPAYPAL${i}` : String(400_000_000 + i),
+      secondPayment: i === 22 ? { with: "hyp", transactionId: "400000999" } : null,
       refundTransactionId: null,
       customerName: i === 9 ? null : `Test Buyer ${i + 1}`,
       total: subtotal + shippingCost,
@@ -153,6 +155,7 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
     async listOrders({ status, needsAttention, refunded, cursor } = {}) {
       const open = (o: OrderDetail) =>
         o.refund === "unknown" ||
+        (o.secondPayment !== null && !o.cancelledAt) ||
         (!o.cancelledAt && o.refund !== "refunded" &&
           [o.invoice, o.email].some((s) => s === "failed" || s === "unknown"));
       const found = orders.filter(
@@ -195,12 +198,19 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       if (!/^[1-9]\d{3,14}$/.test(transactionId)) return { ok: false, error: "invalid_transaction" };
       const order = orders.find((o) => o.id === orderId);
       if (!order) return { ok: false, error: "not_found" };
-      if (order.status === "paid") return { ok: false, error: "already_paid" };
-      if (sendDocuments && !order.customer) return { ok: false, error: "invalid_request" };
+      if (order.status === "paid" && (order.paidWith !== "paypal" || order.secondPayment)) {
+        return { ok: false, error: "already_paid" };
+      }
+      if (order.status !== "paid" && sendDocuments && !order.customer) return { ok: false, error: "invalid_request" };
       if (orders.some((o) => o.transactionId === transactionId)) return { ok: false, error: "transaction_used" };
+      if (order.status === "paid") {
+        order.secondPayment = { with: "hyp", transactionId };
+        record<object>(`order:${orderId}`, { paidTwice: false }, { paidTwice: "hyp" });
+        return { ok: true, invoice: order.invoice, email: order.email, paidTwice: true };
+      }
       const sent = sendDocuments ? "sent" : "skipped";
       Object.assign(order, {
-        status: "paid", paidAt: clock().toISOString(), transactionId, invoice: sent, email: sent,
+        status: "paid", paidAt: clock().toISOString(), paidWith: "hyp", transactionId, invoice: sent, email: sent,
       } satisfies Partial<OrderDetail>);
       record(`order:${orderId}`, { paid: false }, { paid: true });
       return { ok: true, invoice: sent, email: sent };
@@ -209,6 +219,8 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       const order = orders.find((o) => o.id === orderId);
       if (!order) return { ok: false, error: "not_found" };
       if (order.status !== "paid") return { ok: false, error: "not_paid" };
+      if (order.secondPayment) return { ok: false, error: "paid_twice" };
+      if (order.paidWith === "paypal") return { ok: false, error: "refund_in_paypal" };
       if (order.refund === "refunded") return { ok: false, error: "already_refunded" };
       if (order.refund === "unknown") return { ok: false, error: "unknown" };
       if (amount !== order.total) return { ok: false, error: "amount_mismatch" };

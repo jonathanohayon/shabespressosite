@@ -7,6 +7,8 @@ import "server-only";
 
 import { cache } from "react";
 import type { Locale } from "@/config/locales";
+import { ONLINE_PAYMENT_OPEN } from "@/config/payment";
+import { paypalClientId } from "@/lib/paypal";
 import { baseShop, sellableProducts, toPublicCatalog, type Shop } from "./base";
 import { loadShop } from "./store";
 import type { PickupPoint, PublicCatalog, SellableProduct } from "./types";
@@ -40,7 +42,7 @@ export async function getSellableProduct(
 }
 
 export async function getPublicCatalog(now = new Date()): Promise<PublicCatalog> {
-  return toPublicCatalog(await shopForPages(), now);
+  return { ...toPublicCatalog(await shopForPages(), now), paypalClientId: ONLINE_PAYMENT_OPEN ? paypalClientId() : null };
 }
 
 /** What an order is priced from. Throws when the database is down. */

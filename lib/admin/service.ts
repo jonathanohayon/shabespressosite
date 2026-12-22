@@ -48,7 +48,9 @@ const toDetail = (order: Found): OrderDetail => ({
   shippingCost: order.shipping.cost,
   pickupCity: order.shipping.method === "pickup" ? order.shipping.pickupCity : null,
   customer: order.customer,
+  paidWith: order.paidWith ?? null,
   transactionId: order.transactionId,
+  secondPayment: order.secondPayment && { with: order.secondPayment.with, transactionId: order.secondPayment.id },
   refundTransactionId: order.refundTransactionId,
 });
 

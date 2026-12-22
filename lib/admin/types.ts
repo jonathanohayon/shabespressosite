@@ -143,6 +143,8 @@ export type OrderSummary = {
   email: DeliveryStatus;
 };
 
+export type PaidWith = "hyp" | "paypal";
+
 export type OrderDetail = OrderSummary & {
   items: { productId: string; name: string; unitPrice: WholeShekels; quantity: number }[];
   subtotal: WholeShekels;
@@ -151,8 +153,12 @@ export type OrderDetail = OrderSummary & {
   pickupCity: string | null;
   /** null like `customerName`. */
   customer: Customer | null;
-  /** Hyp's number of the payment; null while the order is not paid. */
+  /** null while the order is not paid. */
+  paidWith: PaidWith | null;
+  /** Hyp's or PayPal's number of the payment; null while the order is not paid. */
   transactionId: string | null;
+  /** The buyer paid this order twice: the owner gives one payment back, by hand. */
+  secondPayment: { with: PaidWith; transactionId: string } | null;
   /** Hyp's number of the refund, when it made a second transaction. */
   refundTransactionId: string | null;
 };
@@ -160,7 +166,7 @@ export type OrderDetail = OrderSummary & {
 export type OrderQuery = {
   status?: OrderStatus;
   /**
-   * Orders whose refund is unknown, and paid ones, neither cancelled nor
+   * Orders whose refund is unknown, orders paid twice, and paid ones, neither cancelled nor
    * refunded, whose invoice or e-mail is failed or unknown.
    */
   needsAttention?: boolean;
@@ -204,7 +210,8 @@ export type RecordPaymentRequest = {
 };
 
 export type RecordPaymentResult =
-  | { ok: true; invoice: DeliveryStatus; email: DeliveryStatus }
+  /** `paidTwice`: PayPal had paid it already. Nothing was sent; both payments are kept. */
+  | { ok: true; invoice: DeliveryStatus; email: DeliveryStatus; paidTwice?: true }
   | {
       ok: false;
       error:
@@ -235,6 +242,10 @@ export type RefundResult =
         | "in_progress"
         | "amount_mismatch"
         | "no_transaction"
+        /** Paid by PayPal: refunded there. */
+        | "refund_in_paypal"
+        /** Which of the two payments to give back is the owner's choice. */
+        | "paid_twice"
         | "unknown";
     }
   /** `code`: Hyp's own number, to quote to its support. */

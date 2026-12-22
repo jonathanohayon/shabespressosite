@@ -40,6 +40,10 @@ export function refundMessage(status: number, data: RefundResult | null): { tone
       return bad("Le montant affiché n’est plus le bon. Rien n’a été remboursé. Rechargez la page.");
     case "no_transaction":
       return bad("Le site n’a pas le numéro de transaction de cette commande. Rien n’a été remboursé : faites-le dans Hyp.");
+    case "refund_in_paypal":
+      return bad("Cette commande a été payée avec PayPal. Rien n’a été remboursé : faites-le dans PayPal.");
+    case "paid_twice":
+      return bad("Cette commande a été payée deux fois. Rien n’a été remboursé : rendez un seul des deux paiements, dans Hyp ou dans PayPal.");
     case "not_paid":
     case "not_found":
       return bad("Cette commande ne peut pas être remboursée ici. Rien n’a été remboursé.");
