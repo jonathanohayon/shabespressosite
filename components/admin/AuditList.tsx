@@ -13,6 +13,7 @@ const FIELDS: Record<string, string> = {
   banner: "Bandeau",
   tipsEmail: "E-mail de conseils",
   reviewEmail: "E-mail de demande d’avis",
+  cancelled: "Annulée",
 };
 
 function describe(entry: AuditEntry, value: unknown): string {
@@ -29,6 +30,7 @@ function describe(entry: AuditEntry, value: unknown): string {
       return `${formatMoney(sale.price)}${from}${to}`;
     }
     case "available":
+    case "cancelled":
       return value ? "oui" : "non";
     case "delivery": {
       const fees = value as ShopSettings["delivery"];
@@ -63,7 +65,8 @@ export default function AuditList({ entries }: { entries: AuditEntry[] }) {
               <span className="text-muted">{formatInstant(entry.at)}</span>
               <span>
                 <strong className="font-semibold">
-                  {products.find((p) => `product:${p.id}` === entry.subject)?.name ?? "Réglages"}
+                  {products.find((p) => `product:${p.id}` === entry.subject)?.name ??
+                    (entry.subject.startsWith("order:") ? `Commande ${entry.subject.slice(6)}` : "Réglages")}
                 </strong>
                 , {(FIELDS[entry.field] ?? entry.field).toLowerCase()} : {describe(entry, entry.oldValue)}{" "}
                 <span aria-label="devient">→</span> {describe(entry, entry.newValue)}

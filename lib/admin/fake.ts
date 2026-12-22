@@ -48,6 +48,7 @@ function sampleOrders(now: Date): OrderDetail[] {
       status,
       createdAt,
       paidAt: paid ? createdAt : null,
+      cancelledAt: i === 6 ? createdAt : null,
       customerName: `Test Buyer ${i + 1}`,
       total: subtotal + shippingCost,
       method: pickup ? "pickup" : "home",
@@ -73,8 +74,8 @@ function sampleOrders(now: Date): OrderDetail[] {
 }
 
 function toSummary(order: OrderDetail): OrderSummary {
-  const { id, status, createdAt, paidAt, customerName, total, method, country, locale, invoice, email } = order;
-  return { id, status, createdAt, paidAt, customerName, total, method, country, locale, invoice, email };
+  const { id, status, createdAt, paidAt, cancelledAt, customerName, total, method, country, locale, invoice, email } = order;
+  return { id, status, createdAt, paidAt, cancelledAt, customerName, total, method, country, locale, invoice, email };
 }
 
 /** Every made-up order is an attempt of its own. */
@@ -84,7 +85,7 @@ function statsOf(all: OrderDetail[], days: Days): Stats {
     .filter(({ day }) => day >= days.from && day <= days.to);
   const count = (status: string) => started.filter((o) => o.status === status).length;
   return computeStats(
-    all.flatMap((o) => (o.paidAt ? [{ ...o, day: dayOf(o.paidAt) }] : [])),
+    all.flatMap((o) => (o.paidAt && !o.cancelledAt ? [{ ...o, day: dayOf(o.paidAt) }] : [])),
     { paid: count("paid"), failed: count("failed"), notConfirmed: count("created") },
     days,
   );
@@ -132,7 +133,7 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
     },
     async listOrders({ status, needsAttention, cursor } = {}) {
       const open = (o: OrderDetail) =>
-        [o.invoice, o.email].some((s) => s === "failed" || s === "unknown");
+        !o.cancelledAt && [o.invoice, o.email].some((s) => s === "failed" || s === "unknown");
       const found = orders.filter(
         (o) => (!status || o.status === status) && (!needsAttention || open(o)),
       );
@@ -149,6 +150,7 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       const order = orders.find((o) => o.id === orderId);
       if (!order) return { ok: false, error: "not_found" };
       if (order.status !== "paid") return { ok: false, error: "not_paid" };
+      if (order.cancelledAt) return { ok: false, error: "not_retryable" };
       if (order[what] === "unknown" && confirmedNotSent !== true) {
         return { ok: false, error: "confirmation_required" };
       }
@@ -158,14 +160,24 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       order[what] = "sent";
       return { ok: true, status: "sent" };
     },
+    async setCancelled(orderId, cancelled) {
+      const order = orders.find((o) => o.id === orderId);
+      if (!order) return { ok: false, error: "not_found" };
+      if (order.status !== "paid") return { ok: false, error: "not_paid" };
+      if ((order.cancelledAt !== null) !== cancelled) {
+        record(`order:${orderId}`, { cancelled: !cancelled }, { cancelled });
+        order.cancelledAt = cancelled ? clock().toISOString() : null;
+      }
+      return { ok: true, cancelledAt: order.cancelledAt };
+    },
     async getStats(range) {
       const days = resolveRange(range, clock());
       return days
         ? { current: statsOf(orders, days), previous: statsOf(orders, previousDays(days)) }
         : null;
     },
-    async listAudit() {
-      return structuredClone(audit.slice(0, 100));
+    async listAudit(subject) {
+      return structuredClone(audit.filter((e) => !subject || e.subject === subject).slice(0, 100));
     },
   };
 }

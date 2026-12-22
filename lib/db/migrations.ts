@@ -110,4 +110,13 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
       );
     `,
   },
+  {
+    // Set by hand in the admin. The order stays paid: only Hyp refunds.
+    id: "008-cancelled-orders",
+    sql: `
+      ALTER TABLE orders
+        ADD COLUMN cancelled_at timestamptz,
+        ADD CHECK (cancelled_at IS NULL OR status = 'paid');
+    `,
+  },
 ];

@@ -3,7 +3,7 @@ import "server-only";
 
 import { send } from "@/lib/orders/fulfil";
 import { countAttempts, paidOrders } from "@/lib/orders/stats";
-import { claimRetry, findOrder, listOrders } from "@/lib/orders/store";
+import { claimRetry, findOrder, listOrders, setCancelled } from "@/lib/orders/store";
 import { overrideOf } from "@/lib/catalog/base";
 import { listHistory, loadShop, saveOverride, saveSettings } from "@/lib/catalog/store";
 import { products } from "@/lib/products";
@@ -22,6 +22,7 @@ const toSummary = (order: Found): OrderSummary => ({
   status: order.status,
   createdAt: order.createdAt.toISOString(),
   paidAt: order.paidAt?.toISOString() ?? null,
+  cancelledAt: order.cancelledAt?.toISOString() ?? null,
   customerName: order.customer && `${order.customer.firstName} ${order.customer.lastName}`,
   total: order.total,
   method: order.shipping.method,
@@ -62,6 +63,12 @@ export const adminService: AdminService = {
     const claim = await claimRetry(orderId, what, confirmedNotSent === true);
     return claim.ok ? { ok: true, status: await send(claim.order, what) } : claim;
   },
+  async setCancelled(orderId, cancelled) {
+    const result = await setCancelled(orderId, cancelled);
+    return result.ok
+      ? { ok: true, cancelledAt: result.cancelledAt?.toISOString() ?? null }
+      : result;
+  },
   async listProducts() {
     const shop = await loadShop();
     return products.map((base) => toAdminProduct(base, overrideOf(shop, base.id), new Date()));
@@ -80,7 +87,7 @@ export const adminService: AdminService = {
     const errors = await saveSettings(settings);
     return errors.length ? { ok: false, errors } : { ok: true, value: settings };
   },
-  listAudit: () => listHistory(HISTORY_SIZE),
+  listAudit: (subject) => listHistory(HISTORY_SIZE, subject),
   async getStats(range) {
     const days = resolveRange(range);
     if (!days) return null;
