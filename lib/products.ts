@@ -214,8 +214,8 @@ export const products: Product[] = [
     price: 1920,
     originalPrice: 2400,
     currency: "ILS",
-    image: "/platinium.jpg",
-    images: ["/platinium.jpg"],
+    image: "/baryton.jpg",
+    images: ["/baryton.jpg"],
     features: {
       fr: [
         "Levier manuel de 51 mm, pour contrôler l'extraction",

@@ -7,7 +7,8 @@ import CountrySelect from "@/components/CountrySelect";
 import HypPayIframe from "@/components/HypPayIframe";
 import Price from "@/components/Price";
 import { PICKUP_CITIES, homeDeliveryCost, type PickupCity } from "@/config/shipping";
-import { MAX_QUANTITY, useCart } from "@/context/CartContext";
+import { useCart } from "@/context/CartContext";
+import { MAX_QUANTITY } from "@/lib/cart-storage";
 import { pickupCityLabel } from "@/lib/cities";
 import { Link } from "@/lib/navigation";
 

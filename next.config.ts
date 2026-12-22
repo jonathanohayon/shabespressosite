@@ -33,6 +33,7 @@ const nextConfig: NextConfig = {
         destination: "/:locale/products/baryton-shabespresso",
         permanent: true,
       },
+      { source: "/platinium.jpg", destination: "/baryton.jpg", permanent: true },
     ];
   },
   async headers() {
