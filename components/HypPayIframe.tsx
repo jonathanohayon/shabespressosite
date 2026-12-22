@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { PAYMENT_FRAME_HEIGHT, PAYMENT_FRAME_TIMEOUT_MS } from "@/config/payment-methods";
 import { useCart } from "@/context/CartContext";
 import type { Customer } from "@/lib/hyp";
 import { toCheckoutRequest, type CheckoutShipping } from "@/lib/payment/checkout-client";
@@ -33,9 +34,14 @@ export default function HypPayIframe({ customer, shipping, onQuote }: Props) {
   const { items } = useCart();
   const locale = useLocale();
   const t = useTranslations("Success");
+  const tp = useTranslations("Payment");
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const onQuoteRef = useRef(onQuote);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  /** Raised by "try again": the first asks for a new link, the second reloads the page. */
+  const [linkAttempt, setLinkAttempt] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+  const [frame, setFrame] = useState<{ key: string; state: "loaded" | "slow" } | null>(null);
 
   // A string, so a parent that rebuilds equal objects on every render does not
   // start a new payment. "" = nothing that can be sold.
@@ -45,6 +51,8 @@ export default function HypPayIframe({ customer, shipping, onQuote }: Props) {
   const request = checkout ? JSON.stringify(checkout) : "";
   const current = outcome?.request === request ? outcome : null;
   const url = current && "url" in current ? current.url : null;
+  const frameKey = `${attempt} ${url}`;
+  const frameState = frame?.key === frameKey ? frame.state : "loading";
 
   useEffect(() => {
     onQuoteRef.current = onQuote;
@@ -52,7 +60,17 @@ export default function HypPayIframe({ customer, shipping, onQuote }: Props) {
 
   useEffect(() => {
     iframeRef.current?.setAttribute("allowpaymentrequest", "true");
-  }, [url]);
+  }, [frameKey]);
+
+  // A page from another site never reports a failure: only silence tells.
+  useEffect(() => {
+    if (!url) return;
+    const timer = setTimeout(
+      () => setFrame((f) => (f?.key === frameKey ? f : { key: frameKey, state: "slow" })),
+      PAYMENT_FRAME_TIMEOUT_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [url, frameKey]);
 
   useEffect(() => {
     onQuoteRef.current?.(null);
@@ -87,35 +105,69 @@ export default function HypPayIframe({ customer, shipping, onQuote }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [request]);
+  }, [request, linkAttempt]);
 
-  if (request && !current) {
+  const error = current && "error" in current ? current.error : request ? null : "payInvalid";
+  if (error) {
     return (
-      <div className="w-full h-[720px] rounded-2xl border border-[rgba(196,82,26,0.15)] flex items-center justify-center bg-[#faf7f4]">
-        <p className="text-[#7a5c45] text-sm tracking-widest uppercase animate-pulse">
-          {t("payLoading")}
-        </p>
+      <div role="alert" className="rounded-lg border border-line bg-paper p-6 text-center">
+        <p className="text-danger">{t(error)}</p>
+        {error === "payUnavailable" && (
+          <button
+            type="button"
+            className="btn-secondary mt-5"
+            onClick={() => {
+              setOutcome(null);
+              setLinkAttempt((n) => n + 1);
+            }}
+          >
+            {tp("retry")}
+          </button>
+        )}
       </div>
     );
   }
 
-  if (!url) {
-    return (
-      <p className="text-red-500 text-sm text-center py-6">
-        {t(current && "error" in current ? current.error : "payInvalid")}
-      </p>
-    );
-  }
-
   return (
-    <iframe
-      ref={iframeRef}
-      src={url}
-      title={t("payFrameTitle")}
-      allow="payment"
-      // Hyp's page is about 334px wide and cuts its sides off below that, with no
-      // way to scroll: on a phone the frame takes the full width of the screen.
-      className="h-[720px] w-full bg-white max-sm:mx-[calc(50%-50vw)] max-sm:w-screen max-sm:max-w-none sm:rounded-2xl sm:border sm:border-[rgba(196,82,26,0.15)]"
-    />
+    // Hyp's page is about 334px wide and cuts its sides off below that, with no
+    // way to scroll: on a phone the frame takes the full width of the screen.
+    <div
+      className="relative overflow-hidden bg-surface max-sm:mx-[calc(50%-50vw)] max-sm:w-screen sm:rounded-lg sm:border sm:border-line"
+      style={{ height: PAYMENT_FRAME_HEIGHT }}
+    >
+      {url && (
+        <iframe
+          key={frameKey}
+          ref={iframeRef}
+          src={url}
+          title={t("payFrameTitle")}
+          allow="payment"
+          onLoad={() => setFrame({ key: frameKey, state: "loaded" })}
+          className="h-full w-full"
+        />
+      )}
+      {frameState !== "loaded" && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-surface p-6 text-center">
+          {frameState === "loading" ? (
+            <>
+              <span
+                aria-hidden="true"
+                className="h-8 w-8 animate-spin rounded-full border-2 border-line border-t-copper"
+              />
+              <p role="status" className="text-muted">
+                {t("payLoading")}
+              </p>
+            </>
+          ) : (
+            <>
+              <p role="alert">{tp("frameSlow")}</p>
+              <button type="button" className="btn-secondary" onClick={() => setAttempt((n) => n + 1)}>
+                {tp("retry")}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
