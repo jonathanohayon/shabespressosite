@@ -13,9 +13,9 @@ export function InfoPage({ title, intro, children }: { title: string; intro: str
   );
 }
 
-export function InfoSection({ title, children }: { title: string; children: ReactNode }) {
+export function InfoSection({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <section className="border-t border-line py-7">
+    <section id={id} className="border-t border-line py-7">
       <h2 className="font-display text-2xl text-ink">{title}</h2>
       <div className="mt-3 space-y-3 leading-relaxed text-muted">{children}</div>
     </section>

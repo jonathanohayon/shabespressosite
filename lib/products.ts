@@ -34,9 +34,10 @@ export type LocalizedProduct = Omit<Product, "description" | "longDescription" |
 /**
  * Isolates a left-to-right run (range, dimensions) inside Hebrew text, with the
  * Unicode LRI/PDI marks, so "15–18" is never displayed as "18–15". Equivalent
- * to <bdi dir="ltr">, but it also works in attributes and metadata.
+ * to <bdi dir="ltr">, but it also works in attributes and metadata. Word joiners
+ * keep a range on one line.
  */
-const ltr = (text: string) => `\u2066${text}\u2069`;
+const ltr = (text: string) => `\u2066${text.replaceAll("–", "\u2060–\u2060")}\u2069`;
 
 export const products: Product[] = [
   {
@@ -51,7 +52,7 @@ export const products: Product[] = [
     longDescription: {
       fr: "La Soprano se glisse dans un sac et prépare un espresso à la main, sans batterie ni électricité. Elle accepte les capsules Nespresso comme le café moulu, et donne une crème de 9 mm.",
       en: "The Soprano fits in a bag and makes espresso by hand, with no battery and no electricity. It takes both Nespresso capsules and ground coffee, and gives a 9 mm crema.",
-      he: "הסופרנו נכנסת לכל תיק ומכינה אספרסו בעבודת יד, בלי סוללה ובלי חשמל. היא מתאימה גם לקפסולות נספרסו וגם לקפה טחון, ומפיקה שכבת קרמה של 9 מ״מ.",
+      he: "Soprano נכנסת לתיק ומכינה אספרסו בכוח היד, בלי סוללה ובלי חשמל. היא מתאימה גם לקפסולות נספרסו וגם לקפה טחון, ומפיקה שכבת קרמה של 9 מ״מ.",
     },
     price: 295,
     originalPrice: 295,
@@ -84,7 +85,7 @@ export const products: Product[] = [
         "שכבת קרמה של 9 מ״מ",
         "מתפרקת לגמרי לניקוי",
         "כשרות: בד״ץ אהל משה",
-        "אחריות ל־12 חודשים",
+        "אחריות ל-12 חודשים",
       ],
     },
     specs: {
@@ -129,7 +130,7 @@ export const products: Product[] = [
     longDescription: {
       fr: "Entièrement en acier inoxydable, le Tenor atteint 9 bars de pression à la main et donne une crème de 9 mm. Son corps antidérapant tient bien en main, à la maison, en voyage ou en plein air, sans batterie ni électricité.",
       en: "Made entirely of stainless steel, the Tenor reaches 9 bar of pressure by hand and gives a 9 mm crema. Its non-slip body sits firmly in the hand at home, on a trip or outdoors, with no battery and no electricity.",
-      he: "הטנור עשוי כולו נירוסטה, מגיע ללחץ של 9 בר בכוח היד ומפיק שכבת קרמה של 9 מ״מ. הגוף מונע ההחלקה יושב היטב ביד, בבית, בנסיעות או בטבע, בלי סוללה ובלי חשמל.",
+      he: "Tenor עשויה כולה מנירוסטה, מגיעה ללחץ של 9 בר בכוח היד ומפיקה שכבת קרמה של 9 מ״מ. הגוף אינו מחליק ויושב היטב ביד, בבית, בנסיעות או בטבע, בלי סוללה ובלי חשמל.",
     },
     price: 990,
     originalPrice: 990,
@@ -163,8 +164,8 @@ export const products: Product[] = [
         "לחץ ידני של 9 בר",
         "שכבת קרמה של 9 מ״מ",
         "גוף ארגונומי מונע החלקה",
-        "מתפרק לגמרי לניקוי",
-        `כולו נירוסטה, ללא ${ltr("BPA")}`,
+        "מתפרקת לגמרי לניקוי",
+        `כולה נירוסטה, ללא ${ltr("BPA")}`,
         "כשרות: בד״ץ אהל משה",
       ],
     },
@@ -200,14 +201,14 @@ export const products: Product[] = [
     slug: "platinium-shabespresso",
     name: "Platinium Shabespresso",
     description: {
-      fr: "Machine à levier artisanale, pression réglable de 1 à 16 bars.",
-      en: "A handcrafted lever machine with adjustable pressure, 1 to 16 bar.",
-      he: `מכונת מנוף בעבודת יד, לחץ מתכוונן ${ltr("1–16")} בר.`,
+      fr: "Machine à levier, pression réglable de 1 à 16 bars.",
+      en: "A lever machine with adjustable pressure, 1 to 16 bar.",
+      he: `מכונת ידית, לחץ מתכוונן ${ltr("1–16")} בר.`,
     },
     longDescription: {
-      fr: "Le Platinium (modèle SB1) est une machine à levier artisanale, faite pour rester sur le plan de travail. Le levier règle la pression de 1 à 16 bars, constante ou variable, et vous laisse la main sur toute l'extraction.",
-      en: "The Platinium (model SB1) is a handcrafted lever machine, made to stay on the counter. The lever sets the pressure from 1 to 16 bar, constant or variable, and leaves the whole extraction in your hands.",
-      he: `הפלטיניום (דגם ${ltr("SB1")}) היא מכונת מנוף בעבודת יד, שנועדה להישאר על השיש. המנוף קובע את הלחץ, ${ltr("1–16")} בר, קבוע או משתנה, ומשאיר את כל תהליך החליטה בידיים שלכם.`,
+      fr: "Le Platinium (modèle SB1) est une machine à levier, faite pour rester sur le plan de travail. Le levier règle la pression de 1 à 16 bars, constante ou variable, et vous laisse la main sur toute l'extraction.",
+      en: "The Platinium (model SB1) is a lever machine, made to stay on the counter. The lever sets the pressure from 1 to 16 bar, constant or variable, and leaves the whole extraction in your hands.",
+      he: `${ltr("Platinium")} (דגם ${ltr("SB1")}) היא מכונת ידית שנועדה להישאר על השיש. הידית קובעת את הלחץ, ${ltr("1–16")} בר, קבוע או משתנה, ומשאירה את כל תהליך החליטה בידיים שלכם.`,
     },
     price: 1920,
     originalPrice: 2400,
@@ -220,7 +221,6 @@ export const products: Product[] = [
         "Pression ajustable de 1 à 16 bars (9 bars constants ou variable)",
         "Chambre de 80 ml",
         "Compatible avec les capsules de café premium",
-        "Construction artisanale et durable",
         "Cacherout : Badatz Ohel Moshe",
       ],
       en: [
@@ -228,22 +228,20 @@ export const products: Product[] = [
         "Adjustable pressure, 1 to 16 bar (constant 9 bar or variable)",
         "80 ml chamber",
         "Works with premium coffee capsules",
-        "Handcrafted and built to last",
         "Kashrut: Badatz Ohel Moshe",
       ],
       he: [
-        "מנוף ידני 51 מ״מ, לשליטה בחליטה",
+        "ידית הפעלה 51 מ״מ, לשליטה בחליטה",
         `לחץ מתכוונן, ${ltr("1–16")} בר (9 בר קבוע או משתנה)`,
         "תא בנפח 80 מ״ל",
         "מתאימה לקפסולות קפה פרימיום",
-        "בנייה בעבודת יד, עמידה לאורך זמן",
         "כשרות: בד״ץ אהל משה",
       ],
     },
     specs: {
       fr: [
         { label: "Modèle", value: "SB1" },
-        { label: "Poids", value: "11,5 kg" },
+        { label: "Poids", value: "5,5 kg" },
         { label: "Dimensions", value: "20 × 33 × 43 cm" },
         { label: "Pression", value: "1–16 bars" },
         { label: "Capacité de la chambre", value: "80 ml" },
@@ -251,7 +249,7 @@ export const products: Product[] = [
       ],
       en: [
         { label: "Model", value: "SB1" },
-        { label: "Weight", value: "11.5 kg" },
+        { label: "Weight", value: "5.5 kg" },
         { label: "Dimensions", value: "20 × 33 × 43 cm" },
         { label: "Pressure", value: "1–16 bar" },
         { label: "Chamber", value: "80 ml" },
@@ -259,11 +257,11 @@ export const products: Product[] = [
       ],
       he: [
         { label: "דגם", value: ltr("SB1") },
-        { label: "משקל", value: "11.5 ק״ג" },
+        { label: "משקל", value: "5.5 ק״ג" },
         { label: "מידות", value: `${ltr("20 × 33 × 43")} ס״מ` },
         { label: "לחץ", value: `${ltr("1–16")} בר` },
         { label: "נפח התא", value: "80 מ״ל" },
-        { label: "מערכת", value: "מנוף ידני, 51 מ״מ" },
+        { label: "מערכת", value: "ידית הפעלה, 51 מ״מ" },
       ],
     },
     tsometApproval: "0959-0126-001",

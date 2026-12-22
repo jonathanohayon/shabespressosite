@@ -8,8 +8,8 @@
     "machines": "המכונות",
     "faq": "שאלות נפוצות",
     "contact": "יצירת קשר",
-    "cart": "סל הקניות",
-    "cartLabel": "{count, plural, =0 {סל הקניות ריק} one {סל הקניות, פריט אחד} other {סל הקניות, # פריטים}}",
+    "cart": "עגלת הקניות",
+    "cartLabel": "{count, plural, =0 {עגלת הקניות ריקה} one {עגלת הקניות, פריט אחד} other {עגלת הקניות, # פריטים}}",
     "mainNav": "ניווט ראשי",
     "language": "שפה",
     "openMenu": "פתיחת התפריט",
@@ -24,6 +24,7 @@
     "shippingReturns": "משלוחים והחזרות",
     "about": "אודות",
     "address": "Shabespresso by Aromesso, ירושלים",
-    "copyright": "Shabespresso by Aromesso. כל הזכויות שמורות."
+    "copyright": "Shabespresso by Aromesso. כל הזכויות שמורות.",
+    "cancelOrder": "ביטול עסקה"
   }
 }

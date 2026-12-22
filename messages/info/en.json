@@ -16,8 +16,13 @@
     "time": "Allow about 5 days in Israel. For orders abroad, message us for the delivery time to your country.",
     "warrantyTitle": "Warranty",
     "warranty": "Our machines come with a 12-month warranty. If something goes wrong, contact us.",
-    "returnsTitle": "Returns",
-    "returns": "Contact us before returning an item. We will tell you how to proceed."
+    "returnsTitle": "Cancellation and returns",
+    "returns": "You can cancel your purchase within 14 days of receiving the product or, if it arrives later, your order confirmation.",
+    "returnsHow": "Write to us by email or WhatsApp, with your name and the date of your order.",
+    "returnsExtended": "If the sale involved a conversation with us, by phone or by chat, this period is 4 months for people aged 65 or over, people with disabilities and new immigrants to Israel (less than 5 years). We may ask for proof.",
+    "returnsFee": "If you change your mind, you pay for the return. We may keep a cancellation fee of 5% of the price or ₪100, whichever is lower.",
+    "returnsFault": "If the product is faulty, does not match its description or arrives late, cancelling is free and we arrange to collect the product at our expense.",
+    "returnsRefund": "We refund you within 14 days of your cancellation request."
   },
   "InfoFaq": {
     "metaTitle": "Frequently asked questions | Shabespresso",
@@ -55,7 +60,7 @@
     },
     "returns": {
       "q": "How do I return an item?",
-      "a": "Contact us by email or WhatsApp before returning an item."
+      "a": "You can cancel your purchase within 14 days of receiving it. The conditions are on the Shipping and returns page."
     }
   },
   "InfoContact": {

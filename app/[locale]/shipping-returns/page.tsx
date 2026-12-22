@@ -41,8 +41,13 @@ export default async function ShippingReturnsPage({ params }: Props) {
       <InfoSection title={t("warrantyTitle")}>
         <p>{t("warranty")}</p>
       </InfoSection>
-      <InfoSection title={t("returnsTitle")}>
+      <InfoSection id="cancel" title={t("returnsTitle")}>
         <p>{t("returns")}</p>
+        <p>{t("returnsHow")}</p>
+        <p>{t("returnsFee")}</p>
+        <p>{t("returnsFault")}</p>
+        <p>{t("returnsRefund")}</p>
+        <p>{t("returnsExtended")}</p>
         <ContactLinks />
       </InfoSection>
     </InfoPage>
