@@ -3,7 +3,7 @@ import Script from "next/script";
 import { Playfair_Display, Inter, Frank_Ruhl_Libre, Heebo } from "next/font/google";
 import "../globals.css";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
-import { getMessages, getTranslations } from "next-intl/server";
+import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import Navbar from "@/components/Navbar";
@@ -36,6 +36,8 @@ export default async function LocaleLayout({
 }) {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
+  // Lets every page be prerendered instead of rendered on each request.
+  setRequestLocale(locale);
 
   const messages = await getMessages();
   const dir = locale === "he" ? "rtl" : "ltr";
