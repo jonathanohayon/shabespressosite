@@ -28,7 +28,7 @@ export type RenderedEmail = {
   html: string;
 };
 
-export const money = (n: number, symbol = CURRENCY_SYMBOL): string => `${symbol}${n}`;
+export const money = (n: number, symbol = currencySymbol("ILS")): string => `${symbol}${n}`;
 
 /** What the shop typed, as HTML. A range such as 9:00–18:00 would read backwards inside Hebrew. */
 const typed = (text: string): string =>
