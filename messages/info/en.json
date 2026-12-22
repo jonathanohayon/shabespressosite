@@ -13,6 +13,8 @@
     "homeTitle": "Home delivery",
     "israel": "In Israel",
     "abroad": "Outside Israel",
+    "abroadOwn": "{name}, outside Israel, per machine",
+    "abroadNote": "If you order several machines for delivery abroad, the price per machine replaces the general price: the other machines add nothing.",
     "time": "Allow about 5 days in Israel. For orders abroad, message us for the delivery time to your country.",
     "warrantyTitle": "Warranty",
     "warranty": "Our machines come with a 12-month warranty. If something goes wrong, contact us.",
@@ -50,6 +52,7 @@
       "q": "How long does delivery take, and what does it cost?",
       "a": "In Israel, home delivery takes about 5 days and costs {priceIsrael}. We also deliver abroad for {priceAbroad}."
     },
+    "deliveryOwn": "For {name}, delivery abroad costs {price} per machine.",
     "pickup": {
       "q": "Can I collect my order?",
       "a": "Yes, pickup is free in {cities}."
