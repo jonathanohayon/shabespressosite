@@ -113,7 +113,9 @@ export default function HypPayIframe({ customer, shipping, onQuote }: Props) {
       src={url}
       title={t("payFrameTitle")}
       allow="payment"
-      className="w-full h-[720px] rounded-2xl border border-[rgba(196,82,26,0.15)] bg-white"
+      // Hyp's page is about 334px wide and cuts its sides off below that, with no
+      // way to scroll: on a phone the frame takes the full width of the screen.
+      className="h-[720px] w-full bg-white max-sm:mx-[calc(50%-50vw)] max-sm:w-screen max-sm:max-w-none sm:rounded-2xl sm:border sm:border-[rgba(196,82,26,0.15)]"
     />
   );
 }

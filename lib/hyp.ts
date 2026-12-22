@@ -8,6 +8,7 @@
 import { HYP_BASE_URL, HYP_CURRENCY_CODE, HYP_TEMPLATE_ID } from "@/config/payment";
 import { SITE_BASE_URL } from "@/config/brand";
 import { HYP_PAGE_LANG } from "@/config/locales";
+import { hypItemList } from "@/lib/payment/item-list";
 import type { Order } from "@/lib/payment/order";
 
 const HYP_TIMEOUT_MS = 15_000;
@@ -86,6 +87,13 @@ export async function createPaymentUrl(order: Order): Promise<string> {
     city: c.city,
   });
   if (c.zip) params.set("zip", c.zip);
+  const itemList = hypItemList(order);
+  if (itemList) {
+    params.set("Pritim", "True");
+    params.set("heshDesc", itemList);
+  } else {
+    console.error("[hyp] item list does not match the total, left out", { orderId: order.id });
+  }
 
   const res = await fetch(`${HYP_BASE_URL}?${params.toString()}`, {
     signal: AbortSignal.timeout(HYP_TIMEOUT_MS),
