@@ -37,6 +37,7 @@ const dueOrders = (kind: FollowUp) =>
   query<Due>(
     `SELECT id, locale, items, customer FROM orders
       WHERE status = 'paid' AND cancelled_at IS NULL AND customer IS NOT NULL
+        AND refund = 'none' AND email <> 'skipped'
         AND paid_at <= now() - make_interval(days => $2)
         AND paid_at > now() - make_interval(days => $2 + $3)
         AND paid_at >= (SELECT max(at) FROM shop_history

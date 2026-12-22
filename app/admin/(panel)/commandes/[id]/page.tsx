@@ -75,7 +75,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                     <span>{what === "invoice" ? "Facture" : "E-mail de confirmation"}</span>
                     <DeliveryBadge what={what} status={order[what]} />
                   </p>
-                  {!order.cancelledAt && order.refund !== "refunded" && <RetryButton orderId={order.id} what={what} status={order[what]} />}
+                  {!order.cancelledAt && order.refund === "none" && <RetryButton orderId={order.id} what={what} status={order[what]} />}
                 </div>
               ))}
             </div>

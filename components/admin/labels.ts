@@ -12,13 +12,11 @@ const INVOICE: Record<DeliveryStatus, string> = {
   sent: "Envoyée",
   failed: "Échec",
   unknown: "Inconnu",
-  skipped: "Sans facture",
+  skipped: "Sans facture (choix)",
 };
 
-const EMAIL: Partial<typeof INVOICE> = { sent: "Envoyé", skipped: "Non envoyé" };
-
 export const deliveryLabel = (what: "invoice" | "email", status: DeliveryStatus) =>
-  what === "email" ? (EMAIL[status] ?? INVOICE[status]) : INVOICE[status];
+  what === "email" && status === "sent" ? "Envoyé" : what === "email" && status === "skipped" ? "Non envoyé (choix)" : INVOICE[status];
 
 export const needsAttention = (status: DeliveryStatus) => status === "failed" || status === "unknown";
 

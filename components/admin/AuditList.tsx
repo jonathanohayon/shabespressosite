@@ -14,7 +14,7 @@ const FIELDS: Record<string, string> = {
   tipsEmail: "E-mail de conseils",
   reviewEmail: "E-mail de demande d’avis",
   cancelled: "Annulée",
-  paid: "Payée",
+  paid: "Paiement enregistré à la main",
   refunded: "Remboursée",
 };
 
@@ -34,8 +34,9 @@ function describe(entry: AuditEntry, value: unknown): string {
     case "available":
     case "cancelled":
     case "paid":
-    case "refunded":
       return value ? "oui" : "non";
+    case "refunded":
+      return value === "unknown" ? "à vérifier dans Hyp" : value ? "oui" : "non";
     case "delivery": {
       const fees = value as ShopSettings["delivery"];
       return `Israël ${formatMoney(fees.israel)}, étranger ${formatMoney(fees.international)}`;

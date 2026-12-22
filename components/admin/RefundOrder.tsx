@@ -82,7 +82,10 @@ export default function RefundOrder({ order }: Props) {
           onConfirm={refund}
           onCancel={() => setAsking(false)}
         >
-          <p>Comparez avec Hyp avant de confirmer : le terminal sert aussi à d’autres ventes.</p>
+          <p>
+            <strong>Comparez avec Hyp avant de confirmer</strong> : le terminal sert aussi à d’autres ventes. Le numéro et le montant
+            doivent être exactement les mêmes ; la date peut différer un peu.
+          </p>
           <dl className="space-y-1 rounded-lg border border-line p-3 text-sm">
             {[
               ["Transaction Hyp", order.transactionId ?? "inconnue"],
@@ -100,6 +103,7 @@ export default function RefundOrder({ order }: Props) {
           <p>
             <strong>{amount}</strong> repartent sur la carte du client, par Hyp. <strong>Vous ne pourrez pas revenir en arrière.</strong>
           </p>
+          {busy && <p role="status">Hyp peut mettre jusqu’à 30 secondes à répondre. Ne fermez pas cette page.</p>}
           {hasInvoice && <p>La facture n’est pas annulée automatiquement : faites-le dans Yeshinvoice.</p>}
         </ConfirmDialog>
       )}

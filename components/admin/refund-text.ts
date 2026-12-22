@@ -28,7 +28,7 @@ export function refundMessage(status: number, data: RefundResult | null): { tone
   if (data.ok) return { tone: "good", text: REFUNDED[data.how] };
   switch (data.error) {
     case "refused":
-      return bad(`Remboursement refusé : ${REFUSED[data.reason] ?? REFUSED.other} (code Hyp ${data.code}). Rien n’a été remboursé.`);
+      return bad(`Remboursement refusé : ${REFUSED[data.reason] ?? REFUSED.other}${data.code && ` (code Hyp ${data.code})`}. Rien n’a été remboursé.`);
     case "already_refunded":
       return bad("Cette commande est déjà remboursée. Rien de plus n’a été envoyé.");
     case "in_progress":
