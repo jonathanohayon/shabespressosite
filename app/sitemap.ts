@@ -12,6 +12,7 @@ const PATHS = [
   "/certificates",
   "/contact",
   "/about",
+  "/privacy",
 ];
 
 // No lastModified: we do not track when a page changed.

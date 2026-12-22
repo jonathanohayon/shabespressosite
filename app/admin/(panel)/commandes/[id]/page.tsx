@@ -25,6 +25,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const city = order.pickupCity
     ? ((await getPublicCatalog()).pickupPoints.find((p) => p.id === order.pickupCity)?.name.fr ?? order.pickupCity)
     : null;
+  // The same words as `Info` in lib/hyp.ts, which Hyp shows on the transaction.
+  const description = `${order.items.map((i) => `${i.name} x${i.quantity}`).join(", ")} | ${
+    order.method === "pickup" ? `Retrait ${order.pickupCity}` : `Livraison ${order.shippingCost}₪`
+  }`;
 
   return (
     <>
@@ -100,7 +104,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             </p>
           </section>
           {order.status !== "paid" && (
-            <RecordPayment order={{ id: order.id, total: order.total, customerName: order.customerName }} />
+            <RecordPayment
+              order={{ id: order.id, createdAt: order.createdAt, total: order.total, customerName: order.customerName }}
+              description={description}
+            />
           )}
           {order.status === "paid" && (
             <RefundOrder

@@ -39,6 +39,6 @@ it("describes every kind of change in words", async () => {
   expect(text).toContain("Commande SBFAKE0016, remboursée : non → à vérifier dans Hyp");
   expect(text).toContain("e-mail de conseils : désactivé → activé");
   expect(text).toContain("copie des commandes : shop@example.test → aucune");
-  expect(text).toMatch(/villes de retrait : [^→]+, [^→]+, [^→]+ → [^,]+, [^,]+/);
+  expect(text).toMatch(/points de retrait : [^→]+, [^→]+, [^→]+ → [^,]+, [^,]+/);
   expect(text).not.toMatch(/undefined|\[object/);
 });

@@ -8,7 +8,7 @@ const FIELDS: Record<string, string> = {
   sale: "Promotion",
   available: "Disponible",
   delivery: "Frais de livraison",
-  pickupPoints: "Villes de retrait",
+  pickupPoints: "Points de retrait",
   orderCopyEmail: "Copie des commandes",
   banner: "Bandeau",
   tipsEmail: "E-mail de conseils",
@@ -75,6 +75,7 @@ export default function AuditList({ entries }: { entries: AuditEntry[] }) {
                 </strong>
                 , {(FIELDS[entry.field] ?? entry.field).toLowerCase()} : {describe(entry, entry.oldValue)}{" "}
                 <span aria-label="devient">→</span> {describe(entry, entry.newValue)}
+                {entry.field === "refunded" && entry.oldValue === "unknown" && " (noté à la main)"}
               </span>
             </li>
           ))}

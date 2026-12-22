@@ -15,6 +15,7 @@
  *   POST /api/admin/orders/{id}/cancel    {cancelled: boolean} → CancelResult (404, 409 when refused)
  *   POST /api/admin/orders/{id}/payment   RecordPaymentRequest → RecordPaymentResult (400, 404, 409)
  *   POST /api/admin/orders/{id}/refund    {amount: WholeShekels} → RefundResult (404, 409 when refused)
+ *   POST /api/admin/orders/{id}/refund/outcome  {saw: RefundSeen} → ResolveRefundResult (404, 409)
  *
  * Amounts are whole shekels. Instants are ISO 8601 in UTC (`IsoUtc`); calendar
  * days are YYYY-MM-DD in Asia/Jerusalem (`ShopDate`).
@@ -221,7 +222,7 @@ export type RefundRefusal = "amount_too_high" | "not_allowed" | "other";
 /**
  * Always the whole total, as stored; the amount sent is only compared with it.
  * "refused" is certain: no money moved, and the refund can be tried again.
- * "unknown" stays on the order and is never tried again from here.
+ * "unknown" stays on the order until the owner says what Hyp shows.
  */
 export type RefundResult =
   | { ok: true; refundedAt: IsoUtc; how: RefundHow }
@@ -238,6 +239,19 @@ export type RefundResult =
     }
   /** `code`: Hyp's own number, to quote to its support. */
   | { ok: false; error: "refused"; reason: RefundRefusal; code: string };
+
+/**
+ * What the owner saw in Hyp after an unknown refund. It is only written down: Hyp
+ * is not asked. "nothing" (the money did not move) needs a confirmation on screen:
+ * a payment can be marked as cancelled in Hyp without any refund next to it. The
+ * order can then be refunded again, but only by cancelling the payment: if Hyp
+ * says that it is too late, it is unknown again and the owner refunds in Hyp.
+ */
+export type RefundSeen = RefundHow | "nothing";
+
+export type ResolveRefundResult =
+  | { ok: true; refund: "refunded" | "none"; refundedAt: IsoUtc | null }
+  | { ok: false; error: "not_found" | "not_unknown" };
 
 /* ---------- dashboard ---------- */
 
@@ -322,6 +336,7 @@ export interface AdminService {
   setCancelled(orderId: string, cancelled: boolean): Promise<CancelResult>;
   recordPayment(orderId: string, request: RecordPaymentRequest): Promise<RecordPaymentResult>;
   refund(orderId: string, amount: WholeShekels): Promise<RefundResult>;
+  resolveRefund(orderId: string, saw: RefundSeen): Promise<ResolveRefundResult>;
   /** null when the range is not valid. */
   getStats(range: StatsRange): Promise<StatsReport | null>;
   /** Newest first, at most 100; of one subject, or of all. */

@@ -151,19 +151,22 @@ describe("reading", () => {
   });
 });
 
-it("forgets unpaid customers after 30 days, and only them", async () => {
+it("forgets unpaid customers, and only them", async () => {
   const paidId = await paid();
   stubProviders();
   const ids = [];
   for (const age of ["29 days", "31 days"]) {
     const { body: order } = await create();
     ids.push(order.orderId);
-    await query("UPDATE orders SET created_at = now() - $2::interval WHERE id = $1", [order.orderId, age]);
+    await query(
+      "UPDATE orders SET created_at = now() - $2::interval, reported_at = now() - interval '8 days' WHERE id = $1",
+      [order.orderId, age],
+    );
   }
   await query("UPDATE orders SET created_at = now() - interval '90 days' WHERE id = $1", [paidId]);
 
-  expect(await forgetUnpaidCustomers()).toBe(1);
-  expect(await forgetUnpaidCustomers()).toBe(0);
+  expect(await forgetUnpaidCustomers()).toEqual({ count: 1, unlisted: 0 });
+  expect(await forgetUnpaidCustomers()).toEqual({ count: 0, unlisted: 0 });
   const [recent, old, kept] = await Promise.all([...ids, paidId].map((id) => admin.getOrder(id)));
   expect(recent!.customer).not.toBeNull();
   expect(kept!.customer).not.toBeNull();

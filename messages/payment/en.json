@@ -8,6 +8,8 @@
     "stepDone": "Step completed",
     "showOrder": "Show order",
     "hideOrder": "Hide order",
+    "afterPayment": "After you pay, Hyp shows its own confirmation. The shop then checks your order and sends you the invoice and the confirmation by e-mail.",
+    "payOnce": "Do not pay a second time: if in doubt, write to us.",
     "frameSlow": "The payment page is not showing. You have not been charged.",
     "retry": "Try again",
     "instalments": "or {count} payments of {amount}",

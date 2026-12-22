@@ -100,7 +100,7 @@ describe("sitemap", () => {
       "/faq",
       "/certificates",
       "/contact",
-      "/about",
+      "/about", "/privacy",
     ];
     const expected = paths.flatMap((p) => ["fr", "en", "he"].map((l) => `${BASE}/${l}${p}`));
     expect(products.length).toBeGreaterThan(0);

@@ -6,10 +6,12 @@ import type {
   RecordPaymentResult,
   RefundRefusal,
   RefundResult,
+  RefundSeen,
+  ResolveRefundResult,
 } from "@/lib/admin/types";
-import { refundTransaction, type RefundAnswer } from "@/lib/hyp";
+import { refundTransaction, type HypTrace, type RefundAnswer } from "@/lib/hyp";
 import { fulfil } from "./fulfil";
-import { claimRecorded, claimRefund, findOrder, saveRefund } from "./store";
+import { claimRecorded, claimRefund, findOrder, resolveUnknownRefund, saveRefund } from "./store";
 
 const TRANSACTION_ID = /^[1-9]\d{3,14}$/;
 
@@ -35,26 +37,27 @@ export async function recordPayment(
 const reasonOf = (code: string): RefundRefusal =>
   code === "33" ? "amount_too_high" : /^(12|16|17|3\d\d|901|902)$/.test(code) ? "not_allowed" : "other";
 
-/** Asks Hyp once. Whatever is not a clear answer stays "unknown" on the order, for good. */
+/** Asks Hyp once. Whatever is not a clear answer stays "unknown", until `resolveRefund`. */
 export async function refund(orderId: string, amount: number): Promise<RefundResult> {
   const claim = await claimRefund(orderId, amount);
   if (!claim.ok) return claim;
 
-  let answer: RefundAnswer = { result: "unknown" };
+  let answer: RefundAnswer & { traces: HypTrace[] };
   try {
-    answer = await refundTransaction(claim.transactionId, claim.total);
+    answer = await refundTransaction(claim.transactionId, claim.total, claim);
   } catch {
     // Thrown only before anything was sent, when Hyp's keys are missing.
-    answer = { result: "refused", code: "" };
+    answer = { result: "refused", code: "", traces: [] };
   }
   try {
+    // As JSON, to stay on one line: Railway shows each line as a separate entry.
     switch (answer.result) {
       case "refused":
-        console.error("[hyp] refund refused", { orderId, code: answer.code });
+        console.error("[hyp] refund refused", JSON.stringify({ orderId, code: answer.code, traces: answer.traces }));
         await saveRefund(orderId, { refund: "none" });
         return { ok: false, error: "refused", reason: reasonOf(answer.code), code: answer.code };
       case "unknown":
-        console.error("[hyp] refund unknown, check in Hyp", { orderId });
+        console.error("[hyp] refund unknown, check in Hyp", JSON.stringify({ orderId, traces: answer.traces }));
         await saveRefund(orderId, { refund: "unknown" });
         return { ok: false, error: "unknown" };
       default: {
@@ -69,4 +72,11 @@ export async function refund(orderId: string, amount: number): Promise<RefundRes
     console.error("[order] refund not saved, check in Hyp", { orderId, result: answer.result });
     return { ok: false, error: "unknown" };
   }
+}
+
+/** Writes down what the owner saw in Hyp after an unknown refund. Asks Hyp nothing. */
+export async function resolveRefund(orderId: string, saw: RefundSeen): Promise<ResolveRefundResult> {
+  const result = await resolveUnknownRefund(orderId, saw);
+  if (!result.ok) return result;
+  return { ok: true, refund: saw === "nothing" ? "none" : "refunded", refundedAt: result.refundedAt?.toISOString() ?? null };
 }

@@ -19,19 +19,29 @@ const LANGUAGES = [
 
 const ERRORS: Record<SettingsSaveError, string> = {
   invalid_delivery_fee: "Les frais de livraison doivent être des nombres entiers, 0 ou plus.",
-  invalid_pickup_point: "Villes de retrait : le nom est obligatoire dans les trois langues, le téléphone est un numéro (chiffres, espaces, +, -, points et parenthèses).",
+  invalid_pickup_point: "Points de retrait : le nom est obligatoire dans les trois langues, le téléphone est un numéro (chiffres, espaces, +, -, points et parenthèses).",
   invalid_order_copy_email: "L’adresse e-mail pour la copie des commandes n’est pas valide.",
   invalid_banner: "Un bandeau affiché a besoin de son texte dans les trois langues.",
 };
 
 const toNumber = (text: string) => (text.trim() === "" ? NaN : Number(text));
 
-/** The id is what orders store, so it is set once, when the city is added. */
+/** The id is what orders store, so it is set once, when the point is added. */
 function newId(name: string, taken: Set<string>): string {
   const slug = name.trim().replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "city";
   let id = slug;
   for (let n = 2; taken.has(id); n++) id = `${slug}-${n}`;
   return id;
+}
+
+/** Buyers choose by name, and the page after payment finds the point by its name. */
+function sameName(cities: PickupPoint[]): string | undefined {
+  const offered = cities.filter((c) => c.active);
+  for (const { code } of LANGUAGES) {
+    const names = offered.map((c) => c.name[code].trim().toLowerCase());
+    const twin = offered.find((_, i) => names[i] && names.indexOf(names[i]) !== i);
+    if (twin) return twin.name[code].trim();
+  }
 }
 
 type City = PickupPoint & { key: string; added?: boolean };
@@ -70,9 +80,14 @@ export default function SettingsForm({ settings }: { settings: ShopSettings }) {
     };
     setErrors([]);
     setDone(false);
-    const partial = cities.filter(hasPartialText).map((c) => c.name.fr || "Nouvelle ville");
+    const partial = cities.filter(hasPartialText).map((c) => c.name.fr || "Nouveau point");
     if (partial.length > 0) {
       setErrors([`${partial.join(", ")} : adresse, horaires et consignes se remplissent dans les trois langues, ou restent vides.`]);
+      return;
+    }
+    const twin = sameName(cities);
+    if (twin) {
+      setErrors([`Deux points proposés s’appellent « ${twin} » : le client ne pourrait pas les distinguer. Précisez le nom, par exemple « ${twin} (centre) ».`]);
       return;
     }
     setBusy(true);
@@ -102,14 +117,18 @@ export default function SettingsForm({ settings }: { settings: ShopSettings }) {
       </fieldset>
 
       <fieldset className="panel p-4 sm:p-6">
-        <legend className="float-left w-full text-lg font-semibold">Villes de retrait</legend>
+        <legend className="float-left w-full text-lg font-semibold">Points de retrait</legend>
         <ul className="clear-both divide-y divide-line pt-2">
           {cities.map((city) => (
-            <li key={city.key} className="py-4">
+            <li key={city.key} className={`py-4 ${city.active ? "" : "my-2 rounded-lg bg-ink/5 px-3 text-muted"}`}>
+              <h3 className="mb-3 flex items-baseline justify-between gap-4 font-semibold">
+                {city.name.fr || "Nouveau point"}
+                {!city.active && <span className="text-sm font-normal">Non proposé</span>}
+              </h3>
               <div className="grid gap-4 sm:grid-cols-3">
                 {LANGUAGES.map(({ code, label }) => (
                   <label key={code}>
-                    <span className="text-sm">{label}</span>
+                    <span className="text-sm">Nom, {label.toLowerCase()}</span>
                     <input
                       value={city.name[code]}
                       dir={code === "he" ? "rtl" : undefined}
@@ -120,9 +139,9 @@ export default function SettingsForm({ settings }: { settings: ShopSettings }) {
                   </label>
                 ))}
               </div>
-              <PickupFields city={city} languages={LANGUAGES} onChange={(change) => editCity(city.key, change)} />
+              <PickupFields city={city} languages={LANGUAGES} startOpen={city.added} onChange={(change) => editCity(city.key, change)} />
               <div className="mt-2 flex items-center justify-between gap-4">
-                <Switch label="Proposée au client" checked={city.active} onChange={(active) => editCity(city.key, { active })} />
+                <Switch label="Proposé au client" checked={city.active} onChange={(active) => editCity(city.key, { active })} />
                 {city.added && (
                   <button
                     type="button"
@@ -146,7 +165,7 @@ export default function SettingsForm({ settings }: { settings: ShopSettings }) {
             ])
           }
         >
-          Ajouter une ville
+          Ajouter un point de retrait
         </button>
       </fieldset>
 

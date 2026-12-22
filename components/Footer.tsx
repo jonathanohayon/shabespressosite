@@ -22,6 +22,7 @@ export default async function Footer() {
     { href: "/certificates", label: t("certificates") },
     { href: "/contact", label: tNav("contact") },
     { href: "/about", label: t("about") },
+    { href: "/privacy", label: t("privacy") },
   ];
 
   return (
