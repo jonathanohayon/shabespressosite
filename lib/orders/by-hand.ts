@@ -10,6 +10,7 @@ import type {
   ResolveRefundResult,
 } from "@/lib/admin/types";
 import { refundTransaction, type HypTrace, type RefundAnswer } from "@/lib/hyp";
+import { refundPayPal, type PayPalRefund } from "@/lib/paypal";
 import { fulfil } from "./fulfil";
 import { claimPaid, claimRefund, findOrder, resolveUnknownRefund, saveRefund } from "./store";
 
@@ -42,10 +43,29 @@ export async function recordPayment(
 const reasonOf = (code: string): RefundRefusal =>
   code === "33" ? "amount_too_high" : /^(12|16|17|3\d\d|901|902)$/.test(code) ? "not_allowed" : "other";
 
+/** PayPal is asked again before it refunds, so a second click cannot refund twice. */
+async function refundAtPayPal(orderId: string, captureId: string): Promise<RefundResult> {
+  const answer: PayPalRefund = await refundPayPal(captureId);
+  try {
+    if (answer.result === "refunded") {
+      const at = await saveRefund(orderId, { refund: "refunded", how: "refunded", hypId: answer.id });
+      return { ok: true, refundedAt: at.toISOString(), how: "refunded" };
+    }
+    await saveRefund(orderId, { refund: answer.result === "refused" ? "none" : "unknown" });
+  } catch {
+    // It stays pending in the table: the hourly check asks PayPal.
+    console.error("[order] refund not saved, look in PayPal", { orderId, result: answer.result });
+    return { ok: false, error: "unknown" };
+  }
+  if (answer.result === "unknown") return { ok: false, error: "unknown" };
+  return { ok: false, error: "refused", reason: "other", code: answer.code };
+}
+
 /** Asks Hyp once. Whatever is not a clear answer stays "unknown", until `resolveRefund`. */
 export async function refund(orderId: string, amount: number): Promise<RefundResult> {
   const claim = await claimRefund(orderId, amount);
   if (!claim.ok) return claim;
+  if (claim.paidWith === "paypal") return refundAtPayPal(orderId, claim.transactionId);
 
   let answer: RefundAnswer & { traces: HypTrace[] };
   try {

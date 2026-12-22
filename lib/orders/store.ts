@@ -14,6 +14,9 @@ import type {
   RefundStatus,
   ResolveRefundResult,
   RetryResult,
+  SecondPaymentOutcome,
+  SettleSecondPaymentRequest,
+  SettleSecondPaymentResult,
 } from "@/lib/admin/types";
 import type { Locale } from "@/config/locales";
 import { query, transaction } from "@/lib/db";
@@ -41,7 +44,9 @@ export type StoredOrder = Omit<Order, "customer"> & {
   email: DeliveryStatus;
   /** Hyp's or PayPal's number of the payment. */
   transactionId: string | null;
-  secondPayment: Payment | null;
+  /** Settled: the one that went away. See `SettleSecondPaymentResult`. */
+  typedTransactionId: string | null;
+  secondPayment: (Payment & { outcome: SecondPaymentOutcome | null }) | null;
   refund: RefundStatus;
   refundedAt: Date | null;
   refundHow: RefundHow | null;
@@ -70,6 +75,8 @@ export type OrderRow = {
   paypal_capture_id: string | null;
   second_with: PaidWith | null;
   second_id: string | null;
+  second_outcome: SecondPaymentOutcome | null;
+  typed_id: string | null;
   refund: RefundStatus;
   refund_at: Date | null;
   refund_how: RefundHow | null;
@@ -87,7 +94,7 @@ const current = (what: "invoice" | "email" | "refund") =>
 export const ORDER_COLUMNS = `id, status, locale, method, pickup_city, country, items, subtotal_agorot,
   shipping_agorot, total_agorot, customer, created_at, paid_at, cancelled_at,
   ${current("invoice")} AS invoice, ${current("email")} AS email,
-  hyp_id, paid_with, paypal_capture_id, second_with, second_id, ${current("refund")} AS refund, refund_at, refund_how, refund_hyp_id`;
+  hyp_id, paid_with, paypal_capture_id, second_with, second_id, second_outcome, typed_id, ${current("refund")} AS refund, refund_at, refund_how, refund_hyp_id`;
 
 export function toOrder(row: OrderRow): StoredOrder & { country: string } {
   const cost = row.shipping_agorot / 100;
@@ -112,7 +119,8 @@ export function toOrder(row: OrderRow): StoredOrder & { country: string } {
     email: row.email,
     paidWith: row.status === "paid" ? (row.paid_with ?? "hyp") : null,
     transactionId: row.paid_with === "paypal" ? row.paypal_capture_id : row.hyp_id,
-    secondPayment: row.second_with && row.second_id ? { with: row.second_with, id: row.second_id } : null,
+    secondPayment: row.second_with && row.second_id ? { with: row.second_with, id: row.second_id, outcome: row.second_outcome } : null,
+    typedTransactionId: row.typed_id,
     refund: row.refund,
     refundedAt: row.refund === "refunded" ? row.refund_at : null,
     refundHow: row.refund_how,
@@ -183,7 +191,8 @@ export async function claimPaid(
         paypal_capture_id: string | null;
         second_with: PaidWith | null;
         second_id: string | null;
-      }>("SELECT status, hyp_id, paypal_capture_id, second_with, second_id FROM orders WHERE id = $1 FOR UPDATE", [id]);
+        second_outcome: SecondPaymentOutcome | null;
+      }>("SELECT status, hyp_id, paypal_capture_id, second_with, second_id, second_outcome FROM orders WHERE id = $1 FOR UPDATE", [id]);
       const [order] = rows;
       if (!order) return "already";
       const column = payment.with === "hyp" ? "hyp_id" : "paypal_capture_id";
@@ -191,7 +200,8 @@ export async function claimPaid(
       if (order[column] === payment.id || isSecond) return "already";
 
       const { rowCount: elsewhere } = await client.query(
-        `SELECT 1 FROM orders WHERE id <> $1 AND (${column} = $2 OR (second_with = $3 AND second_id = $2))`,
+        `SELECT 1 FROM orders WHERE id <> $1 AND (${column} = $2 OR (second_with = $3 AND second_id = $2
+                                                           AND second_outcome IS DISTINCT FROM 'wrong_number'))`,
         [id, payment.id, payment.with],
       );
       if (elsewhere) return "used";
@@ -204,11 +214,19 @@ export async function claimPaid(
             WHERE id = $1`,
           [id, payment.with, payment.id, silent ? "skipped" : "pending"],
         );
-        if (byHand) await history(client, "paid", true);
+        if (byHand) {
+          await client.query("UPDATE orders SET typed_id = $2 WHERE id = $1", [id, payment.id]);
+          await history(client, "paid", true);
+        }
         return "claimed";
       }
-      if (order.second_id === null) {
-        await client.query("UPDATE orders SET second_with = $2, second_id = $3 WHERE id = $1", [id, payment.with, payment.id]);
+      // A wrong number leaves its place: the history keeps it.
+      if (order.second_id === null || order.second_outcome === "wrong_number") {
+        await client.query(
+          `UPDATE orders SET second_with = $2, second_id = $3, second_outcome = NULL,
+                             typed_id = CASE WHEN $4 THEN $3 ELSE typed_id END WHERE id = $1`,
+          [id, payment.with, payment.id, byHand],
+        );
         await history(client, "paidTwice", payment.with);
       }
       return "second";
@@ -346,7 +364,7 @@ export async function listOrders(filter: {
     `SELECT ${ORDER_COLUMNS} FROM orders
       WHERE ($1::text IS NULL OR status = $1)
         AND (NOT $2 OR (${current("refund")}) = 'unknown'
-                    OR (second_id IS NOT NULL AND cancelled_at IS NULL)
+                    OR (second_id IS NOT NULL AND second_outcome IS NULL AND cancelled_at IS NULL)
                     OR (cancelled_at IS NULL AND refund <> 'refunded'
                          AND ((${current("invoice")}) IN ('failed', 'unknown')
                            OR (${current("email")}) IN ('failed', 'unknown'))))
@@ -421,7 +439,7 @@ const TRANSACTION_ID = /^\d+$/;
 export async function claimRefund(
   id: string,
   amount: number,
-): Promise<{ ok: true; transactionId: string; total: number; cancelOnly: boolean } | Extract<RefundResult, { ok: false }>> {
+): Promise<{ ok: true; paidWith: PaidWith; transactionId: string; total: number; cancelOnly: boolean } | Extract<RefundResult, { ok: false }>> {
   return transaction(async (client) => {
     const { rows } = await client.query<OrderRow & { refund_doubted: boolean }>(
       `SELECT ${ORDER_COLUMNS}, refund_doubted FROM orders WHERE id = $1 FOR UPDATE`,
@@ -431,25 +449,33 @@ export async function claimRefund(
     const { status, refund, transactionId, total, paidWith, secondPayment } = toOrder(rows[0]);
     if (status !== "paid") return { ok: false, error: "not_paid" };
     // "Refunded" would hide the payment that stays.
-    if (secondPayment) return { ok: false, error: "paid_twice" };
-    if (paidWith === "paypal") return { ok: false, error: "refund_in_paypal" };
+    if (secondPayment && !secondPayment.outcome) return { ok: false, error: "paid_twice" };
     if (refund === "refunded") return { ok: false, error: "already_refunded" };
     if (refund === "pending") return { ok: false, error: "in_progress" };
     if (refund === "unknown") return { ok: false, error: "unknown" };
-    if (!transactionId || !TRANSACTION_ID.test(transactionId)) return { ok: false, error: "no_transaction" };
+    if (!paidWith || !transactionId || (paidWith === "hyp" && !TRANSACTION_ID.test(transactionId))) return { ok: false, error: "no_transaction" };
     if (amount !== total) return { ok: false, error: "amount_mismatch" };
     await client.query("UPDATE orders SET refund = 'pending', refund_at = now() WHERE id = $1", [id]);
-    return { ok: true, transactionId, total, cancelOnly: rows[0].refund_doubted };
+    return { ok: true, paidWith, transactionId, total, cancelOnly: rows[0].refund_doubted };
   });
 }
 
-/** Writes down what Hyp answered, with a line in the history unless it refused. */
+/**
+ * Writes down what Hyp or PayPal answered, with a line in the history unless it
+ * refused. A refund PayPal has already reported stays one, and has its line.
+ */
 export async function saveRefund(
   id: string,
   outcome: { refund: "none" | "unknown" } | { refund: "refunded"; how: RefundHow; hypId: string | null },
 ): Promise<Date> {
   const { how, hypId } = outcome.refund === "refunded" ? outcome : { how: null, hypId: null };
   return transaction(async (client) => {
+    const { rows: before } = await client.query<{ refund_at: Date }>(
+      `UPDATE orders SET refund_hyp_id = COALESCE($2, refund_hyp_id)
+        WHERE id = $1 AND refund = 'refunded' RETURNING refund_at`,
+      [id, hypId],
+    );
+    if (before[0]) return before[0].refund_at;
     const { rows } = await client.query<{ refund_at: Date }>(
       `UPDATE orders SET refund = $2, refund_at = now(), refund_how = $3, refund_hyp_id = $4
         WHERE id = $1 RETURNING refund_at`,
@@ -489,4 +515,84 @@ export async function resolveUnknownRefund(
     );
     return { ok: true, refundedAt: how ? saved[0].refund_at : null };
   });
+}
+
+/**
+ * Swaps the two payments when it is the first that goes away. If the owner had sent
+ * nothing for a wrong number, the real payment still needs its documents: "failed"
+ * brings back the buttons that send them.
+ */
+async function settle(client: PoolClient, id: string, gone: Payment, outcome: SecondPaymentOutcome): Promise<void> {
+  await client.query(
+    `UPDATE orders
+        SET second_outcome = $4,
+            invoice = CASE WHEN first AND $4 = 'wrong_number' AND invoice = 'skipped' THEN 'failed' ELSE invoice END,
+            email = CASE WHEN first AND $4 = 'wrong_number' AND email = 'skipped' THEN 'failed' ELSE email END,
+            paid_with = CASE WHEN first THEN second_with ELSE paid_with END,
+            hyp_id = CASE WHEN NOT first THEN hyp_id WHEN second_with = 'hyp' THEN second_id END,
+            paypal_capture_id = CASE WHEN NOT first THEN paypal_capture_id WHEN second_with = 'paypal' THEN second_id END,
+            second_with = $2, second_id = $3
+       FROM (SELECT second_with <> $2 OR second_id <> $3 AS first FROM orders WHERE id = $1) AS gone
+      WHERE id = $1`,
+    [id, gone.with, gone.id, outcome],
+  );
+  await client.query(
+    "INSERT INTO shop_history (subject, field, old_value, new_value) VALUES ($1, $2, 'false', $3)",
+    [`order:${id}`, outcome === "given_back" ? "givenBack" : "wrongNumber", JSON.stringify(gone.id)],
+  );
+}
+
+/** Ends an order paid twice on the owner's word. The payment that stays can then be refunded. */
+export async function settleSecondPayment(
+  id: string,
+  { transactionId, outcome }: SettleSecondPaymentRequest,
+): Promise<SettleSecondPaymentResult> {
+  return transaction(async (client) => {
+    const { rows } = await client.query<OrderRow>(`SELECT ${ORDER_COLUMNS} FROM orders WHERE id = $1 FOR UPDATE`, [id]);
+    if (!rows[0]) return { ok: false, error: "not_found" };
+    const { paidWith, transactionId: first, secondPayment: second } = toOrder(rows[0]);
+    if (!second || !paidWith || !first) return { ok: false, error: "not_paid_twice" };
+    if (second.outcome) return { ok: false, error: "already_settled" };
+    const gone = [{ with: paidWith, id: first }, second].find((payment) => payment.id === transactionId);
+    if (!gone) return { ok: false, error: "unknown_transaction" };
+    if (outcome === "wrong_number" && gone.id !== rows[0].typed_id) return { ok: false, error: "payment_is_real" };
+    await settle(client, id, gone, outcome);
+    return { ok: true };
+  });
+}
+
+/**
+ * PayPal says that this payment was given back in full, wherever that was asked.
+ * False when it paid no order of ours.
+ */
+export async function notePayPalRefund(captureId: string): Promise<boolean> {
+  return transaction(async (client) => {
+    const { rows } = await client.query<OrderRow>(
+      `SELECT ${ORDER_COLUMNS} FROM orders
+        WHERE paypal_capture_id = $1 OR (second_with = 'paypal' AND second_id = $1) FOR UPDATE`,
+      [captureId],
+    );
+    if (!rows[0]) return false;
+    const { id, refund, transactionId, secondPayment } = toOrder(rows[0]);
+    if (secondPayment && !secondPayment.outcome) {
+      await settle(client, id, { with: "paypal", id: captureId }, "given_back");
+    } else if (transactionId === captureId && refund !== "refunded") {
+      await client.query("UPDATE orders SET refund = 'refunded', refund_at = now(), refund_how = 'refunded' WHERE id = $1", [id]);
+      await client.query(
+        "INSERT INTO shop_history (subject, field, old_value, new_value) VALUES ($1, 'refunded', $2, 'true')",
+        [`order:${id}`, refund === "unknown" ? '"unknown"' : "false"],
+      );
+    }
+    return true;
+  });
+}
+
+/** PayPal payments whose refund has no clear end yet. */
+export async function unclearPayPalRefunds(): Promise<string[]> {
+  const rows = await query<{ paypal_capture_id: string }>(
+    `SELECT paypal_capture_id FROM orders
+      WHERE paid_with = 'paypal' AND paypal_capture_id IS NOT NULL
+        AND refund IN ('pending', 'unknown') AND refund_at < now() - interval '5 minutes' LIMIT 50`,
+  );
+  return rows.map((row) => row.paypal_capture_id);
 }

@@ -162,4 +162,18 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
       CREATE INDEX orders_attempt ON orders (attempt_id);
     `,
   },
+  {
+    // Once set, `second_*` is the payment that went away, and the order's own
+    // columns hold the one that stays. `typed_id`: Hyp's number as the owner typed
+    // it, the only kind that can be wrong.
+    id: "012-second-payment-outcome",
+    sql: `
+      ALTER TABLE orders
+        ADD COLUMN second_outcome text CHECK (second_outcome IN ('given_back', 'wrong_number')),
+        ADD CHECK (second_outcome IS NULL OR second_with IS NOT NULL),
+        ADD COLUMN typed_id text;
+      UPDATE orders SET typed_id = hyp_id
+       WHERE EXISTS (SELECT 1 FROM shop_history WHERE subject = 'order:' || orders.id AND field = 'paid');
+    `,
+  },
 ];
