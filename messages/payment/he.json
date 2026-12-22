@@ -10,6 +10,8 @@
     "hideOrder": "הסתרת ההזמנה",
     "frameSlow": "דף התשלום לא נטען. לא בוצע חיוב.",
     "retry": "ניסיון נוסף",
-    "instalments": "או {count} תשלומים של {amount}"
+    "instalments": "או {count} תשלומים של {amount}",
+    "card": "כרטיס אשראי",
+    "toPay": "סה״כ לתשלום"
   }
 }

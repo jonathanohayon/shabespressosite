@@ -1,12 +1,12 @@
 /**
- * Payment methods shown to buyers before the Hyp page. Show only what this
- * terminal really offers: the list must match Hyp's own page.
+ * Payment methods shown to buyers before the Hyp page: only what this terminal
+ * was seen to offer on Hyp's own page (22 December 2026: card and Google Pay).
+ * Card brands and Apple Pay are not confirmed, so they are not named.
  */
 
-export type PaymentMethodId = "visa" | "mastercard" | "amex" | "diners" | "applepay" | "googlepay";
+export type PaymentMethodId = "card" | "googlepay";
 
-/** TODO before merge: replace with the list confirmed on this terminal. */
-export const PAYMENT_METHODS: PaymentMethodId[] = ["visa", "mastercard"];
+export const PAYMENT_METHODS: PaymentMethodId[] = ["card", "googlepay"];
 
 /** Height of Hyp's page for the template in use, so the frame has no scrollbar of its own. */
 export const PAYMENT_FRAME_HEIGHT = 720;

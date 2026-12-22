@@ -129,8 +129,10 @@ export default function HypPayIframe({ customer, shipping, onQuote }: Props) {
   }
 
   return (
+    // Hyp's page is about 334px wide and cuts its sides off below that, with no
+    // way to scroll: on a phone the frame takes the full width of the screen.
     <div
-      className="relative overflow-hidden rounded-lg border border-line bg-surface"
+      className="relative overflow-hidden bg-surface max-sm:mx-[calc(50%-50vw)] max-sm:w-screen sm:rounded-lg sm:border sm:border-line"
       style={{ height: PAYMENT_FRAME_HEIGHT }}
     >
       {url && (

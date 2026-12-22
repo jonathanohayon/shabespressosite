@@ -10,6 +10,8 @@
     "hideOrder": "Masquer la commande",
     "frameSlow": "La page de paiement ne s’affiche pas. Rien n’a été débité.",
     "retry": "Réessayer",
-    "instalments": "ou {count} paiements de {amount}"
+    "instalments": "ou {count} paiements de {amount}",
+    "card": "Carte bancaire",
+    "toPay": "Total à payer"
   }
 }

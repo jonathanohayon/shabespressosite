@@ -10,6 +10,8 @@
     "hideOrder": "Hide order",
     "frameSlow": "The payment page is not showing. You have not been charged.",
     "retry": "Try again",
-    "instalments": "or {count} payments of {amount}"
+    "instalments": "or {count} payments of {amount}",
+    "card": "Credit card",
+    "toPay": "Total to pay"
   }
 }

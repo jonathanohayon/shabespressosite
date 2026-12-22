@@ -189,7 +189,9 @@ export default function CartPage() {
               className="-my-2 flex min-h-11 w-full items-center justify-between gap-4 lg:hidden"
             >
               <span className="underline underline-offset-4">{tp(orderOpen ? "hideOrder" : "showOrder")}</span>
-              <Price amount={total} className="text-lg" />
+              <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={orderOpen ? "rotate-180" : ""}>
+                <path d="m6 9 6 6 6-6" />
+              </svg>
             </button>
           )}
           <div id="order-lines" className={step === "pay" ? `${orderOpen ? "mt-5" : "hidden"} lg:mt-0 lg:block` : ""}>
@@ -266,8 +268,8 @@ export default function CartPage() {
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-4 border-t border-line pt-3 text-lg font-semibold">
-              <dt>{t("total")}</dt>
-              <dd><Price amount={total} className="text-2xl" /></dd>
+              <dt>{step === "pay" ? tp("toPay") : t("total")}</dt>
+              <dd><Price amount={total} className={step === "pay" ? "text-3xl" : "text-2xl"} /></dd>
             </div>
           </dl>
           </div>
@@ -387,6 +389,11 @@ export default function CartPage() {
                   {t("edit")}
                 </button>
               </div>
+              {/* Hyp's page does not show the amount; on a wide screen the summary beside it does. */}
+              <p className="mb-2 flex items-baseline justify-between gap-4 rounded-lg bg-sand px-4 py-3 font-semibold lg:hidden">
+                {tp("toPay")}
+                <Price amount={total} className="text-3xl" />
+              </p>
               <PaymentMethods secured className="mb-5" />
               <HypPayIframe customer={customer} shipping={shipping} onQuote={setQuote} />
             </div>
