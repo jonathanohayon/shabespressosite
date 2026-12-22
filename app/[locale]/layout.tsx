@@ -41,7 +41,7 @@ export default async function LocaleLayout({
   const dir = locale === "he" ? "rtl" : "ltr";
 
   return (
-    <html lang={locale} dir={dir} className={`${playfair.variable} ${inter.variable} ${frank.variable} ${heebo.variable} h-full`}>
+    <html lang={locale} dir={dir} data-scroll-behavior="smooth" className={`${playfair.variable} ${inter.variable} ${frank.variable} ${heebo.variable} h-full`}>
       <head>
         <Script
           src="https://pps.creditguard.co.il/plugins/applePayOnIframe.js"

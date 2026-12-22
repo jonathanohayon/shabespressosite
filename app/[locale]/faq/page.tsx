@@ -36,7 +36,7 @@ export default async function FaqPage({ params }: Props) {
           </details>
         ))}
       </div>
-      <h2 className="font-display text-2xl text-ink">{t("moreTitle")}</h2>
+      <h2 className="mb-2 font-display text-2xl text-ink">{t("moreTitle")}</h2>
       <ContactLinks />
     </InfoPage>
   );

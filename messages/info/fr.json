@@ -22,39 +22,39 @@
   "InfoFaq": {
     "metaTitle": "Questions fréquentes | Shabespresso",
     "title": "Questions fréquentes",
-    "metaDescription": "Café, Shabbat, livraison, retrait et garantie : les réponses aux questions fréquentes.",
+    "metaDescription": "Café, Shabbat, livraison, retrait et garantie : les réponses aux questions fréquentes.",
     "intro": "L'essentiel sur nos machines, la livraison et la garantie.",
-    "moreTitle": "Une autre question ?",
+    "moreTitle": "Une autre question ?",
     "power": {
-      "q": "Faut-il de l'électricité ?",
-      "a": "Non. Nos machines sont manuelles : elles fonctionnent sans prise électrique et sans batterie."
+      "q": "Faut-il de l'électricité ?",
+      "a": "Non. Nos machines sont manuelles : elles fonctionnent sans prise électrique et sans batterie."
     },
     "coffee": {
-      "q": "Quel café puis-je utiliser ?",
-      "a": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Platinium est une machine à levier : écrivez-nous si vous avez une question sur le café à utiliser."
+      "q": "Quel café puis-je utiliser ?",
+      "a": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Platinium est une machine à levier : écrivez-nous si vous avez une question sur le café à utiliser."
     },
     "shabbat": {
-      "q": "Comment l'utiliser pendant Shabbat ?",
+      "q": "Comment l'utiliser pendant Shabbat ?",
       "a": "La machine est manuelle et fonctionne sans électricité. L'eau chaude se prépare avant Shabbat. Pour l'usage lui-même, suivez l'avis de votre rabbin."
     },
     "permitted": {
-      "q": "Tel café ou telle capsule sont-ils permis pendant Shabbat ?",
+      "q": "Tel café ou telle capsule sont-ils permis pendant Shabbat ?",
       "a": "Nous ne tranchons pas cette question. Posez-la à votre rabbin."
     },
     "delivery": {
-      "q": "Quels sont les délais et les prix de livraison ?",
+      "q": "Quels sont les délais et les prix de livraison ?",
       "a": "En Israël, la livraison à domicile prend environ 5 jours et coûte {priceIsrael}. Nous livrons aussi à l'international pour {priceAbroad}."
     },
     "pickup": {
-      "q": "Puis-je retirer ma commande ?",
+      "q": "Puis-je retirer ma commande ?",
       "a": "Oui, le retrait est gratuit à {cities}."
     },
     "warranty": {
-      "q": "Quelle est la garantie ?",
+      "q": "Quelle est la garantie ?",
       "a": "Nos machines sont garanties 12 mois."
     },
     "returns": {
-      "q": "Comment retourner un article ?",
+      "q": "Comment retourner un article ?",
       "a": "Contactez-nous par email ou WhatsApp avant de renvoyer un article."
     }
   },
@@ -62,7 +62,7 @@
     "metaTitle": "Contact | Shabespresso",
     "title": "Contact",
     "metaDescription": "Contactez Shabespresso par WhatsApp ou par email.",
-    "intro": "Une question sur une machine ou sur une commande ? Écrivez-nous.",
+    "intro": "Une question sur une machine ou sur une commande ? Écrivez-nous.",
     "emailTitle": "Email",
     "addressTitle": "Adresse",
     "address": "Shabespresso by Aromesso, Jérusalem"
