@@ -4,6 +4,12 @@ import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, vi } from "vitest";
 import { closeDatabase } from "@/lib/db";
 
+// The tests buy things whether or not the real shop is open.
+vi.mock("@/config/payment", async (load) => ({
+  ...(await load<typeof import("@/config/payment")>()),
+  CHECKOUT_OPEN: true,
+}));
+
 const socket = process.env.TEST_PG_SOCKET;
 if (!socket) throw new Error("Run these tests with: npm run test:db");
 

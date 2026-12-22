@@ -49,4 +49,6 @@ export type CreatePaymentError =
   /** 409: these machines are off sale. */
   | { error: "unavailable"; productIds: string[] }
   /** 502 */
-  | { error: "payment_unavailable" };
+  | { error: "payment_unavailable" }
+  /** 503: `CHECKOUT_OPEN` in `config/payment.ts` is false. Nothing was recorded. */
+  | { error: "checkout_closed" };

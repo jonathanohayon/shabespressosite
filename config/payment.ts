@@ -7,6 +7,13 @@
 
 import type { Locale } from "@/config/locales";
 
+/**
+ * false = no payment link is given and no order is recorded.
+ * Closed on 2026-12-22: Hyp does not bring buyers back to this site after they
+ * pay, so their order is never confirmed. Open it once a real payment came back.
+ */
+export const CHECKOUT_OPEN: boolean = false;
+
 /** Hyp `tmp` template ID. Currently uses the short form (no address fields,
  *  installments + explicit ApplePay). Switch in one place if Hyp adds new
  *  templates on the masof. */
