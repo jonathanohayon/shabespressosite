@@ -33,6 +33,7 @@
     },
     "certificates": {
       "title": "Certificats par machine",
+      "all": "Voir les certificats",
       "baryton": {
         "title": "Baryton (modèle SB1)",
         "text": "Approbation halakhique de Tsomet, n° <num>0959-0126-001</num>.",

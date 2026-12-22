@@ -66,11 +66,13 @@
   "InfoContact": {
     "metaTitle": "יצירת קשר | Shabespresso",
     "title": "יצירת קשר",
-    "metaDescription": "יצירת קשר עם Shabespresso בוואטסאפ או באימייל.",
+    "metaDescription": "יצירת קשר עם Shabespresso בוואטסאפ, באימייל או בטלפון.",
     "intro": "יש לכם שאלה על מכונה או על הזמנה? כתבו לנו.",
     "emailTitle": "אימייל",
     "addressTitle": "כתובת",
-    "address": "Shabespresso by Aromesso, ירושלים"
+    "address": "Shabespresso by Aromesso, שיר לשלמה 19, ירושלים",
+    "phoneTitle": "טלפון",
+    "socialTitle": "רשתות חברתיות"
   },
   "InfoAbout": {
     "metaTitle": "אודות | Shabespresso",
@@ -84,5 +86,13 @@
     "serviceTitle": "משלוח ואחריות",
     "service": "בישראל אנחנו שולחים תוך כ-5 ימים, ויש גם משלוחים לחו״ל. על המכונות יש אחריות ל-12 חודשים.",
     "cta": "לצפייה במכונות"
+  },
+  "InfoCertificates": {
+    "metaTitle": "תעודות ואישורים למכונות | Shabespresso",
+    "title": "תעודות ואישורים למכונות",
+    "metaDescription": "התעודות והאישורים של Baryton, Soprano ו-Tenor, עם התנאים שלהם.",
+    "intro": "כל תעודה מתייחסת למכונה עצמה, בתנאים המפורטים בה.",
+    "badatzRead": "המסמך, בעברית, מפרט את אופן השימוש במכונה בשבת לפי המנהגים השונים. יש לקרוא אותו במלואו.",
+    "open": "פתיחת התעודה (PDF)"
   }
 }

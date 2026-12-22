@@ -27,12 +27,25 @@
     "tsomet_gauge": "Cover the pressure gauge with the cover supplied.",
     "tsomet_idle": "If you do not plan to use the machine again that Shabbat, and tidiness does not require it, do not take it apart, wash it or put it back together: that would be preparing on Shabbat for the weekday.",
     "tsomet_valid": "Approval valid until 31/01/2029.",
-    "metaTitle": "{name}: manual espresso machine"
+    "metaTitle": "{name}: manual espresso machine",
+    "certificate_link": "Certificate details"
   },
   "ProductsPage": {
     "title": "Our machines",
     "subtitle": "Three manual espresso machines, no electricity needed.",
     "metaTitle": "Manual espresso machines | Shabespresso",
     "metaDescription": "Soprano, Tenor and Baryton: three manual espresso machines that need no electricity. Delivery in Israel and abroad."
+  },
+  "SopranoGuide": {
+    "title": "Making coffee with the Soprano",
+    "warm": "Warm the machine: run it once with hot water only, without a capsule.",
+    "capsule": "Put the capsule in the lower compartment, place the adapter on top and press firmly until it clicks.",
+    "water": "Pour the hot water into the upper tank, then turn the pump handle clockwise to unlock it.",
+    "pump": "Pump 5 times, wait 10 seconds, then keep pumping at a steady, moderate pace.",
+    "dose": "The Soprano takes Nespresso Original capsules. Instead of a capsule, you can use 10 to 12 g of ground coffee. Allow 30 to 50 ml per cup.",
+    "boxTitle": "In the box",
+    "machine": "The Soprano machine",
+    "manual": "A user manual in English",
+    "hebrew": "A page of instructions in Hebrew, with the kosher certificate"
   }
 }

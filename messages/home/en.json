@@ -33,6 +33,7 @@
     },
     "certificates": {
       "title": "Certificates by machine",
+      "all": "See the certificates",
       "baryton": {
         "title": "Baryton (model SB1)",
         "text": "Halachic approval from Tsomet, no. <num>0959-0126-001</num>.",
