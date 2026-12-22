@@ -20,6 +20,9 @@ Hyp's payment page inside the cart.
   confirmed only by `lib/orders/confirm.ts`.
 - A buyer who pays but never comes back to the site leaves an unconfirmed order.
   `lib/orders/unconfirmed.ts` e-mails the shop a list of them, once a day at most.
+- Two e-mails can follow a purchase: how to use the machine (day 7) and a request for
+  an opinion (day 21). Each is off until switched on in the admin settings; days are in
+  `config/follow-ups.ts`, texts in `lib/email/follow-up-strings.ts`.
 
 ## Run it locally
 

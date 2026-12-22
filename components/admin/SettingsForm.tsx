@@ -62,6 +62,8 @@ export default function SettingsForm({ settings }: { settings: ShopSettings }) {
       pickupPoints,
       orderCopyEmail: email.trim() || null,
       banner,
+      tipsEmail: settings.tipsEmail,
+      reviewEmail: settings.reviewEmail,
     };
     setErrors([]);
     setDone(false);

@@ -9,11 +9,12 @@ import { getOrderCopyEmail } from "@/lib/catalog";
 import { shopDate } from "@/lib/catalog/dates";
 import { transaction } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
-import { escape, money } from "@/lib/email/render";
+import { escape } from "@/lib/email/layout";
+import { money } from "@/lib/email/render";
 import type { Customer } from "@/lib/hyp";
 
-/** Any fixed number, the same in every container. */
-const REPORT_LOCK = 7_422_102;
+/** Any fixed number no other lock uses, the same in every container. */
+const REPORT_LOCK = 7_422_104;
 
 type Row = { id: string; total_agorot: number; created_at: Date; customer: Customer | null };
 
