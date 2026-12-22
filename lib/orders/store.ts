@@ -8,7 +8,9 @@ import type {
   OrderStatus,
   RefundHow,
   RefundResult,
+  RefundSeen,
   RefundStatus,
+  ResolveRefundResult,
   RetryResult,
 } from "@/lib/admin/types";
 import type { Locale } from "@/config/locales";
@@ -319,10 +321,10 @@ const TRANSACTION_ID = /^\d+$/;
 export async function claimRefund(
   id: string,
   amount: number,
-): Promise<{ ok: true; transactionId: string; total: number } | Extract<RefundResult, { ok: false }>> {
+): Promise<{ ok: true; transactionId: string; total: number; cancelOnly: boolean } | Extract<RefundResult, { ok: false }>> {
   return transaction(async (client) => {
-    const { rows } = await client.query<OrderRow>(
-      `SELECT ${ORDER_COLUMNS} FROM orders WHERE id = $1 FOR UPDATE`,
+    const { rows } = await client.query<OrderRow & { refund_doubted: boolean }>(
+      `SELECT ${ORDER_COLUMNS}, refund_doubted FROM orders WHERE id = $1 FOR UPDATE`,
       [id],
     );
     if (!rows[0]) return { ok: false, error: "not_found" };
@@ -334,7 +336,7 @@ export async function claimRefund(
     if (!transactionId || !TRANSACTION_ID.test(transactionId)) return { ok: false, error: "no_transaction" };
     if (amount !== total) return { ok: false, error: "amount_mismatch" };
     await client.query("UPDATE orders SET refund = 'pending', refund_at = now() WHERE id = $1", [id]);
-    return { ok: true, transactionId, total };
+    return { ok: true, transactionId, total, cancelOnly: rows[0].refund_doubted };
   });
 }
 
@@ -357,5 +359,31 @@ export async function saveRefund(
       );
     }
     return rows[0].refund_at;
+  });
+}
+
+/** Ends an unknown refund on the owner's word, with its line in the history. */
+export async function resolveUnknownRefund(
+  id: string,
+  saw: RefundSeen,
+): Promise<{ ok: true; refundedAt: Date | null } | Extract<ResolveRefundResult, { ok: false }>> {
+  const how: RefundHow | null = saw === "nothing" ? null : saw;
+  return transaction(async (client) => {
+    const { rows } = await client.query<Pick<OrderRow, "refund">>(
+      `SELECT ${current("refund")} AS refund FROM orders WHERE id = $1 FOR UPDATE`,
+      [id],
+    );
+    if (!rows[0]) return { ok: false, error: "not_found" };
+    if (rows[0].refund !== "unknown") return { ok: false, error: "not_unknown" };
+    const { rows: saved } = await client.query<{ refund_at: Date }>(
+      `UPDATE orders SET refund = $2, refund_at = now(), refund_how = $3, refund_doubted = true
+        WHERE id = $1 RETURNING refund_at`,
+      [id, how ? "refunded" : "none", how],
+    );
+    await client.query(
+      `INSERT INTO shop_history (subject, field, old_value, new_value) VALUES ($1, 'refunded', '"unknown"', $2)`,
+      [`order:${id}`, JSON.stringify(how !== null)],
+    );
+    return { ok: true, refundedAt: how ? saved[0].refund_at : null };
   });
 }

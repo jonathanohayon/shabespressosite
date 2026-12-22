@@ -6,7 +6,8 @@ import type { OrderDetail, RefundResult } from "@/lib/admin/types";
 import { adminRequest } from "./api";
 import ConfirmDialog from "./ConfirmDialog";
 import { formatInstant, formatMoney } from "./format";
-import { CHECK_IN_HYP, REFUNDED, refundMessage } from "./refund-text";
+import { REFUNDED, refundMessage, UNKNOWN_REFUND } from "./refund-text";
+import RefundOutcome, { ONLY_CANCEL } from "./RefundOutcome";
 
 type Props = {
   order: Pick<
@@ -56,7 +57,22 @@ export default function RefundOrder({ order }: Props) {
       ) : order.refund === "pending" ? (
         <p className="mt-3 text-sm text-muted">Remboursement en cours. Rechargez la page dans quelques minutes.</p>
       ) : order.refund === "unknown" ? (
-        <p className="mt-3 text-sm text-danger">Hyp n’a pas répondu. {CHECK_IN_HYP}</p>
+        <>
+          <p className="mt-3 text-sm text-danger">{UNKNOWN_REFUND}</p>
+          <RefundOutcome
+            orderId={order.id}
+            amount={amount}
+            transactionId={order.transactionId}
+            onDone={(seen) => {
+              // The only way back to the button after an unclear answer.
+              setLocked(seen !== "nothing");
+              sent.current = seen !== "nothing";
+              setResult(seen === "nothing" ? { tone: "good", text: `C’est noté : rien n’a été remboursé. ${ONLY_CANCEL}` } : null);
+              router.refresh();
+            }}
+            onStale={() => router.refresh()}
+          />
+        </>
       ) : (
         <>
           <p className="mt-3 text-sm text-muted">

@@ -9,6 +9,7 @@ vi.mock("@/lib/admin/session", async (load) => ({
 }));
 
 import { POST as paymentRoute } from "@/app/api/admin/orders/[id]/payment/route";
+import { POST as outcomeRoute } from "@/app/api/admin/orders/[id]/refund/outcome/route";
 import { POST as refundRoute } from "@/app/api/admin/orders/[id]/refund/route";
 import { adminService as admin } from "@/lib/admin/service";
 import { query } from "@/lib/db";
@@ -214,6 +215,93 @@ describe("refunding", () => {
     expect(calls).toEqual(none);
   });
 
+  it("logs what Hyp's answer looked like, and nothing it said", async () => {
+    // One text, so one line in the log, which `captureLogs` quotes once more.
+    const tracesOf = (line: string) => JSON.parse(JSON.parse(line.slice(line.indexOf('" "') + 2))).traces;
+    const answers: [string, object][] = [
+      [`TransId=${HYP_ID}&CCode=0&Hesh=EZ&ClientName=Dana`, {
+        status: 200, ccode: "0", fields: ["TransId", "CCode", "Hesh", "ClientName"], transId: "same", reversalStatus: "absent",
+      }],
+      ["TransId=00&CCode=0&ReversalStatus=000", { ccode: "0", transId: "different", reversalStatus: "000" }],
+      ["<html><b a='x'>Dana Testfield&CCode=901&PassP=fake-passp</html>", { fields: [], transId: "absent" }],
+      ["CCode=dana@example.test", { ccode: "unreadable", fields: ["CCode"] }],
+      ["Dana Testfield, 1 Sample Street", { ccode: "absent", fields: [], length: 31 }],
+      ["CCode=901", { ccode: "901", type: "text/plain" }],
+    ];
+    for (const [i, [answer, expected]] of answers.entries()) {
+      const { orderId, amount } = await recorded(false, `${HYP_ID}${i}`);
+      logs.length = 0;
+      stubProviders({ cancel: text(answer.replace(HYP_ID, `${HYP_ID}${i}`)) });
+      await admin.refund(orderId, amount);
+      expect(tracesOf(logs[0])).toEqual([expect.objectContaining({ action: "CancelTrans", ...expected })]);
+    }
+    const { orderId, amount } = await recorded(false, "777777");
+    logs.length = 0;
+    stubProviders({ cancel: text(TOO_LATE), refund: boom });
+    await admin.refund(orderId, amount);
+    expect(tracesOf(logs[0])).toEqual([
+      expect.objectContaining({ action: "CancelTrans", ccode: "920", transId: "different" }),
+      { action: "zikoyAPI", failure: "Error" },
+    ]);
+  });
+
+  it("ends an unknown refund with what the owner saw in Hyp", async () => {
+    const { orderId, amount } = await recorded();
+    expect(await admin.resolveRefund(orderId, "refunded")).toEqual({ ok: false, error: "not_unknown" });
+    expect(await admin.resolveRefund("nope", "refunded")).toEqual({ ok: false, error: "not_found" });
+    const calls = stubProviders({ cancel: boom });
+    await admin.refund(orderId, amount);
+
+    // Two tabs at once: the first one counts.
+    const both = await Promise.all([admin.resolveRefund(orderId, "cancelled"), admin.resolveRefund(orderId, "nothing")]);
+    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    expect(both).toContainEqual({ ok: false, error: "not_unknown" });
+    expect(calls.cancel).toHaveLength(1);
+    expect(calls.refund).toHaveLength(0);
+
+    for (const saw of ["cancelled", "refunded"] as const) {
+      // The server stopped halfway: unknown after 5 minutes, not before.
+      await query("UPDATE orders SET refund = 'pending', refund_how = NULL, refund_at = now() WHERE id = $1", [orderId]);
+      expect(await admin.resolveRefund(orderId, saw)).toEqual({ ok: false, error: "not_unknown" });
+      await query("UPDATE orders SET refund_at = now() - interval '6 minutes' WHERE id = $1", [orderId]);
+      expect(await admin.resolveRefund(orderId, saw)).toEqual({ ok: true, refund: "refunded", refundedAt: expect.any(String) });
+      expect(await admin.getOrder(orderId)).toMatchObject({ refund: "refunded", refundHow: saw });
+      expect((await history(orderId))[0]).toEqual(["refunded", "unknown", true]);
+    }
+    expect(await revenue()).toBe(0);
+    expect(await admin.refund(orderId, amount)).toEqual({ ok: false, error: "already_refunded" });
+    expect(calls.cancel).toHaveLength(1);
+  });
+
+  it("never asks for a second transaction once a refund was unknown", async () => {
+    const { orderId, amount } = await recorded();
+    const calls = stubProviders({ cancel: boom });
+    await admin.refund(orderId, amount);
+
+    // It was cancelled at Hyp, but the owner missed it: Hyp now says "too late".
+    const late = stubProviders({ cancel: text(TOO_LATE) });
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      expect(await admin.resolveRefund(orderId, "nothing")).toEqual({ ok: true, refund: "none", refundedAt: null });
+      expect(await admin.getOrder(orderId)).toMatchObject({ refund: "none", refundedAt: null, refundHow: null });
+      expect((await history(orderId))[0]).toEqual(["refunded", "unknown", false]);
+      expect(await revenue()).toBe(amount);
+      expect(await admin.refund(orderId, amount)).toEqual({ ok: false, error: "unknown" });
+      expect(late.cancel).toHaveLength(attempt);
+    }
+    // A clear refusal in between does not lift it.
+    await admin.resolveRefund(orderId, "nothing");
+    stubProviders({ cancel: text("CCode=901") });
+    expect(await admin.refund(orderId, amount)).toMatchObject({ error: "refused" });
+    const last = stubProviders({ cancel: text(TOO_LATE) });
+    expect(await admin.refund(orderId, amount)).toEqual({ ok: false, error: "unknown" });
+    expect([...calls.refund, ...late.refund, ...last.refund]).toHaveLength(0);
+
+    // Cancelling the payment is still allowed.
+    await admin.resolveRefund(orderId, "nothing");
+    stubProviders();
+    expect(await admin.refund(orderId, amount)).toMatchObject({ ok: true, how: "cancelled" });
+  });
+
   it("stops the retries", async () => {
     const { orderId, amount } = await unpaid();
     stubProviders({ invoice: () => Response.json({ Success: false }) });
@@ -252,4 +340,14 @@ it("both routes are for a signed-in admin on this site only", async () => {
   expect(await send(paymentRoute, payment)).toBe(409);
   expect(await send(refundRoute, { amount })).toBe(200);
   expect(calls.cancel).toHaveLength(1);
+
+  for (const bad of [null, {}, { saw: true }, { saw: "none" }]) expect(await send(outcomeRoute, bad)).toBe(400);
+  expect(await send(outcomeRoute, { saw: "refunded" })).toBe(409);
+  await query("UPDATE orders SET refund = 'unknown', refund_how = NULL");
+  expect(await send(outcomeRoute, { saw: "refunded" }, "nope")).toBe(404);
+  expect(await send(outcomeRoute, { saw: "refunded" }, orderId, "https://evil.test")).toBe(403);
+  session.open = false;
+  expect(await send(outcomeRoute, { saw: "refunded" })).toBe(401);
+  session.open = true;
+  expect(await send(outcomeRoute, { saw: "nothing" })).toBe(200);
 });

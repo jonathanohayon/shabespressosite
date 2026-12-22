@@ -14,6 +14,9 @@ export const REFUNDED: Record<RefundHow, string> = {
 export const CHECK_IN_HYP =
   "Le remboursement est peut-être passé. Vérifiez dans Hyp avant toute nouvelle tentative : le client pourrait être remboursé deux fois.";
 
+/** True whatever happened: no answer, or one the site does not understand. */
+export const UNKNOWN_REFUND = `Hyp n’a pas confirmé clairement le remboursement. ${CHECK_IN_HYP}`;
+
 /**
  * What the admin reads after a refund. Without a clear answer from our own
  * server, the money may have moved: never "nothing happened", never "try again".
@@ -41,6 +44,6 @@ export function refundMessage(status: number, data: RefundResult | null): { tone
     case "not_found":
       return bad("Cette commande ne peut pas être remboursée ici. Rien n’a été remboursé.");
     default:
-      return bad(`Hyp n’a pas répondu. ${CHECK_IN_HYP}`);
+      return bad(UNKNOWN_REFUND);
   }
 }
