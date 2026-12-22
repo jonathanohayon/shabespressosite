@@ -482,7 +482,12 @@ export default function CartPage() {
               ) : (
                 <>
                   <PaymentMethods secured className="mb-5" />
-                  {!HYP_RETURNS_BUYERS && <p className="mb-5 rounded-lg border border-line bg-paper p-4 text-sm">{tp("afterPayment")}</p>}
+                  {!HYP_RETURNS_BUYERS && (
+                    <div className="mb-5 space-y-2 rounded-lg border border-line bg-paper p-4 text-sm">
+                      <p>{tp("afterPayment")}</p>
+                      <p className="font-semibold">{tp("payOnce")}</p>
+                    </div>
+                  )}
                   <HypPayIframe
                     customer={customer}
                     shipping={shipping}
