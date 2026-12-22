@@ -12,6 +12,7 @@ import PaymentClosed from "@/components/payment/PaymentClosed";
 import PaymentMethods from "@/components/payment/PaymentMethods";
 import PayPalPayment from "@/components/payment/PayPalPayment";
 import { pickLocale } from "@/config/locales";
+import { CONSENT_VERSION, CONSENT_WORDINGS } from "@/config/marketing-consent";
 import { HYP_RETURNS_BUYERS, ONLINE_PAYMENT_OPEN } from "@/config/payment";
 import { useCart } from "@/context/CartContext";
 import { useCatalog, useRefreshCatalog } from "@/context/CatalogContext";
@@ -60,6 +61,8 @@ export default function CartPage() {
   const [country, setCountry] = useState("IL");
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({});
   const [infoTried, setInfoTried] = useState(false);
+  /** Never ticked in advance, and never needed to pay. */
+  const [marketing, setMarketing] = useState(false);
   const [method, setMethod] = useState<"pickup" | "home" | null>(null);
   const [pickupCity, setPickupCity] = useState("");
   const [shippingTried, setShippingTried] = useState(false);
@@ -206,7 +209,7 @@ export default function CartPage() {
   /** PayPal above the card payment, when the shop has it. */
   const payPal = (card: React.ReactNode) => {
     if (!paypalClientId || !shipping) return card;
-    const request = toCheckoutRequest(locale, items, customer, shipping);
+    const request = toCheckoutRequest(locale, items, customer, shipping, marketing);
     return (
       <PayPalPayment
         clientId={paypalClientId}
@@ -370,6 +373,21 @@ export default function CartPage() {
                   })}
                 </p>
               )}
+              <label className="mt-6 flex cursor-pointer items-start gap-3 py-2 text-sm leading-relaxed text-muted">
+                <input
+                  type="checkbox"
+                  name="marketing"
+                  checked={marketing}
+                  onChange={(e) => setMarketing(e.target.checked)}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-copper"
+                />
+                {/* Not in messages/: the order stores which version was read. */}
+                <span>{CONSENT_WORDINGS[CONSENT_VERSION][pickLocale(locale)]}</span>
+              </label>
+              {/* A new tab: the details already typed stay here. */}
+              <Link href="/privacy" target="_blank" className="ms-8 inline-flex min-h-11 items-center text-sm text-muted underline underline-offset-4 hover:text-ink">
+                {t("privacyLink")}
+              </Link>
               {offSaleTried && hasOffSale && (
                 <p role="alert" className="mt-5 text-sm text-danger">
                   {t("offSaleBlock")}
@@ -509,6 +527,7 @@ export default function CartPage() {
                     customer={customer}
                     shipping={shipping}
                     expectedTotal={agreedTotal}
+                    marketing={marketing}
                     onQuote={setQuote}
                     onRefused={refused}
                   />

@@ -112,7 +112,7 @@ export default function PayPalPayment({ clientId, request, onRefused, children }
   return (
     <>
       {open && (
-        <div role={checking ? "status" : "alert"} className="rounded-lg border border-line bg-paper p-6">
+        <div role={checking ? "status" : "alert"} className="mt-4 rounded-lg border border-line bg-paper p-6">
           {checking ? (
             <p>{t("checking")}</p>
           ) : (
@@ -138,7 +138,7 @@ export default function PayPalPayment({ clientId, request, onRefused, children }
       )}
       {button !== "absent" && (
         // Hidden, not removed: after a refusal PayPal goes on in the same window.
-        <section aria-label="PayPal" className={open ? "hidden" : "mb-6"}>
+        <section aria-label="PayPal" className={open ? "hidden" : "mb-6 mt-4"}>
           {/* PayPal's own pages are light: its button is drawn for a light ground. */}
           <div ref={target} className="min-h-12" />
           <p role="status" className="mt-3 text-sm empty:hidden">{notice && t(notice)}</p>

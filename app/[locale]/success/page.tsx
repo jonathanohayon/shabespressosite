@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import PickupDetails from "@/components/pickup/PickupDetails";
 import { useCart } from "@/context/CartContext";
 import { useCatalog } from "@/context/CatalogContext";
-import { pointNamed } from "@/lib/pickup";
+import { pointById } from "@/lib/pickup";
 import { useTranslations } from "next-intl";
 import {
   confirmPayment,
@@ -104,7 +104,7 @@ export default function SuccessPage() {
       <p className="text-[#9a7255] text-sm mb-10">{view.hint}</p>
       {confirmed && (
         <PickupDetails
-          point={pointNamed(pickupPoints, result?.pickupCity)}
+          point={pointById(pickupPoints, result?.pickupCityId)}
           className="mx-auto mb-10 max-w-md rounded-xl border border-line bg-surface p-6"
         />
       )}
