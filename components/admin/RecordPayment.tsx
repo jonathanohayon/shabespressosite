@@ -102,7 +102,7 @@ export default function RecordPayment({ order, description }: Props) {
             {[
               ["Montant", amount],
               ["Heure, à peu près", formatInstant(order.createdAt)],
-              ["Description", description],
+              ["Description, à peu près", description],
             ].map(([label, value]) => (
               <div key={label} className="flex justify-between gap-4">
                 <dt className="shrink-0 text-muted">{label}</dt>
@@ -173,7 +173,7 @@ export default function RecordPayment({ order, description }: Props) {
             <li>être <strong>réussie</strong> ;</li>
             <li>être de <strong>{amount}</strong> ;</li>
             <li>dater d’environ <strong>{formatInstant(order.createdAt)}</strong> ;</li>
-            <li>porter la description <strong>{description}</strong>.</li>
+            <li>décrire la même machine et la même livraison : <strong>{description}</strong>, à peu près.</li>
           </ul>
           <p>
             {sendDocuments
