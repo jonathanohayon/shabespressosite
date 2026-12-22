@@ -9,20 +9,46 @@ const FIELDS = [
 type Props = {
   city: PickupPoint;
   languages: readonly { code: "fr" | "en" | "he"; label: string }[];
+  /** A point just added shows everything there is to fill in. */
+  startOpen?: boolean;
   onChange: (change: Partial<PickupPoint>) => void;
 };
 
 /** Everything a buyer needs to collect an order. All of it is public on the site. */
-export default function PickupFields({ city, languages, onChange }: Props) {
+export default function PickupFields({ city, languages, startOpen, onChange }: Props) {
+  const contact = [city.contact, city.phone].map((text) => text.trim()).filter(Boolean).join(", ");
   return (
-    <details className="mt-2">
-      <summary className="min-h-11 cursor-pointer py-2.5 text-sm underline underline-offset-4">
-        Adresse, horaires et contact
+    <details open={startOpen} className="group mt-2">
+      <summary className="min-h-11 cursor-pointer py-2.5 text-sm">
+        <span className="underline underline-offset-4">Adresse, horaires et contact</span>
+        <span className="text-muted group-open:hidden"> · {contact || "aucun contact"}</span>
       </summary>
       <p className="text-sm text-muted">
         Visible par tous sur le site. Laissez vide ce que vous ne voulez pas afficher ; un texte rempli doit l’être dans
         les trois langues.
       </p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+        <label>
+          <span className="text-sm">Nom du contact</span>
+          <input
+            maxLength={60}
+            value={city.contact}
+            onChange={(e) => onChange({ contact: e.target.value })}
+            className="field mt-1"
+          />
+        </label>
+        <label>
+          <span className="text-sm">Téléphone</span>
+          <input
+            type="tel"
+            dir="ltr"
+            maxLength={30}
+            value={city.phone}
+            onChange={(e) => onChange({ phone: e.target.value })}
+            className="field mt-1"
+          />
+        </label>
+      </div>
       {FIELDS.map(({ key, label, rows }) => (
         <fieldset key={key} className="mt-4">
           <legend className="font-semibold">{label}</legend>
@@ -44,28 +70,6 @@ export default function PickupFields({ city, languages, onChange }: Props) {
           </div>
         </fieldset>
       ))}
-      <div className="mt-4 grid gap-4 sm:grid-cols-3">
-        <label>
-          <span className="text-sm">Téléphone</span>
-          <input
-            type="tel"
-            dir="ltr"
-            maxLength={30}
-            value={city.phone}
-            onChange={(e) => onChange({ phone: e.target.value })}
-            className="field mt-1"
-          />
-        </label>
-        <label>
-          <span className="text-sm">Nom du contact</span>
-          <input
-            maxLength={60}
-            value={city.contact}
-            onChange={(e) => onChange({ contact: e.target.value })}
-            className="field mt-1"
-          />
-        </label>
-      </div>
     </details>
   );
 }

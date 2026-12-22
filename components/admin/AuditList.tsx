@@ -8,7 +8,7 @@ const FIELDS: Record<string, string> = {
   sale: "Promotion",
   available: "Disponible",
   delivery: "Frais de livraison",
-  pickupPoints: "Villes de retrait",
+  pickupPoints: "Points de retrait",
   orderCopyEmail: "Copie des commandes",
   banner: "Bandeau",
   tipsEmail: "E-mail de conseils",
