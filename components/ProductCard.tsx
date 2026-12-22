@@ -1,116 +1,52 @@
-"use client";
-
-import { Link, useRouter } from "@/lib/navigation";
 import Image from "next/image";
-import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { useRef } from "react";
-import { useTranslations } from "next-intl";
-import { Product } from "@/lib/products";
-import { useCart } from "@/context/CartContext";
-import Price from "@/components/Price";
+import { useLocale, useTranslations } from "next-intl";
+import AddToCartButton from "@/components/products/AddToCartButton";
+import ProductPrice from "@/components/products/ProductPrice";
+import { Link } from "@/lib/navigation";
+import { localizeProduct, type Product } from "@/lib/products";
 
-export default function ProductCard({ product, index = 0 }: { product: Product; index?: number }) {
-  const { addItem } = useCart();
-  const router = useRouter();
+type Props = {
+  product: Product;
+  /** Heading level that fits the page outline. */
+  heading?: "h2" | "h3";
+  /** Position in the grid. Accepted for existing callers, no longer used. */
+  index?: number;
+};
+
+export default function ProductCard({ product, heading: Heading = "h3" }: Props) {
   const t = useTranslations("ProductDetail");
-  const ref = useRef<HTMLDivElement>(null);
-
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
-  const rotateX = useSpring(useTransform(mouseY, [-0.5, 0.5], [8, -8]), { stiffness: 300, damping: 30 });
-  const rotateY = useSpring(useTransform(mouseX, [-0.5, 0.5], [-8, 8]), { stiffness: 300, damping: 30 });
-
-  function handleMouseMove(e: React.MouseEvent<HTMLDivElement>) {
-    if (!ref.current) return;
-    const rect = ref.current.getBoundingClientRect();
-    mouseX.set((e.clientX - rect.left) / rect.width - 0.5);
-    mouseY.set((e.clientY - rect.top) / rect.height - 0.5);
-  }
-
-  function handleMouseLeave() {
-    mouseX.set(0);
-    mouseY.set(0);
-  }
-
-  function handleOrder() {
-    addItem(product);
-    router.push("/cart");
-  }
-
-  const discount = Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100);
+  const { name, slug, image, price, originalPrice, description } = localizeProduct(product, useLocale());
+  const href = `/products/${slug}`;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
-      transition={{ duration: 0.4, delay: index * 0.08, ease: [0.25, 0.46, 0.45, 0.94] }}
-      style={{ perspective: 1000 }}
-    >
-      <motion.div
-        ref={ref}
-        style={{ rotateX, rotateY, transformStyle: "preserve-3d" }}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
-        className="card-luxury rounded-2xl overflow-hidden group cursor-pointer"
-      >
-        {/* Image */}
-        <Link href={`/products/${product.slug}`}>
-          <div className="relative h-64 overflow-hidden bg-[#f0e4d4]">
-            <Image
-              src={product.image}
-              alt={product.name}
-              fill
-              className="object-cover transition-transform duration-700 group-hover:scale-110"
-            />
-            {/* Gradient overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#ffffff] via-transparent to-transparent opacity-60" />
-
-            {/* Discount badge */}
-            {discount > 0 && (
-              <div className="absolute top-4 right-4 bg-[#c4521a] text-[#fdf6ee] text-xs font-bold px-2 py-1 rounded-full">
-                -{discount}%
-              </div>
-            )}
-
-            {/* Gold shine on hover */}
-            <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500"
-              style={{ background: "linear-gradient(135deg, rgba(200,169,110,0.08) 0%, transparent 60%)" }} />
-          </div>
-        </Link>
-
-        {/* Content */}
-        <div className="p-6" style={{ transform: "translateZ(20px)" }}>
-          <Link href={`/products/${product.slug}`}>
-            <h3 className="font-[family-name:var(--font-playfair)] text-xl font-bold text-[#2c1a0e] mb-2 group-hover:text-[#c4521a] transition-colors duration-300">
-              {product.name}
-            </h3>
+    <article className="card flex h-full flex-col overflow-hidden">
+      {/* The name below is the accessible link; this one is for the pointer. */}
+      <Link href={href} tabIndex={-1} aria-hidden className="relative block aspect-square bg-sand">
+        <Image
+          src={image}
+          alt=""
+          fill
+          sizes="(min-width: 1024px) 22rem, (min-width: 768px) 50vw, 100vw"
+          className="object-cover"
+        />
+      </Link>
+      <div className="flex flex-1 flex-col p-6">
+        <Heading className="font-display text-2xl font-semibold">
+          <Link href={href} className="transition-colors hover:text-copper">
+            {name}
           </Link>
-
-          <p className="text-[#9a7255] text-sm mb-5 line-clamp-2 leading-relaxed">{product.description}</p>
-
-          {/* Price + CTA */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-baseline gap-2">
-              <span className="shimmer font-[family-name:var(--font-playfair)] text-2xl font-bold"><Price amount={product.price} /></span>
-              {product.originalPrice > product.price && (
-                <span className="text-[#9a7255] text-sm line-through"><Price amount={product.originalPrice} /></span>
-              )}
-            </div>
-
-            <motion.button
-              onClick={handleOrder}
-              whileTap={{ scale: 0.95 }}
-              className="btn-gold px-5 py-2 rounded-full text-xs tracking-widest uppercase transition-all duration-300"
-            >
-              {t("orderShort")}
-            </motion.button>
+        </Heading>
+        <p className="mt-2 mb-5 leading-relaxed text-muted">{description}</p>
+        <div className="mt-auto">
+          <ProductPrice price={price} originalPrice={originalPrice} />
+          <div className="mt-5 flex flex-col gap-3">
+            <AddToCartButton slug={slug} />
+            <Link href={href} className="btn-secondary" aria-label={t("viewNamed", { name })}>
+              {t("view")}
+            </Link>
           </div>
         </div>
-
-        {/* Bottom gold line on hover */}
-        <div className="h-[2px] bg-gradient-to-r from-transparent via-[#c4521a] to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-500 origin-center" />
-      </motion.div>
-    </motion.div>
+      </div>
+    </article>
   );
 }

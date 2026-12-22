@@ -1,126 +1,118 @@
-"use client";
-
-import { useParams } from "next/navigation";
-import { getProductBySlug } from "@/lib/products";
-import { useCart } from "@/context/CartContext";
-import { Link, useRouter } from "@/lib/navigation";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import ProductCarousel from "@/components/ProductCarousel";
-import { motion } from "framer-motion";
-import { useTranslations } from "next-intl";
-import Price from "@/components/Price";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import AddToCartButton from "@/components/products/AddToCartButton";
+import ProductGallery from "@/components/products/ProductGallery";
+import ProductPrice from "@/components/products/ProductPrice";
+import ShabbatUse from "@/components/products/ShabbatUse";
+import StickyBuyBar from "@/components/products/StickyBuyBar";
+import { Link } from "@/lib/navigation";
+import { getProductBySlug, localizeProduct, products } from "@/lib/products";
+import { pageMetadata, productJsonLd } from "@/lib/seo";
 
-export default function ProductPage() {
-  const params = useParams();
-  const product = getProductBySlug(params.slug as string);
-  const { addItem } = useCart();
-  const router = useRouter();
-  const t = useTranslations("ProductDetail");
+type Props = { params: Promise<{ locale: string; slug: string }> };
 
-  if (!product) return notFound();
+const MAIN_BUTTON_ID = "add-to-cart";
 
-  function handleOrder() {
-    addItem(product!);
-    router.push("/cart");
-  }
+export function generateStaticParams() {
+  return products.map(({ slug }) => ({ slug }));
+}
 
-  const discount = Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100);
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale, slug } = await params;
+  const found = getProductBySlug(slug);
+  if (!found) return {};
+  const product = localizeProduct(found, locale);
+  const t = await getTranslations({ locale, namespace: "ProductDetail" });
+  return pageMetadata({
+    locale,
+    path: `/products/${slug}`,
+    title: t("metaTitle", { name: product.name }),
+    description: product.longDescription,
+    image: product.image,
+  });
+}
+
+export default async function ProductPage({ params }: Props) {
+  const { locale, slug } = await params;
+  setRequestLocale(locale);
+  const found = getProductBySlug(slug);
+  if (!found) notFound();
+
+  const product = localizeProduct(found, locale);
+  const t = await getTranslations("ProductDetail");
+  const jsonLd = productJsonLd({
+    locale,
+    slug,
+    name: product.name,
+    description: product.longDescription,
+    images: product.images,
+    price: product.price,
+  });
 
   return (
-    <div className="min-h-screen bg-white pt-20 sm:pt-24">
-      <div className="max-w-5xl mx-auto px-6 py-16">
+    <div>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
+      <div className="container-page py-6 md:py-12">
+        <Link
+          href="/products"
+          className="inline-flex min-h-11 items-center gap-2 text-muted transition-colors hover:text-copper"
+        >
+          <svg className="flip-rtl" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M19 12H5m6-6-6 6 6 6" />
+          </svg>
+          {t("back")}
+        </Link>
 
-        <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5 }}>
-          <Link href="/products" className="text-[#7a5c45] hover:text-[#c4521a] text-sm tracking-widest uppercase flex items-center gap-2 mb-12 transition-colors duration-300 group">
-            <span className="group-hover:-translate-x-1 transition-transform duration-300">←</span>
-            {t("back")}
-          </Link>
-        </motion.div>
+        <div className="mt-4 grid items-start gap-8 md:mt-6 md:grid-cols-2 md:gap-12 lg:gap-16">
+          <ProductGallery images={product.images} name={product.name} />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-16 items-start">
-
-          <motion.div
-            initial={{ opacity: 0, x: -40 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.8, ease: [0.25, 0.46, 0.45, 0.94] }}
-          >
-            <ProductCarousel images={product.images} name={product.name} discount={discount} />
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, x: 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.8, delay: 0.1, ease: [0.25, 0.46, 0.45, 0.94] }}
-            className="space-y-8"
-          >
-            <div>
-              <p className="text-[#c4521a] text-xs tracking-[0.3em] uppercase mb-3">{t("brand")}</p>
-              <h1 className="font-[family-name:var(--font-playfair)] text-3xl md:text-5xl font-bold text-[#1c0f08] leading-tight mb-4">
-                {product.name}
-              </h1>
-              <div className="flex items-baseline gap-4">
-                <span className="shimmer font-[family-name:var(--font-playfair)] text-4xl font-bold"><Price amount={product.price} /></span>
-                {product.originalPrice > product.price && (
-                  <span className="text-[#9a7255] line-through text-xl"><Price amount={product.originalPrice} /></span>
-                )}
-              </div>
+          <div>
+            <h1 className="font-display text-4xl leading-tight font-semibold lg:text-5xl">{product.name}</h1>
+            <div className="mt-4">
+              <ProductPrice price={product.price} originalPrice={product.originalPrice} className="text-3xl" />
             </div>
+            <p className="mt-6 text-lg leading-relaxed text-muted">{product.longDescription}</p>
 
-            <div className="h-px bg-gradient-to-r from-[#c4521a]/20 via-[#c4521a]/08 to-transparent" />
-
-            <p className="text-[#7a5c45] leading-relaxed">{product.longDescription}</p>
-
-            <ul className="space-y-3">
-              {product.features.map((f, i) => (
-                <motion.li
-                  key={f}
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.4 + i * 0.06, duration: 0.5 }}
-                  className="flex items-start gap-3 text-sm text-[#1c0f08]/80"
-                >
-                  <span className="text-[#c4521a] mt-0.5 flex-shrink-0">✦</span>
-                  {f}
-                </motion.li>
+            <h2 className="mt-8 font-semibold">{t("features_title")}</h2>
+            <ul className="mt-3 list-disc space-y-2 ps-5 leading-relaxed marker:text-copper">
+              {product.features.map((feature) => (
+                <li key={feature}>{feature}</li>
               ))}
             </ul>
 
-            <motion.button
-              onClick={handleOrder}
-              whileTap={{ scale: 0.97 }}
-              className="w-full py-5 rounded-full text-sm tracking-widest uppercase font-bold transition-all duration-500 btn-gold"
-            >
-              {t("order")}
-            </motion.button>
-
-            <p className="text-[#9a7255] text-xs text-center tracking-wide">{t("delivery")}</p>
-          </motion.div>
+            <AddToCartButton slug={slug} id={MAIN_BUTTON_ID} className="mt-8 w-full" />
+            <p className="mt-4 text-sm leading-relaxed text-muted">{t("delivery")}</p>
+          </div>
         </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-          className="mt-24"
-        >
-          <p className="text-[#c4521a] text-xs tracking-[0.3em] uppercase mb-3 text-center">{t("specs_tag")}</p>
-          <h2 className="font-[family-name:var(--font-playfair)] text-3xl font-bold text-[#1c0f08] mb-10 text-center">
-            {t("specs_title")}
-          </h2>
-          <div className="card-luxury rounded-2xl overflow-hidden">
-            {product.specs.map(({ label, value }, i) => (
-              <div
-                key={label}
-                className={`flex justify-between items-center px-8 py-5 ${i !== product.specs.length - 1 ? "border-b border-[rgba(196,82,26,0.06)]" : ""}`}
-              >
-                <span className="text-[#7a5c45] text-sm tracking-wide">{label}</span>
-                <span className="text-[#1c0f08] font-medium text-sm">{value}</span>
-              </div>
-            ))}
-          </div>
-        </motion.div>
+        <div className="mt-14 grid items-start gap-10 md:mt-20 md:grid-cols-2 md:gap-12 lg:gap-16">
+          <section aria-labelledby="specs-title">
+            <h2 id="specs-title" className="font-display text-2xl font-semibold">
+              {t("specs_title")}
+            </h2>
+            <table className="mt-4 w-full border-t border-line">
+              <tbody>
+                {product.specs.map(({ label, value }) => (
+                  <tr key={label} className="border-b border-line align-top">
+                    <th scope="row" className="w-2/5 py-3 pe-4 text-start font-normal text-muted">
+                      {label}
+                    </th>
+                    <td className="py-3 text-start">{value}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+          <ShabbatUse tsometApproval={product.tsometApproval} />
+        </div>
       </div>
+
+      <StickyBuyBar slug={slug} price={product.price} watchId={MAIN_BUTTON_ID} />
     </div>
   );
 }
