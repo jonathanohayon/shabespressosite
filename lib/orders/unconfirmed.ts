@@ -5,11 +5,13 @@
  */
 import "server-only";
 
+import { currencySymbol } from "@/config/currencies";
 import { getOrderCopyEmail } from "@/lib/catalog";
 import { shopDate } from "@/lib/catalog/dates";
 import { transaction } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { escape } from "@/lib/email/layout";
+import type { ForeignAmounts } from "@/lib/exchange-rate";
 import { money } from "@/lib/email/render";
 import type { Customer } from "@/lib/hyp";
 import { forgetAfter } from "./store";
@@ -22,7 +24,7 @@ type Row = {
   twin_id: string | null;
   twin_with: "hyp" | "paypal" | null;
   has_paypal: boolean;
-  id: string; total_agorot: number; dollars_total: number | null; created_at: Date; customer: Customer; erased_at: Date;
+  id: string; total_agorot: number; foreign_amounts: ForeignAmounts | null; created_at: Date; customer: Customer; erased_at: Date;
 };
 
 const MEANS = { hyp: "par carte", paypal: "avec PayPal" };
@@ -48,10 +50,10 @@ function render(orders: Row[]) {
   const erases = erasesUnpaidCustomers();
   const headings = ["Commande", "Montant", "Heure", "Acheteur", "Remarque", ...(erases ? ["Coordonnées effacées le"] : [])];
   const rows = orders.map(
-    ({ id, total_agorot, dollars_total, created_at, customer, erased_at, ...payments }) =>
+    ({ id, total_agorot, foreign_amounts, created_at, customer, erased_at, ...payments }) =>
       `<tr>${[
         id,
-        dollars_total === null ? money(total_agorot / 100) : money(dollars_total, "$"),
+        foreign_amounts ? money(foreign_amounts.total, currencySymbol(foreign_amounts.currency)) : money(total_agorot / 100),
         WHEN.format(created_at),
         `${customer.firstName} ${customer.lastName}`,
         remark(payments),
@@ -100,7 +102,7 @@ export async function reportUnconfirmed(): Promise<void> {
     if (sentToday) return;
 
     const { rows: orders } = await client.query<Row>(
-      `SELECT id, total_agorot, (dollars->>'total')::int AS dollars_total, created_at, customer, ${forgetAfter("now()")} AS erased_at,
+      `SELECT id, total_agorot, foreign_amounts, created_at, customer, ${forgetAfter("now()")} AS erased_at,
               paypal_order_id IS NOT NULL AS has_paypal, twin_id, twin_with
          FROM orders LEFT JOIN LATERAL (
            SELECT paid.id AS twin_id, COALESCE(paid.paid_with, 'hyp') AS twin_with FROM orders AS paid

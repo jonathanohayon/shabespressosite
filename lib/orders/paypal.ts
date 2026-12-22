@@ -2,7 +2,7 @@
 import "server-only";
 
 import { isDeepStrictEqual } from "node:util";
-import type { DollarAmounts } from "@/lib/exchange-rate";
+import type { ForeignAmounts } from "@/lib/exchange-rate";
 import type { Consent } from "@/lib/payment/consent";
 import { toAgorot, type OrderDraft } from "@/lib/payment/order";
 import {
@@ -39,8 +39,8 @@ export type CaptureResult =
   | { ok: false; error: "unknown" };
 
 /** The machines are the same, so the prices decide. A newer rate giving the same ones changes nothing. */
-const samePrices = (a: DollarAmounts | null, b: DollarAmounts | null) =>
-  isDeepStrictEqual([a?.unitPrices, a?.shippingCost], [b?.unitPrices, b?.shippingCost]);
+const samePrices = (a: ForeignAmounts | null, b: ForeignAmounts | null) =>
+  isDeepStrictEqual([a?.currency, a?.unitPrices, a?.shippingCost], [b?.currency, b?.unitPrices, b?.shippingCost]);
 
 /** Throws when PayPal or the database gives no clear answer: then there is nothing to pay. */
 export async function openPayPal(
@@ -51,7 +51,7 @@ export async function openPayPal(
   const found = await orderForAttempt(draft, attemptId, consent);
   if ("paidOrderId" in found) return found;
   const { orderId, paypalOrderId: known } = found;
-  const dollars = draft.dollars ?? null;
+  const foreign = draft.foreign ?? null;
 
   if (known) {
     const before = await getPayPalOrder(known);
@@ -61,14 +61,14 @@ export async function openPayPal(
       if (settled?.ok) return { paidOrderId: orderId };
       if (settled?.error !== "declined") throw new Error("a PayPal payment of this order is not settled");
     }
-    if (before && before.status !== "VOIDED" && before.status !== "COMPLETED" && samePrices(found.dollars, dollars)) {
+    if (before && before.status !== "VOIDED" && before.status !== "COMPLETED" && samePrices(found.foreign, foreign)) {
       return { orderId, paypalOrderId: known };
     }
   }
   const created = await createPayPalOrder({ ...draft, id: orderId });
   // Of two requests at once, both get the one that was saved.
-  const saved = await savePayPalId(orderId, known, created, dollars);
-  if (!samePrices(saved.dollars, dollars)) throw new Error("another request opened this order at another price");
+  const saved = await savePayPalId(orderId, known, created, foreign);
+  if (!samePrices(saved.foreign, foreign)) throw new Error("another request opened this order at another price");
   return { orderId, paypalOrderId: saved.paypalOrderId };
 }
 
@@ -83,14 +83,14 @@ async function settle(order: StoredOrder, paypal: PayPalOrder): Promise<CaptureR
     return { ok: false, error: "unknown" };
   }
   // What PayPal was asked for, even if a card has paid the order since.
-  const [currency, total] = order.dollars ? ["USD", order.dollars.total] : ["ILS", order.total];
+  const [currency, total] = order.foreign ? [order.foreign.currency, order.foreign.total] : ["ILS", order.total];
   const right =
     paypal.customId === orderId && capture.currency === currency && toAgorot(Number(capture.amount)) === toAgorot(total);
   if (!right || !capture.id) {
     console.error("[paypal] payment does not match its order, look in PayPal", { orderId, captureId: capture.id });
     return { ok: false, error: "unknown" };
   }
-  const paid = await markPaid(order, { with: "paypal", id: capture.id, dollars: order.dollars });
+  const paid = await markPaid(order, { with: "paypal", id: capture.id, foreign: order.foreign });
   return paid ?? { ok: false, error: "unknown" };
 }
 

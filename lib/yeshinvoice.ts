@@ -4,7 +4,7 @@
  * `config/payment.ts` + `config/locales.ts`.
  *
  * In shekels: POST `YESHINVOICE_BASE_URL` (defaults to /api/v1/wcOrder), keys in the body.
- * In dollars: POST `YESHINVOICE_DOCUMENT_URL`, keys in the Authorization header.
+ * In dollars or euros: POST `YESHINVOICE_DOCUMENT_URL`, keys in the Authorization header.
  */
 
 import { BRAND } from "@/config/brand";
@@ -15,9 +15,9 @@ import {
   YESHINVOICE_DOCUMENT,
   YESHINVOICE_DOCUMENT_URL,
 } from "@/config/payment";
-import type { DollarAmounts } from "@/lib/exchange-rate";
+import type { ForeignAmounts } from "@/lib/exchange-rate";
 import type { SendOutcome } from "@/lib/orders/types";
-import { dollarsOf, type Order } from "@/lib/payment/order";
+import { foreignOf, type Order } from "@/lib/payment/order";
 
 const TIMEOUT_MS = 20_000;
 
@@ -84,20 +84,21 @@ function buildOrderDetails(order: Order) {
 const invoiceDate = (now: Date) =>
   new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Jerusalem" }).format(now);
 
-/** In dollars, at the rate kept with the order, so that the invoice says what the buyer paid. */
-function dollarDocument(order: Order, dollars: DollarAmounts, now: Date) {
-  const { usd, langId, taxInvoiceReceipt, closed, vatIncluded, paidWithPayPal } = YESHINVOICE_DOCUMENT;
+/** In dollars or euros, at the rate kept with the order, so that the invoice says what the buyer paid. */
+function foreignDocument(order: Order, foreign: ForeignAmounts, now: Date) {
+  const { currencyId, langId, taxInvoiceReceipt, closed, vatIncluded, paidWithPayPal } = YESHINVOICE_DOCUMENT;
   const { customer: c } = order;
+  const CurrencyID = currencyId[foreign.currency];
   const date = invoiceDate(now);
   const item = (Name: string, Sku: string, Quantity: number, Price: number) => ({
-    Name, Sku, Quantity, Price, vatType: vatIncluded, CurrencyId: usd, Rate: dollars.rate,
+    Name, Sku, Quantity, Price, vatType: vatIncluded, CurrencyId: CurrencyID, Rate: foreign.rate,
   });
   return {
     Title: BRAND.name,
     DocumentType: taxInvoiceReceipt,
     statusID: closed,
-    CurrencyID: usd,
-    ExchangeRate: dollars.rate,
+    CurrencyID,
+    ExchangeRate: foreign.rate,
     LangID: langId[order.locale],
     DateCreated: date,
     MaxDate: date,
@@ -117,10 +118,10 @@ function dollarDocument(order: Order, dollars: DollarAmounts, now: Date) {
       CountryCode: c.country,
     },
     items: [
-      ...order.items.map(({ product, quantity }) => item(product.name, product.id, quantity, dollars.unitPrices[product.id])),
-      ...(dollars.shippingCost > 0 ? [item(SHIPPING_LABEL[order.locale], "shipping", 1, dollars.shippingCost)] : []),
+      ...order.items.map(({ product, quantity }) => item(product.name, product.id, quantity, foreign.unitPrices[product.id])),
+      ...(foreign.shippingCost > 0 ? [item(SHIPPING_LABEL[order.locale], "shipping", 1, foreign.shippingCost)] : []),
     ],
-    payments: [{ TypeID: paidWithPayPal, Price: dollars.total, DueDate: date.slice(0, 10) }],
+    payments: [{ TypeID: paidWithPayPal, Price: foreign.total, DueDate: date.slice(0, 10) }],
   };
 }
 
@@ -137,9 +138,9 @@ export async function sendInvoice(order: Order): Promise<SendOutcome> {
     return "failed";
   }
 
-  const dollars = dollarsOf(order);
-  if (dollars) {
-    return post(YESHINVOICE_DOCUMENT_URL, dollarDocument(order, dollars, new Date()), {
+  const foreign = foreignOf(order);
+  if (foreign) {
+    return post(YESHINVOICE_DOCUMENT_URL, foreignDocument(order, foreign, new Date()), {
       Authorization: JSON.stringify({ secret: SecretKey, userkey: UserKey }),
     });
   }
