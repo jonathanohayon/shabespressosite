@@ -40,11 +40,11 @@
     },
     "shabbat": {
       "q": "How do I use it on Shabbat?",
-      "a": "The machine is manual and uses no electricity. Hot water is prepared before Shabbat. For the use itself, follow your rabbi's ruling."
+      "a": "The machine is manual and uses no electricity. Hot water is prepared before Shabbat. Each machine has its certificate: Tsomet for the Baryton, Badatz Ohel Moshe for the Soprano and Tenor."
     },
     "permitted": {
       "q": "Is a particular coffee or capsule permitted on Shabbat?",
-      "a": "We do not rule on this. Please ask your rabbi."
+      "a": "Our certificates cover the machine itself. For a particular coffee or capsule, check its own kosher certificate."
     },
     "delivery": {
       "q": "How long does delivery take, and what does it cost?",
@@ -80,7 +80,7 @@
     "machinesTitle": "Three machines",
     "machines": "Soprano and Tenor take Nespresso-type capsules and ground coffee. Baryton is a lever machine.",
     "shabbatTitle": "For Shabbat",
-    "shabbat": "The machines are manual and use no electricity. Hot water is prepared before Shabbat. Follow your rabbi's ruling.",
+    "shabbat": "The machines are manual and use no electricity. Hot water is prepared before Shabbat. Each machine has its own certificate.",
     "serviceTitle": "Delivery and warranty",
     "service": "We deliver in Israel in about 5 days, and abroad too. The machines come with a 12-month warranty.",
     "cta": "See the machines"

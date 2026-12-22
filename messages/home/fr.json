@@ -24,7 +24,6 @@
     "machines": {
       "title": "Trois machines, trois usages",
       "view": "Découvrir",
-      "oldPrice": "Ancien prix :",
       "for": {
         "soprano-shabespresso": "Pour la maison et les voyages. La plus légère, 560 g, pour capsules et café moulu.",
         "tenor-shabespresso": "Pour ceux qui veulent une portable tout en inox, pour capsules et café moulu.",
@@ -47,7 +46,7 @@
       "all": "Toutes les questions",
       "power": { "q": "Faut-il une prise ou une batterie ?", "a": "Non. Les trois machines sont entièrement manuelles. Il vous faut seulement de l’eau chaude et du café." },
       "coffee": { "q": "Quel café utiliser ?", "a": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Pour le Baryton, consultez sa fiche." },
-      "shabbat": { "q": "Puis-je m’en servir pendant Shabbat ?", "a": "Les machines fonctionnent sans électricité. La façon de préparer l’eau et le café relève de la halakha : demandez à votre rabbin et suivez son avis." },
+      "shabbat": { "q": "Puis-je m’en servir pendant Shabbat ?", "a": "Oui. Les machines fonctionnent sans électricité et chacune a son certificat : Tsomet pour le Baryton, avec deux conditions d’utilisation, et Badatz Ohel Moshe pour Soprano et Tenor." },
       "choose": { "q": "Quelle machine choisir ?", "a": "Soprano si vous voulez une machine légère à emporter. Tenor si vous préférez une portable tout en inox. Baryton si vous cherchez une machine à levier qui reste sur le plan de travail." },
       "delivery": { "q": "Quel est le délai de livraison ?", "a": "Environ 5 jours en Israël. Nous livrons aussi à l’international." },
       "warranty": { "q": "Combien de temps dure la garantie ?", "a": "12 mois. En cas de problème, écrivez-nous." }

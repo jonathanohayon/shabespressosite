@@ -19,12 +19,12 @@ export default async function FaqPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("InfoFaq");
-  const facts = deliveryFacts(locale);
+  const { hasPickup, ...facts } = await deliveryFacts(locale);
 
   return (
     <InfoPage title={t("title")} intro={t("intro")}>
       <div className="mb-10 border-b border-line">
-        {QUESTIONS.map((key) => (
+        {QUESTIONS.filter((key) => key !== "pickup" || hasPickup).map((key) => (
           <details key={key} className="group border-t border-line">
             <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-medium text-ink transition-colors hover:text-copper [&::-webkit-details-marker]:hidden">
               {t(`${key}.q`)}
