@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { formatInstant, formatMoney } from "@/components/admin/format";
 import { countryName, METHOD_NAMES } from "@/components/admin/labels";
-import { DeliveryBadge, OrderBadge } from "@/components/admin/order-badges";
+import { CancelledBadge, DeliveryBadge, OrderBadge } from "@/components/admin/order-badges";
 import { getAdminService, requireAdmin } from "@/lib/admin";
 import type { OrderQuery } from "@/lib/admin/types";
 
@@ -77,7 +77,10 @@ export default async function OrdersPage({ searchParams }: Props) {
                   </Link>
                   <span className="block text-muted">{order.id}</span>
                 </span>
-                <span className="mt-2 block lg:mt-0"><OrderBadge status={order.status} /></span>
+                <span className="mt-2 flex flex-wrap gap-x-3 lg:mt-0">
+                  <OrderBadge status={order.status} />
+                  <CancelledBadge cancelledAt={order.cancelledAt} />
+                </span>
                 <span className="block lg:inline">
                   {METHOD_NAMES[order.method]}
                   {order.country !== "IL" && `, ${countryName(order.country)}`}

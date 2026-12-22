@@ -6,7 +6,7 @@ import { hasDetails, type PublicPickupPoint } from "@/lib/pickup";
 
 /** Keeps "9:00–18:00" in reading order inside Hebrew text. */
 const isolateRanges = (text: string) =>
-  text.replace(/\d[\d:.]*\s?[–-]\s?\d[\d:.]*/g, (range) => `\u2066${range}\u2069`);
+  text.replace(/\d[\d:.]*\s?[–-]\s?[\d:.]*\d/g, (range) => `\u2066${range}\u2069`);
 
 /** Only the lines the shop has filled in; nothing at all when there are none. */
 export default function PickupDetails({ point, className = "" }: { point?: PublicPickupPoint; className?: string }) {
