@@ -1,8 +1,8 @@
 import { useTranslations } from "next-intl";
 
 /**
- * States facts about the machine only. It must never say that a given coffee,
- * capsule or use is permitted: that ruling belongs to the visitor's rabbi.
+ * States facts about the machine and its certificate only. It must never say
+ * that a given coffee or capsule is permitted: our certificates cover the machine.
  */
 export default function ShabbatUse({ tsometApproval }: { tsometApproval?: string }) {
   const t = useTranslations("ProductDetail");
@@ -15,7 +15,6 @@ export default function ShabbatUse({ tsometApproval }: { tsometApproval?: string
       <ul className="mt-4 list-disc space-y-2 ps-5 leading-relaxed marker:text-copper">
         <li>{t("shabbat_manual")}</li>
         <li>{t("shabbat_water")}</li>
-        <li>{t("shabbat_rabbi")}</li>
       </ul>
       {tsometApproval && (
         <div className="mt-6 border-t border-line pt-6">

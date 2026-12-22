@@ -40,11 +40,11 @@
     },
     "shabbat": {
       "q": "Comment l'utiliser pendant Shabbat ?",
-      "a": "La machine est manuelle et fonctionne sans électricité. L'eau chaude se prépare avant Shabbat. Pour l'usage lui-même, suivez l'avis de votre rabbin."
+      "a": "La machine est manuelle et fonctionne sans électricité. L'eau chaude se prépare avant Shabbat. Chaque machine a son certificat : Tsomet pour le Baryton, Badatz Ohel Moshe pour Soprano et Tenor."
     },
     "permitted": {
       "q": "Tel café ou telle capsule sont-ils permis pendant Shabbat ?",
-      "a": "Nous ne tranchons pas cette question. Posez-la à votre rabbin."
+      "a": "Nos certificats portent sur la machine elle-même. Pour un café ou une capsule, référez-vous à son propre certificat de cacherout."
     },
     "delivery": {
       "q": "Quels sont les délais et les prix de livraison ?",
@@ -80,7 +80,7 @@
     "machinesTitle": "Trois machines",
     "machines": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Baryton est une machine à levier.",
     "shabbatTitle": "Pour Shabbat",
-    "shabbat": "Les machines sont manuelles et fonctionnent sans électricité. L'eau chaude se prépare avant Shabbat. Suivez l'avis de votre rabbin.",
+    "shabbat": "Les machines sont manuelles et fonctionnent sans électricité. L'eau chaude se prépare avant Shabbat. Chaque machine a son propre certificat.",
     "serviceTitle": "Livraison et garantie",
     "service": "Nous livrons en Israël en 5 jours environ, et aussi à l'international. Les machines sont garanties 12 mois.",
     "cta": "Voir les machines"
