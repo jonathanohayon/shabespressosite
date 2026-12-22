@@ -1,0 +1,57 @@
+/**
+ * Rebuilds untrusted JSON field by field: unknown keys disappear and the key
+ * order is always the same, so two equal values are equal as JSON text. null =
+ * not the right shape. A value of the wrong kind inside the right shape stays
+ * wrong (NaN, ""), for the rules to refuse it with their own message.
+ */
+
+import type { ShopSettings } from "@/lib/admin/types";
+import type { Localized } from "@/lib/products";
+import type { PickupPoint, ProductOverride } from "./types";
+
+type Json = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is Json =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const number = (value: unknown) => (typeof value === "number" ? value : NaN);
+const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+const day = (value: unknown) => (value === null ? null : text(value));
+
+function localized(value: unknown): Localized<string> {
+  const names = isRecord(value) ? value : {};
+  return { fr: text(names.fr), en: text(names.en), he: text(names.he) };
+}
+
+export function parseOverride(input: unknown): ProductOverride | null {
+  if (!isRecord(input) || typeof input.available !== "boolean") return null;
+  const { price, sale, available } = input;
+  if (sale !== null && !isRecord(sale)) return null;
+  return {
+    price: price === null ? null : number(price),
+    sale: sale && {
+      price: number(sale.price),
+      startsOn: day(sale.startsOn),
+      endsOn: day(sale.endsOn),
+    },
+    available,
+  };
+}
+
+export function parseSettings(input: unknown): ShopSettings | null {
+  if (!isRecord(input)) return null;
+  const { delivery, pickupPoints, orderCopyEmail, banner } = input;
+  if (!isRecord(delivery) || !Array.isArray(pickupPoints) || !isRecord(banner)) return null;
+  if (typeof banner.enabled !== "boolean") return null;
+  const points: PickupPoint[] = [];
+  for (const point of pickupPoints) {
+    if (!isRecord(point) || typeof point.active !== "boolean") return null;
+    points.push({ id: text(point.id), name: localized(point.name), active: point.active });
+  }
+  return {
+    delivery: { israel: number(delivery.israel), international: number(delivery.international) },
+    pickupPoints: points,
+    orderCopyEmail: orderCopyEmail === null ? null : text(orderCopyEmail),
+    banner: { enabled: banner.enabled, text: localized(banner.text) },
+  };
+}

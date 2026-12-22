@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getCheckoutCatalog } from "@/lib/catalog";
 import { createPaymentUrl } from "@/lib/hyp";
 import { createOrder, newOrderId } from "@/lib/orders/store";
 import type { CreatePaymentError, CreatePaymentReply } from "@/lib/payment/checkout-contract";
@@ -11,8 +12,22 @@ const ATTEMPT_ID = /^[\w-]{8,64}$/;
 
 export async function POST(req: Request) {
   const body = await readJson(req);
-  const result = buildOrderDraft(body);
-  if (!result.ok) return refuse({ error: result.error }, 400);
+  let catalog;
+  try {
+    catalog = await getCheckoutCatalog();
+  } catch (error) {
+    // Without today's prices nothing is sold, rather than sold at an old price.
+    console.error("[catalog] prices unavailable, no payment link given", {
+      code: (error as { code?: string }).code,
+    });
+    return refuse({ error: "payment_unavailable" }, 502);
+  }
+  const result = buildOrderDraft(body, catalog);
+  if (!result.ok) {
+    const { problem } = result;
+    const conflict = problem.error === "price_changed" || problem.error === "unavailable";
+    return refuse(problem, conflict ? 409 : 400);
+  }
 
   const { attemptId } = body as { attemptId?: unknown };
   const order = { ...result.draft, id: newOrderId() };

@@ -1,8 +1,5 @@
 /**
  * Wire format of `POST /api/hyp/create-payment`. Browser-safe: types only.
- *
- * Fields marked "next" are agreed but not read by the server yet; sending them
- * today is harmless.
  */
 
 import type { WholeShekels } from "@/lib/catalog/types";
@@ -21,7 +18,7 @@ export type CreatePaymentRequest = {
     zip?: string;
   };
   /**
-   * Next. The total the buyer was looking at, delivery included. Only compared,
+   * The total the buyer was looking at, delivery included. Only compared,
    * never charged: the server's own amount is the only one sent to Hyp.
    */
   expectedTotal?: WholeShekels;
@@ -41,9 +38,9 @@ export type CreatePaymentReply = {
 export type CreatePaymentError =
   /** 400 */
   | { error: "invalid_request" | "invalid_items" | "invalid_shipping" | "invalid_customer" }
-  /** Next, 409: reload `GET /api/catalog` and show the new total before paying. */
+  /** 409: reload `GET /api/catalog` and show the new total before paying. */
   | { error: "price_changed"; amount: WholeShekels }
-  /** Next, 409: these machines are off sale. */
+  /** 409: these machines are off sale. */
   | { error: "unavailable"; productIds: string[] }
   /** 502 */
   | { error: "payment_unavailable" };

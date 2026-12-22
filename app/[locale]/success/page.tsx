@@ -3,7 +3,7 @@
 import { Link } from "@/lib/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/context/CartContext";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import {
   confirmPayment,
   handoverText,
@@ -13,7 +13,6 @@ import {
 export default function SuccessPage() {
   const { clearCart } = useCart();
   const t = useTranslations("Success");
-  const locale = useLocale();
   const [result, setResult] = useState<Confirmation | null>(null);
   const screen = result?.screen ?? null;
   const started = useRef(false);
@@ -57,7 +56,7 @@ export default function SuccessPage() {
         // The usual text promises a confirmation e-mail, so it is not shown with
         // the notice that something could not be sent.
         desc: screen === "confirmed" ? t("desc") : t("followUp"),
-        hint: handoverText(t, locale, result?.pickupCity),
+        hint: handoverText(t, result?.pickupCity),
         href: "/",
         link: t("back"),
       }

@@ -1,0 +1,58 @@
+/** The shop as the code defines it, before any change made in the admin. Pure. */
+
+import {
+  HOME_DELIVERY_COST_IL,
+  HOME_DELIVERY_COST_INTL,
+  PICKUP_CITIES,
+} from "@/config/shipping";
+import type { ShopSettings } from "@/lib/admin/types";
+import { pickupCityLabel } from "@/lib/cities";
+import { products } from "@/lib/products";
+import { toSellable } from "./pricing";
+import { seedOverride } from "./seed";
+import type { ProductOverride, PublicCatalog, SellableProduct } from "./types";
+
+/** Everything the admin can change. A product missing from `overrides` was never changed. */
+export type Shop = { overrides: Map<string, ProductOverride>; settings: ShopSettings };
+
+export function baseShop(orderCopyEmail: string | null = null): Shop {
+  return {
+    overrides: new Map(),
+    settings: {
+      delivery: { israel: HOME_DELIVERY_COST_IL, international: HOME_DELIVERY_COST_INTL },
+      pickupPoints: PICKUP_CITIES.map((id) => ({
+        id,
+        name: {
+          fr: pickupCityLabel(id, "fr"),
+          en: pickupCityLabel(id, "en"),
+          he: pickupCityLabel(id, "he"),
+        },
+        active: true,
+      })),
+      orderCopyEmail,
+      banner: { enabled: false, text: { fr: "", en: "", he: "" } },
+    },
+  };
+}
+
+export const overrideOf = ({ overrides }: Shop, id: string): ProductOverride =>
+  overrides.get(id) ?? seedOverride(id);
+
+export const sellableProducts = (shop: Shop, now: Date): SellableProduct[] =>
+  products.map((product) => toSellable(product, overrideOf(shop, product.id), now));
+
+/** Only what buyers may see: no sale to come, no inactive city, no e-mail address. */
+export function toPublicCatalog(shop: Shop, now = new Date()): PublicCatalog {
+  const { delivery, pickupPoints, banner } = shop.settings;
+  return {
+    currency: "ILS",
+    products: sellableProducts(shop, now).map(
+      ({ id, slug, name, price, regularPrice, originalPrice, sale, available }) => ({
+        id, slug, name, price, regularPrice, originalPrice, sale, available,
+      }),
+    ),
+    delivery,
+    pickupPoints: pickupPoints.filter((p) => p.active).map(({ id, name }) => ({ id, name })),
+    banner: banner.enabled ? banner.text : null,
+  };
+}

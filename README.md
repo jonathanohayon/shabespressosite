@@ -13,6 +13,9 @@ Hyp's payment page inside the cart.
 - Payment: Hyp Pay (formerly YaadPay). Invoices: Yeshinvoice. Order e-mails: Resend.
 - Database: Postgres, plain SQL through `pg`. Migrations are in
   `lib/db/migrations.ts` and run by themselves at start.
+- Prices, sales, delivery fees, pickup cities and banner: the values in the code,
+  until the admin saves others (`lib/catalog`). With the database down, pages show
+  the values in the code and checkout is closed.
 - Orders: `lib/orders`. An order is recorded before its payment link is given, and
   confirmed only by `lib/orders/confirm.ts`.
 - A buyer who pays but never comes back to the site leaves an unconfirmed order.
@@ -48,7 +51,7 @@ NEXT_PUBLIC_BASE_URL=http://localhost:3000 npx next build
 | `YESHINVOICE_SECRET_KEY`, `YESHINVOICE_USER_KEY` | Tax invoice | Payment works, no invoice is issued |
 | `RESEND_API_KEY` | Order e-mails | Payment works, no e-mail is sent |
 | `EMAIL_FROM` | Sender of the e-mails | Falls back to Resend's test sender |
-| `ORDER_COPY_EMAIL` | The shop's copy of each order | The shop gets no copy, and no list of unconfirmed orders |
+| `ORDER_COPY_EMAIL` | The shop's copy of each order, until an address is saved in the admin settings | The shop gets no copy, and no list of unconfirmed orders |
 | `DELETE_UNPAID_CUSTOMERS` | `on` deletes the customer details of unpaid orders after 30 days | Nothing is deleted. Keep it off while a paid order can look unpaid |
 | `NEXT_PUBLIC_BASE_URL` | Return links after payment, SEO links | Falls back to Railway's own domain |
 | `EMAIL_ASSETS_BASE_URL` | Logo in e-mails | Falls back to the site address |

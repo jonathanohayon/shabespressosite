@@ -5,6 +5,7 @@
  */
 import "server-only";
 
+import { getOrderCopyEmail } from "@/lib/catalog";
 import { shopDate } from "@/lib/catalog/dates";
 import { transaction } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
@@ -83,9 +84,9 @@ export async function reportUnconfirmed(): Promise<void> {
     if (orders.length === 0) return;
 
     const count = orders.length;
-    const to = process.env.ORDER_COPY_EMAIL?.trim();
+    const to = await getOrderCopyEmail();
     if (!to) {
-      console.error("[orders] ORDER_COPY_EMAIL is not set, unconfirmed orders not reported", { count });
+      console.error("[orders] no address for the list of unconfirmed orders", { count });
       return;
     }
     const outcome = await sendEmail({ to, ...render(orders) }, `unconfirmed/${today}`);
