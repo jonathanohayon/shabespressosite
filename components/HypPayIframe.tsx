@@ -5,8 +5,11 @@ import { useLocale, useTranslations } from "next-intl";
 import { PAYMENT_FRAME_HEIGHT, PAYMENT_FRAME_TIMEOUT_MS } from "@/config/payment-methods";
 import { useCart } from "@/context/CartContext";
 import type { Customer } from "@/lib/hyp";
-import { toCheckoutRequest, type CheckoutShipping } from "@/lib/payment/checkout-client";
-import { saveOrderToken } from "@/lib/payment/order-storage";
+import {
+  checkoutAttemptId,
+  toCheckoutRequest,
+  type CheckoutShipping,
+} from "@/lib/payment/checkout-client";
 
 export type PaymentQuote = {
   orderId: string;
@@ -81,7 +84,7 @@ export default function HypPayIframe({ customer, shipping, onQuote }: Props) {
         const res = await fetch("/api/hyp/create-payment", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: request,
+          body: JSON.stringify({ ...JSON.parse(request), attemptId: checkoutAttemptId() }),
         });
         const data = await res.json();
         if (cancelled) return;
@@ -92,9 +95,6 @@ export default function HypPayIframe({ customer, shipping, onQuote }: Props) {
           });
           return;
         }
-        // Saved before the payment page shows: without it a paid order could not
-        // be confirmed, so a browser that refuses storage does not get to pay.
-        saveOrderToken(window.localStorage, data.orderId, data.orderToken);
         setOutcome({ request, url: data.url });
         const { orderId, amount, subtotal, shippingCost, currency } = data;
         onQuoteRef.current?.({ orderId, amount, subtotal, shippingCost, currency });

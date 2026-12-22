@@ -80,17 +80,17 @@ export async function create(body: unknown = checkout()) {
   return { status: res.status, body: await res.json() };
 }
 
-export async function confirm(orderToken: unknown, query: unknown, extra = {}) {
-  const res = await verify(post({ orderToken, query, ...extra }));
+export async function confirm(query: unknown, extra = {}) {
+  const res = await verify(post({ query, ...extra }));
   return { status: res.status, body: await res.json() };
 }
 
 /** The query string Hyp would append for this order. */
 export const redirectFor = (
   order: { orderId: string; amount: number },
-  over: { ccode?: string; amount?: string; order?: string } = {},
+  over: { ccode?: string; amount?: string; order?: string; id?: string } = {},
 ) =>
-  `Id=1234&CCode=${over.ccode ?? "0"}&Amount=${over.amount ?? order.amount}` +
+  `Id=${over.id ?? `7${order.orderId}`}&CCode=${over.ccode ?? "0"}&Amount=${over.amount ?? order.amount}` +
   `&ACode=0012345&Order=${over.order ?? order.orderId}&Fild1=Dana%20Testfield&Fild2=&Fild3=&Sign=abc123`;
 
 /** Everything written to the console during the test. */

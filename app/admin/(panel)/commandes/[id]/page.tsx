@@ -6,6 +6,7 @@ import { countryName, LOCALE_NAMES, METHOD_NAMES } from "@/components/admin/labe
 import { DeliveryBadge, OrderBadge } from "@/components/admin/order-badges";
 import RetryButton from "@/components/admin/RetryButton";
 import { getAdminService, requireAdmin } from "@/lib/admin";
+import { getPublicCatalog } from "@/lib/catalog";
 
 export const metadata: Metadata = { title: "Commande" };
 
@@ -17,7 +18,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (!order) notFound();
   const { customer } = order;
   const city = order.pickupCity
-    ? ((await service.getSettings()).pickupPoints.find((p) => p.id === order.pickupCity)?.name.fr ?? order.pickupCity)
+    ? ((await getPublicCatalog()).pickupPoints.find((p) => p.id === order.pickupCity)?.name.fr ?? order.pickupCity)
     : null;
 
   return (
@@ -75,15 +76,19 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           </section>
           <section aria-labelledby="customer" className="panel p-4 sm:p-6">
             <h2 id="customer" className="font-semibold">Client</h2>
-            <address className="mt-3 break-words not-italic">
-              {customer.firstName} {customer.lastName}
-              <br />
-              <a href={`mailto:${customer.email}`} className="underline underline-offset-4">{customer.email}</a>
-              <br />
-              <a href={`tel:${customer.phone.replace(/[^+\d]/g, "")}`} className="underline underline-offset-4">{customer.phone}</a>
-              <br />
-              {customer.address}, {customer.zip} {customer.city}, {countryName(customer.country)}
-            </address>
+            {customer ? (
+              <address className="mt-3 break-words not-italic">
+                {customer.firstName} {customer.lastName}
+                <br />
+                <a href={`mailto:${customer.email}`} className="underline underline-offset-4">{customer.email}</a>
+                <br />
+                <a href={`tel:${customer.phone.replace(/[^+\d]/g, "")}`} className="underline underline-offset-4">{customer.phone}</a>
+                <br />
+                {customer.address}, {customer.zip} {customer.city}, {countryName(customer.country)}
+              </address>
+            ) : (
+              <p className="mt-3 text-muted">Coordonnées supprimées : commande non payée depuis plus de 30 jours.</p>
+            )}
             <p className="mt-3 text-sm text-muted">
               {METHOD_NAMES[order.method]}{city && ` : ${city}`} · Langue : {LOCALE_NAMES[order.locale]}
             </p>

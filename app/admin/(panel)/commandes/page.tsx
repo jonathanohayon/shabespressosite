@@ -73,7 +73,7 @@ export default async function OrdersPage({ searchParams }: Props) {
                 <span className="mt-1 block min-w-0 lg:mt-0">
                   {/* The link covers the whole row. */}
                   <Link href={`/admin/commandes/${encodeURIComponent(order.id)}`} className="font-semibold after:absolute after:inset-0">
-                    {order.customerName}
+                    {order.customerName ?? "Coordonnées supprimées"}
                   </Link>
                   <span className="block text-muted">{order.id}</span>
                 </span>

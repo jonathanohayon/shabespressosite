@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 
-import { AdminUnavailableError, getAdminService, getAdminSession, requireAdmin } from "@/lib/admin";
+import { getAdminService, getAdminSession, requireAdmin } from "@/lib/admin";
+import { AdminUnavailableError } from "@/lib/admin/errors";
 import { createFakeAdminService } from "@/lib/admin/fake";
 import { previousDays, resolveRange } from "@/lib/admin/range";
 import type { AdminService } from "@/lib/admin/types";
@@ -17,12 +18,15 @@ describe("access", () => {
   it.each([
     ["production, even with the fake asked for", "production", "1"],
     ["development without the fake", "development", ""],
-  ])("is closed in %s", async (_, nodeEnv, fake) => {
+  ])("serves nothing made up in %s", async (_, nodeEnv, fake) => {
     vi.stubEnv("NODE_ENV", nodeEnv);
     vi.stubEnv("ADMIN_FAKE", fake);
     expect(await getAdminSession()).toBeNull();
     await expect(requireAdmin()).rejects.toThrow("NEXT_REDIRECT");
-    await expect(getAdminService()).rejects.toThrow(AdminUnavailableError);
+    vi.stubEnv("DATABASE_URL", "");
+    const admin = await getAdminService();
+    await expect(admin.listOrders()).rejects.toThrow("Database unavailable");
+    await expect(admin.getSettings()).rejects.toThrow(AdminUnavailableError);
   });
 
   it("serves the fake on a developer's machine", async () => {

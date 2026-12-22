@@ -3,7 +3,6 @@
 import { PICKUP_CITIES, type PickupCity } from "@/config/shipping";
 import { pickupCityLabel } from "@/lib/cities";
 import type { Customer } from "@/lib/hyp";
-import { loadOrderToken } from "./order-storage";
 
 export type CheckoutShipping =
   | { method: "pickup"; pickupCity: string }
@@ -30,6 +29,21 @@ export function toCheckoutRequest(
   };
 }
 
+const ATTEMPT_KEY = "shabespresso:checkout-attempt";
+
+/** The same id for every payment link of this tab until an order is paid. */
+export function checkoutAttemptId(): string | undefined {
+  try {
+    const known = window.sessionStorage.getItem(ATTEMPT_KEY);
+    if (known) return known;
+    const id = crypto.randomUUID();
+    window.sessionStorage.setItem(ATTEMPT_KEY, id);
+    return id;
+  } catch {
+    return undefined; // storage blocked: the server counts each link alone
+  }
+}
+
 export type SuccessScreen =
   | "nothing_to_confirm"
   | "not_completed"
@@ -52,29 +66,23 @@ export function handoverText(
 }
 
 /** Asks the server about the payment; anything but its `ok: true` is not paid. */
-export async function confirmPayment(
-  query: string,
-  getStorage: () => Storage,
-): Promise<Confirmation> {
-  const orderId = new URLSearchParams(query).get("Order");
-  if (!orderId) return { screen: "nothing_to_confirm" };
-  let orderToken: string | null = null;
-  try {
-    orderToken = loadOrderToken(getStorage(), orderId);
-  } catch {
-    // Storage blocked by the browser: same as no token.
-  }
-  if (!orderToken) return { screen: "nothing_to_confirm" };
+export async function confirmPayment(query: string): Promise<Confirmation> {
+  if (!new URLSearchParams(query).get("Order")) return { screen: "nothing_to_confirm" };
 
   try {
     const res = await fetch("/api/hyp/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderToken, query }),
+      body: JSON.stringify({ query }),
     });
     const data = await res.json();
     if (data?.ok === true) {
-      const failed = data.invoice === "failed" || data.email === "failed";
+      try {
+        window.sessionStorage.removeItem(ATTEMPT_KEY);
+      } catch {
+        // Storage blocked: there was nothing to forget.
+      }
+      const failed = [data.invoice, data.email].some((s) => s === "failed" || s === "unknown");
       return {
         screen: failed ? "confirmed_follow_up" : "confirmed",
         pickupCity: PICKUP_CITIES.find((c) => c === data.pickupCity),

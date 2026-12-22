@@ -20,11 +20,7 @@ export type OrderDraft = {
   total: number;
 };
 
-export type Order = OrderDraft & {
-  id: string;
-  /** Epoch milliseconds. */
-  issuedAt: number;
-};
+export type Order = OrderDraft & { id: string };
 
 export type CheckoutError =
   | "invalid_request"

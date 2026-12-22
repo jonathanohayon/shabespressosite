@@ -11,7 +11,7 @@
  *   POST /api/admin/logout                → 204
  *   PUT  /api/admin/products/{id}         ProductOverride → SaveResult<AdminProduct>
  *   PUT  /api/admin/settings              ShopSettings → SaveResult<ShopSettings>
- *   POST /api/admin/orders/{id}/retry     RetryRequest → RetryResult
+ *   POST /api/admin/orders/{id}/retry     RetryRequest → RetryResult (404, 409 when refused)
  *
  * Amounts are whole shekels. Instants are ISO 8601 in UTC (`IsoUtc`); calendar
  * days are YYYY-MM-DD in Asia/Jerusalem (`ShopDate`).
@@ -27,6 +27,7 @@ import type {
   WholeShekels,
 } from "@/lib/catalog/types";
 import type { Locale } from "@/config/locales";
+import type { SendOutcome } from "@/lib/orders/types";
 import type { Customer } from "@/lib/hyp";
 import type { Localized } from "@/lib/products";
 
@@ -95,14 +96,15 @@ export type OrderStatus = "created" | "paid" | "failed";
  * `failed`: refused for certain, safe to retry.
  * `unknown`: no answer came back, it may have been sent.
  */
-export type DeliveryStatus = "not_due" | "pending" | "sent" | "failed" | "unknown";
+export type DeliveryStatus = "not_due" | "pending" | SendOutcome;
 
 export type OrderSummary = {
   id: string;
   status: OrderStatus;
   createdAt: IsoUtc;
   paidAt: IsoUtc | null;
-  customerName: string;
+  /** null once the details of an unpaid order are deleted, after 30 days. */
+  customerName: string | null;
   /** Delivery included. */
   total: WholeShekels;
   method: "pickup" | "home";
@@ -118,7 +120,8 @@ export type OrderDetail = OrderSummary & {
   shippingCost: WholeShekels;
   /** Pickup point id, for a pickup order. */
   pickupCity: string | null;
-  customer: Customer;
+  /** null like `customerName`. */
+  customer: Customer | null;
 };
 
 export type OrderQuery = {

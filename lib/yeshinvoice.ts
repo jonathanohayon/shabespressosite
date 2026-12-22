@@ -10,6 +10,7 @@
 import { BRAND } from "@/config/brand";
 import { YESHINVOICE_LANG_ID } from "@/config/locales";
 import { INVOICE_DEFAULTS, YESHINVOICE_BASE_URL } from "@/config/payment";
+import type { SendOutcome } from "@/lib/orders/types";
 import type { Order } from "@/lib/payment/order";
 
 const TIMEOUT_MS = 20_000;
@@ -74,15 +75,16 @@ function buildOrderDetails(order: Order) {
 }
 
 /**
- * True only when Yeshinvoice confirms the document. A throw or a timeout leaves
- * its existence unknown, so callers must never retry on their own.
+ * "failed" only when Yeshinvoice says no, so that no document exists. A throw, a
+ * timeout or an unreadable reply is "unknown": a second try could then issue a
+ * second tax invoice.
  */
-export async function sendInvoice(order: Order): Promise<boolean> {
+export async function sendInvoice(order: Order): Promise<SendOutcome> {
   const SecretKey = process.env.YESHINVOICE_SECRET_KEY;
   const UserKey = process.env.YESHINVOICE_USER_KEY;
   if (!SecretKey || !UserKey) {
     console.error("[yeshinvoice] YESHINVOICE_SECRET_KEY / YESHINVOICE_USER_KEY missing");
-    return false;
+    return "failed";
   }
 
   const body = {
@@ -108,5 +110,6 @@ export async function sendInvoice(order: Order): Promise<boolean> {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const reply = (await res.json()) as { Success?: unknown } | null;
-  return reply?.Success === true;
+  if (reply?.Success === true) return "sent";
+  return reply?.Success === false ? "failed" : "unknown";
 }

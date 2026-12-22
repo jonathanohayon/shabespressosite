@@ -40,8 +40,8 @@ describe("sign-in", () => {
     for (const part of ["__Host-admin=", "HttpOnly", "Secure", "SameSite=lax", "Path=/"]) {
       expect(cookie).toContain(part);
     }
-    const end = readSession(/__Host-admin=([^;]+)/.exec(cookie)![1])!;
-    expect(Math.round((end.getTime() - Date.now()) / 3_600_000)).toBe(12);
+    const { expiresAt } = readSession(/__Host-admin=([^;]+)/.exec(cookie)![1])!;
+    expect(Math.round((expiresAt - Date.now()) / 3_600_000)).toBe(12);
   });
 
   it("answers the same for a wrong e-mail and a wrong password", async () => {

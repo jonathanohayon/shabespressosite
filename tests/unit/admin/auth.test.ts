@@ -7,6 +7,12 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => (jar.value === undefined ? undefined : { value: jar.value }) }),
 }));
 
+const signOut = vi.hoisted(() => ({ at: 0 }));
+vi.mock("@/lib/admin/sign-out", () => ({
+  lastSignOut: async () => signOut.at,
+  signOutEverywhere: async () => void (signOut.at = Date.now()),
+}));
+
 import { POST as login } from "@/app/api/admin/login/route";
 import { POST as logout } from "@/app/api/admin/logout/route";
 import robots from "@/app/robots";
@@ -25,6 +31,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   jar.value = undefined;
+  signOut.at = 0;
   vi.stubEnv("ADMIN_EMAIL", "owner@example.test");
   vi.stubEnv("ADMIN_PASSWORD_HASH", hash);
   vi.stubEnv("ADMIN_SESSION_KEY", "k".repeat(40));
@@ -165,11 +172,22 @@ describe("route guard", () => {
   });
 });
 
-it("signs out by clearing the cookie", async () => {
-  const res = await logout(request("POST", OWN), undefined);
-  expect(res.status).toBe(204);
-  expect(res.headers.get("set-cookie")).toMatch(/^__Host-admin=;.*Max-Age=0/);
-  expect((await logout(request("POST"), undefined)).status).toBe(403);
+describe("sign-out", () => {
+  it("ends the session on the server too", async () => {
+    jar.value = newSession(adminConfig()!, Date.now() - 1000).value;
+    const res = await logout(request("POST", OWN), undefined);
+    expect(res.status).toBe(204);
+    expect(res.headers.get("set-cookie")).toMatch(/^__Host-admin=;.*Max-Age=0/);
+    expect(await getAdminSession()).toBeNull(); // a copy of the cookie is dead
+    jar.value = newSession(adminConfig()!, Date.now() + 1000).value;
+    expect(await getAdminSession()).not.toBeNull();
+  });
+
+  it("cannot be forced by someone who is not signed in", async () => {
+    expect((await logout(request("POST", OWN), undefined)).status).toBe(204);
+    expect(signOut.at).toBe(0);
+    expect((await logout(request("POST"), undefined)).status).toBe(403);
+  });
 });
 
 describe("every admin file is guarded", () => {
