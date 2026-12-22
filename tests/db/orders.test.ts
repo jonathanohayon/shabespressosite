@@ -201,7 +201,7 @@ describe("a cancelled order", () => {
     expect(await revenue()).toEqual(before);
     expect((await admin.listOrders({ needsAttention: true })).orders.map((o) => o.id)).toEqual([id]);
     // Hyp, Yeshinvoice and the buyer hear nothing.
-    expect(calls).toEqual({ sign: [], verify: [], invoice: [], email: [] });
+    expect(calls).toEqual({ sign: [], verify: [], cancel: [], refund: [], invoice: [], email: [] });
 
     const history = await admin.listAudit(`order:${id}`);
     expect(history.map(({ field, oldValue, newValue }) => [field, oldValue, newValue])).toEqual([

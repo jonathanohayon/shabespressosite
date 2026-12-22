@@ -87,6 +87,16 @@ it("is not sent for a cancelled order, unless restored", async () => {
   expect(await run()).toHaveLength(1);
 });
 
+it.each(["refund = 'refunded', refund_how = 'cancelled'", "refund = 'unknown'", "email = 'skipped'"])(
+  "is not sent when %s",
+  async (change) => {
+    await switchOn({ tipsEmail: true });
+    const id = await paid("8 days");
+    await query(`UPDATE orders SET ${change} WHERE id = $1`, [id]);
+    expect(await run()).toEqual([]);
+  },
+);
+
 it("is sent once by several containers", async () => {
   await switchOn({ tipsEmail: true });
   await paid("8 days");

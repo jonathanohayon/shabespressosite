@@ -1,6 +1,7 @@
 /** The admin's real data. */
 import "server-only";
 
+import { recordPayment, refund } from "@/lib/orders/by-hand";
 import { send } from "@/lib/orders/fulfil";
 import { countAttempts, paidOrders } from "@/lib/orders/stats";
 import { claimRetry, findOrder, listOrders, setCancelled } from "@/lib/orders/store";
@@ -30,6 +31,9 @@ const toSummary = (order: Found): OrderSummary => ({
   locale: order.locale,
   invoice: order.invoice,
   email: order.email,
+  refund: order.refund,
+  refundedAt: order.refundedAt?.toISOString() ?? null,
+  refundHow: order.refundHow,
 });
 
 const toDetail = (order: Found): OrderDetail => ({
@@ -44,11 +48,13 @@ const toDetail = (order: Found): OrderDetail => ({
   shippingCost: order.shipping.cost,
   pickupCity: order.shipping.method === "pickup" ? order.shipping.pickupCity : null,
   customer: order.customer,
+  transactionId: order.transactionId,
+  refundTransactionId: order.refundTransactionId,
 });
 
 export const adminService: AdminService = {
-  async listOrders({ status, needsAttention, cursor } = {}) {
-    const found = await listOrders({ status, needsAttention, after: cursor, limit: PAGE_SIZE });
+  async listOrders({ status, needsAttention, refunded, cursor } = {}) {
+    const found = await listOrders({ status, needsAttention, refunded, after: cursor, limit: PAGE_SIZE });
     const page = found.slice(0, PAGE_SIZE);
     return {
       orders: page.map(toSummary),
@@ -69,6 +75,8 @@ export const adminService: AdminService = {
       ? { ok: true, cancelledAt: result.cancelledAt?.toISOString() ?? null }
       : result;
   },
+  recordPayment,
+  refund,
   async listProducts() {
     const shop = await loadShop();
     return products.map((base) => toAdminProduct(base, overrideOf(shop, base.id), new Date()));

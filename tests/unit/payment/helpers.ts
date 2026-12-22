@@ -38,10 +38,12 @@ export function useFakeEnv() {
 type Reply = () => Response | Promise<Response>;
 
 /** Replaces every provider; records each call. */
-export function stubProviders(over: Partial<Record<"sign" | "verify" | "invoice" | "email", Reply>> = {}) {
+export function stubProviders(over: Partial<Record<"sign" | "verify" | "invoice" | "email" | "cancel" | "refund", Reply>> = {}) {
   const calls = {
     sign: [] as URL[],
     verify: [] as string[],
+    cancel: [] as Record<string, string>[],
+    refund: [] as Record<string, string>[],
     invoice: [] as Record<string, unknown>[],
     email: [] as {
       to: string; subject: string; html: string; key: string | null;
@@ -51,6 +53,16 @@ export function stubProviders(over: Partial<Record<"sign" | "verify" | "invoice"
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
     const url = new URL(input);
     if (url.hostname.includes("yaad")) {
+      const action = url.searchParams.get("action");
+      if (action === "CancelTrans") {
+        calls.cancel.push(Object.fromEntries(url.searchParams));
+        const id = url.searchParams.get("TransId");
+        return over.cancel?.() ?? new Response(`TransId=${id}&CCode=0&Hesh=EZ&ReversalStatus=777`);
+      }
+      if (action === "zikoyAPI") {
+        calls.refund.push(Object.fromEntries(url.searchParams));
+        return over.refund?.() ?? new Response("Id=405577499&CCode=0&ACode=0476241&HeshASM=EZ");
+      }
       if (url.searchParams.get("What") === "SIGN") {
         calls.sign.push(url);
         return over.sign?.() ?? new Response("action=pay&Amount=1&signature=fake");
