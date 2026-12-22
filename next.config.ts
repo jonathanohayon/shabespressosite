@@ -37,10 +37,20 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
-    return publicMediaPaths().map((source) => ({
-      source,
-      headers: [{ key: "Cache-Control", value: PUBLIC_MEDIA_CACHE }],
-    }));
+    return [
+      {
+        source: "/admin/:path*",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "same-origin" },
+        ],
+      },
+      ...publicMediaPaths().map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: PUBLIC_MEDIA_CACHE }],
+      })),
+    ];
   },
 };
 

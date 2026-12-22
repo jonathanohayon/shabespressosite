@@ -25,5 +25,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next|_vercel|.*\\..*).*)"],
+  // /admin has no language: it must not be redirected to /fr/admin.
+  matcher: ["/((?!api|admin(?:/|$)|_next|_vercel|.*\\..*).*)"],
 };
