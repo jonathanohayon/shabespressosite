@@ -59,7 +59,6 @@ export async function createPaymentUrl(order: Order): Promise<string> {
     shipping.method === "pickup"
       ? ` | Retrait ${shipping.pickupCity}`
       : ` | Livraison ${shipping.cost}₪`;
-  const siteUrl = SITE_BASE_URL.replace(/\/+$/, "");
 
   const params = new URLSearchParams({
     action: "APISign",
@@ -77,8 +76,8 @@ export async function createPaymentUrl(order: Order): Promise<string> {
     PageLang: HYP_PAGE_LANG[order.locale],
     tmp: HYP_TEMPLATE_ID,
     Coin: HYP_CURRENCY_CODE,
-    successUrl: `${siteUrl}/${order.locale}/success`,
-    cancelUrl: `${siteUrl}/${order.locale}/cart`,
+    successUrl: `${SITE_BASE_URL}/${order.locale}/success`,
+    cancelUrl: `${SITE_BASE_URL}/${order.locale}/cart`,
     ClientName: c.firstName,
     ClientLName: c.lastName,
     email: c.email,
