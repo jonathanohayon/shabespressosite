@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CONSENT_VERSION } from "@/config/marketing-consent";
 import { query } from "@/lib/db";
 import { forgetUnpaidCustomers, listOrders } from "@/lib/orders/store";
 import { products } from "@/lib/products";
@@ -108,6 +109,22 @@ describe("the order is recorded before the link is given", () => {
       expect(row.attempt_id).toBe(order.orderId);
     },
   );
+
+  it.each<[string, unknown, boolean, string | null]>([
+    ["a tick", { accepted: true, version: CONSENT_VERSION }, true, CONSENT_VERSION],
+    ["no tick", { accepted: false, version: CONSENT_VERSION }, false, CONSENT_VERSION],
+    ["no box", undefined, false, null],
+    ["a tick for an unknown wording", { accepted: true, version: "2020-01-01" }, false, null],
+    ["a tick for an inherited name", { accepted: true, version: "toString" }, false, null],
+    ["a tick that is not a yes", { accepted: "true", version: CONSENT_VERSION }, false, CONSENT_VERSION],
+    ["a bare yes", true, false, null],
+  ])("stores the marketing answer: %s", async (_name, marketingConsent, accepted, version) => {
+    stubProviders();
+    const { status, body: order } = await create({ ...checkout(), marketingConsent });
+    expect(status).toBe(200);
+    const [row] = await query("SELECT * FROM orders WHERE id = $1", [order.orderId]);
+    expect(row).toMatchObject({ marketing_accepted: accepted, marketing_version: version, locale: "fr" });
+  });
 
   it("and no link is given when the database is down", async () => {
     stubProviders();

@@ -81,4 +81,15 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
       );
     `,
   },
+  {
+    // The marketing box at checkout. Its language and time are the order's own
+    // `locale` and `created_at`. No version = the box was not shown = no.
+    id: "006-marketing-consent",
+    sql: `
+      ALTER TABLE orders
+        ADD COLUMN marketing_accepted boolean NOT NULL DEFAULT false,
+        ADD COLUMN marketing_version text,
+        ADD CHECK (NOT marketing_accepted OR marketing_version IS NOT NULL);
+    `,
+  },
 ];
