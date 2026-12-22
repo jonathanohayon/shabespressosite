@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/api/", ...LOCALES.flatMap((l) => [`/${l}/cart`, `/${l}/success`])],
+      disallow: ["/api/", "/admin", ...LOCALES.flatMap((l) => [`/${l}/cart`, `/${l}/success`])],
     },
     sitemap: `${SITE_BASE_URL}/sitemap.xml`,
   };

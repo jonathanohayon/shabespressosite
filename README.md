@@ -11,8 +11,9 @@ Hyp's payment page inside the cart.
 - Products and prices: `lib/products.ts`. Pickup cities and delivery prices:
   `config/shipping.ts`. The server computes every amount from these two files.
 - Payment: Hyp Pay (formerly YaadPay). Invoices: Yeshinvoice. Order e-mails: Resend.
-- There is no database yet: an order exists only in Hyp, Yeshinvoice and the
-  e-mails.
+- Database: Postgres, plain SQL through `pg`. Migrations are in
+  `lib/db/migrations.ts` and run by themselves at start. Orders are not stored
+  yet: an order exists only in Hyp, Yeshinvoice and the e-mails.
 
 ## Run it locally
 
@@ -31,6 +32,7 @@ The pages work without any variable. Payment needs the variables below, in a
 
 ```bash
 npm test            # unit tests; any network attempt fails the test
+npm run test:db     # database tests, on a throwaway local Postgres
 npx tsc --noEmit
 NEXT_PUBLIC_BASE_URL=http://localhost:3000 npx next build
 ```
@@ -46,10 +48,25 @@ NEXT_PUBLIC_BASE_URL=http://localhost:3000 npx next build
 | `ORDER_COPY_EMAIL` | The shop's copy of each order | The shop gets no copy |
 | `NEXT_PUBLIC_BASE_URL` | Return links after payment, SEO links | Falls back to Railway's own domain |
 | `EMAIL_ASSETS_BASE_URL` | Logo in e-mails | Falls back to the site address |
+| `DATABASE_URL` | Admin sign-in | Sign-in is refused, the shop works |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_KEY` | Admin sign-in | Sign-in is closed, the shop works |
 | `HYP_API_URL`, `YESHINVOICE_API_URL` | Pointing tests at a mock | The real services are used |
 
 `HYP_PASSP` is the terminal's API password, not the password of the Hyp website.
 `NEXT_PUBLIC_BASE_URL` is read at build time: redeploy after changing it.
+
+## Admin sign-in
+
+1. `node scripts/set-admin-password.mjs` asks for a password and prints the
+   `ADMIN_PASSWORD_HASH` line. Needs Node 22.18 or later.
+2. `openssl rand -base64 48` makes an `ADMIN_SESSION_KEY` (32 characters at least).
+3. Set both, with `ADMIN_EMAIL`, on the server.
+
+Changing any of the three signs everyone out. Sign-in allows 5 tries per address
+every 15 minutes. `ADMIN_FAKE=1 npm run dev` opens the admin locally with made-up
+data, and does nothing in production.
+
+`GET /api/health` answers `{"ok":true,"db":"up"}`, or `"down"`.
 
 ## Deployment
 
