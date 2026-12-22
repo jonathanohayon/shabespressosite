@@ -212,4 +212,18 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
         SELECT 'USD', rate, published_at, jumped FROM dollar_rate;
     `,
   },
+  {
+    // One line while PayPal is asked to take the money of an order, and for as long as
+    // its answer is unclear. No other order of the same attempt is charged meanwhile.
+    id: "016-paypal-captures",
+    sql: `
+      CREATE TABLE paypal_captures (
+        id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        order_id text NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+        paypal_order_id text NOT NULL,
+        at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX paypal_captures_order ON paypal_captures (order_id);
+    `,
+  },
 ];
