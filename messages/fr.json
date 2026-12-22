@@ -4,6 +4,7 @@
     "title": "Commande confirmée !",
     "desc": "Merci pour votre achat. Vous recevrez un email de confirmation.",
     "delivery": "Livraison sous 5 jours en Israël · International calculé à la commande",
+    "pickup": "Retrait sur place à {city}",
     "back": "Retour à l'accueil",
     "verifying": "Vérification du paiement…",
     "followUp": "Votre facture ou votre email de confirmation n'a pas pu être envoyé. Nous vous recontacterons pour vous le faire parvenir.",

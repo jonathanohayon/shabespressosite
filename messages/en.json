@@ -4,6 +4,7 @@
     "title": "Order confirmed!",
     "desc": "Thank you for your purchase. You will receive a confirmation email.",
     "delivery": "Delivery within 5 days in Israel · International calculated at checkout",
+    "pickup": "Pickup in {city}",
     "back": "Back to home",
     "verifying": "Checking your payment…",
     "followUp": "Your invoice or confirmation email could not be sent. We will contact you to get it to you.",

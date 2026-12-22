@@ -75,7 +75,7 @@ describe("verify: a paid order", () => {
 
     expect(res).toEqual({
       status: 200,
-      body: { ok: true, orderId: order.orderId, invoice: "sent", email: "sent" },
+      body: { ok: true, orderId: order.orderId, pickupCity: null, invoice: "sent", email: "sent" },
     });
     expect(calls.invoice).toHaveLength(1);
     expect(calls.invoice[0]).toMatchObject({
@@ -88,6 +88,13 @@ describe("verify: a paid order", () => {
     for (const { html } of calls.email) expect(html).toContain(order.orderId);
     expect(JSON.stringify(calls)).not.toMatch(/evil/i);
     expect(logs).toEqual([]);
+  });
+
+  it("names the pickup city of a pickup order", async () => {
+    stubProviders();
+    const { body: order } = await create(checkout({ shipping: { method: "pickup", city: "Ashdod" } }));
+    const res = await confirm(order.orderToken, redirectFor(order));
+    expect(res.body).toMatchObject({ ok: true, pickupCity: "Ashdod" });
   });
 
   it("puts our VERIFY parameters first and keeps the redirect untouched", async () => {
@@ -107,7 +114,7 @@ describe("verify: a paid order", () => {
     const both = await Promise.all([1, 2].map(() => confirm(order.orderToken, redirectFor(order))));
     const again = await confirm(order.orderToken, redirectFor(order));
     expect(both.map((r) => r.body.invoice).sort()).toEqual(["already", "sent"]);
-    expect(again.body).toEqual({ ok: true, orderId: order.orderId, invoice: "already", email: "already" });
+    expect(again.body).toEqual({ ok: true, orderId: order.orderId, pickupCity: null, invoice: "already", email: "already" });
     expect(calls.invoice).toHaveLength(1);
     expect(calls.email).toHaveLength(2);
   });
@@ -120,7 +127,7 @@ describe("verify: a paid order", () => {
     const calls = stubProviders({ invoice });
     const { body: order } = await create();
     const res = await confirm(order.orderToken, redirectFor(order));
-    expect(res.body).toEqual({ ok: true, orderId: order.orderId, invoice: "failed", email: "sent" });
+    expect(res.body).toEqual({ ok: true, orderId: order.orderId, pickupCity: null, invoice: "failed", email: "sent" });
     expect(logs).toHaveLength(1);
     expect(logs[0]).toContain(order.orderId);
     await confirm(order.orderToken, redirectFor(order));
