@@ -1,19 +1,14 @@
 /**
- * Brand identity and site-wide constants.
- * One source of truth for name, logo, contact, and the asset host used by email.
- *
- * Server only: a browser never receives RAILWAY_PUBLIC_DOMAIN, so importing
- * this file from a client component could throw there.
+ * Server-resolved addresses and e-mail sender. A browser never receives
+ * RAILWAY_PUBLIC_DOMAIN, so resolving them there would throw: `server-only`
+ * makes the build fail if a client component reaches this file.
+ * Client components import BRAND from `@/config/identity`.
  */
 
-export const BRAND = {
-  name: "Shabespresso",
-  parentBrand: "Aromesso",
-  city: "Jerusalem",
-  cityFr: "Jérusalem",
-  cityHe: "ירושלים",
-  logoPath: "/logo.png",
-} as const;
+import "server-only";
+import { BRAND } from "./identity";
+
+export { BRAND };
 
 const withoutTrailingSlash = (url: string) => url.replace(/\/+$/, "");
 
