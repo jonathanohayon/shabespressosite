@@ -13,6 +13,8 @@
     "homeTitle": "Livraison à domicile",
     "israel": "En Israël",
     "abroad": "Hors d'Israël",
+    "abroadOwn": "{name}, hors d'Israël, par machine",
+    "abroadNote": "Si la commande contient {names}, ce prix par machine remplace le prix général, et les autres machines n'ajoutent rien.",
     "time": "En Israël, comptez environ 5 jours. Pour un envoi à l'étranger, écrivez-nous pour connaître le délai vers votre pays.",
     "warrantyTitle": "Garantie",
     "warranty": "Nos machines sont garanties 12 mois. En cas de problème, écrivez-nous.",
@@ -50,6 +52,7 @@
       "q": "Quels sont les délais et les prix de livraison ?",
       "a": "En Israël, la livraison à domicile prend environ 5 jours et coûte {priceIsrael}. Nous livrons aussi à l'international pour {priceAbroad}."
     },
+    "deliveryOwn": "Pour la machine {name}, comptez {price} par machine à l'international.",
     "pickup": {
       "q": "Puis-je retirer ma commande ?",
       "a": "Oui, le retrait est gratuit à {cities}."

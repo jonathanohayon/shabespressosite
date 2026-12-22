@@ -18,7 +18,8 @@ export default async function ShippingReturnsPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("InfoShipping");
-  const { hasPickup, ...facts } = await deliveryFacts(locale);
+  const { hasPickup, ownFees, ...facts } = await deliveryFacts(locale);
+  const ownNames = new Intl.ListFormat(locale, { type: "disjunction" }).format(ownFees.map(({ name }) => name));
 
   return (
     <InfoPage title={t("title")} intro={t("intro")}>
@@ -33,6 +34,7 @@ export default async function ShippingReturnsPage({ params }: Props) {
           {[
             [t("israel"), facts.priceIsrael],
             [t("abroad"), facts.priceAbroad],
+            ...ownFees.map(({ name, price }) => [t("abroadOwn", { name }), price]),
           ].map(([label, price]) => (
             <div key={label} className="flex justify-between gap-4 py-1.5 text-ink">
               <dt>{label}</dt>
@@ -40,6 +42,7 @@ export default async function ShippingReturnsPage({ params }: Props) {
             </div>
           ))}
         </dl>
+        {ownFees.length > 0 && <p>{t("abroadNote", { names: ownNames })}</p>}
         <p>{t("time")}</p>
       </InfoSection>
       <InfoSection id="warranty" title={t("warrantyTitle")}>
