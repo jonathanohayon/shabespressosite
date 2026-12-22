@@ -36,7 +36,7 @@
     },
     "coffee": {
       "q": "Quel café puis-je utiliser ?",
-      "a": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Platinium est une machine à levier : écrivez-nous si vous avez une question sur le café à utiliser."
+      "a": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Baryton est une machine à levier : écrivez-nous si vous avez une question sur le café à utiliser."
     },
     "shabbat": {
       "q": "Comment l'utiliser pendant Shabbat ?",
@@ -78,7 +78,7 @@
     "metaDescription": "Shabespresso by Aromesso propose des machines à espresso manuelles, sans électricité ni batterie.",
     "intro": "Shabespresso by Aromesso, à Jérusalem, propose des machines à espresso manuelles, sans électricité ni batterie.",
     "machinesTitle": "Trois machines",
-    "machines": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Platinium est une machine à levier.",
+    "machines": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Baryton est une machine à levier.",
     "shabbatTitle": "Pour Shabbat",
     "shabbat": "Les machines sont manuelles et fonctionnent sans électricité. L'eau chaude se prépare avant Shabbat. Suivez l'avis de votre rabbin.",
     "serviceTitle": "Livraison et garantie",

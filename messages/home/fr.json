@@ -2,7 +2,7 @@
   "Home": {
     "meta": {
       "title": "Shabespresso | Machines à espresso manuelles, sans électricité",
-      "description": "Trois machines à espresso manuelles, sans batterie ni électricité : Soprano, Tenor et Platinium. Garantie 12 mois, livraison en Israël et à l’international."
+      "description": "Trois machines à espresso manuelles, sans batterie ni électricité : Soprano, Tenor et Baryton. Garantie 12 mois, livraison en Israël et à l’international."
     },
     "hero": {
       "title": "L’espresso de Shabbat, pressé à la main",
@@ -30,13 +30,13 @@
       "for": {
         "soprano-shabespresso": "Pour la maison et les voyages. La plus légère, 560 g, pour capsules et café moulu.",
         "tenor-shabespresso": "Pour ceux qui veulent une portable tout en inox, pour capsules et café moulu.",
-        "platinium-shabespresso": "Pour ceux qui ont une place sur le plan de travail et aiment le geste du levier."
+        "baryton-shabespresso": "Pour ceux qui ont une place sur le plan de travail et aiment le geste du levier."
       }
     },
     "certificates": {
       "title": "Certificats par machine",
-      "platinium": {
-        "title": "Platinium (modèle SB1)",
+      "baryton": {
+        "title": "Baryton (modèle SB1)",
         "text": "Approbation halakhique de Tsomet, n° <num>0959-0126-001</num>.",
         "conditions": "Elle s’accompagne de deux conditions d’utilisation :",
         "vessel": "Remplir la machine depuis un second récipient (kli sheni), et non directement depuis un appareil chauffé à l’électricité.",
@@ -48,9 +48,9 @@
       "title": "Questions fréquentes",
       "all": "Toutes les questions",
       "power": { "q": "Faut-il une prise ou une batterie ?", "a": "Non. Les trois machines sont entièrement manuelles. Il vous faut seulement de l’eau chaude et du café." },
-      "coffee": { "q": "Quel café utiliser ?", "a": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Pour la Platinium, consultez sa fiche." },
+      "coffee": { "q": "Quel café utiliser ?", "a": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Pour le Baryton, consultez sa fiche." },
       "shabbat": { "q": "Puis-je m’en servir pendant Shabbat ?", "a": "Les machines fonctionnent sans électricité. La façon de préparer l’eau et le café relève de la halakha : demandez à votre rabbin et suivez son avis." },
-      "choose": { "q": "Quelle machine choisir ?", "a": "Soprano si vous voulez une machine légère à emporter. Tenor si vous préférez une portable tout en inox. Platinium si vous cherchez une machine à levier qui reste sur le plan de travail." },
+      "choose": { "q": "Quelle machine choisir ?", "a": "Soprano si vous voulez une machine légère à emporter. Tenor si vous préférez une portable tout en inox. Baryton si vous cherchez une machine à levier qui reste sur le plan de travail." },
       "delivery": { "q": "Quel est le délai de livraison ?", "a": "Environ 5 jours en Israël. Nous livrons aussi à l’international." },
       "warranty": { "q": "Combien de temps dure la garantie ?", "a": "12 mois. En cas de problème, écrivez-nous." }
     },
@@ -63,7 +63,7 @@
     },
     "final": {
       "title": "Choisissez votre machine",
-      "text": "Comparez Soprano, Tenor et Platinium, puis commandez en ligne.",
+      "text": "Comparez Soprano, Tenor et Baryton, puis commandez en ligne.",
       "cta": "Voir les machines"
     }
   }

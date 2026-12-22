@@ -1,12 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useReducer, useState, ReactNode } from "react";
-import { Product, products } from "@/lib/products";
-
-type CartItem = {
-  product: Product;
-  quantity: number;
-};
+import { MAX_QUANTITY, parseStoredCart, type CartItem } from "@/lib/cart-storage";
+import type { Product } from "@/lib/products";
 
 type CartState = {
   items: CartItem[];
@@ -19,24 +15,13 @@ type CartAction =
   | { type: "CLEAR" }
   | { type: "HYDRATE"; items: CartItem[] };
 
-/** The server refuses more than this per product. */
-export const MAX_QUANTITY = 99;
-
 const STORAGE_KEY = "shabespresso-cart-v1";
 
-// On ne stocke que {id, quantity} : les prix sont toujours relus depuis le catalogue.
 function loadStoredItems(): CartItem[] {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as { id: string; quantity: number }[];
-    if (!Array.isArray(parsed)) return [];
-    return parsed.flatMap(({ id, quantity }) => {
-      const product = products.find((p) => p.id === id);
-      const qty = Math.min(Math.floor(Number(quantity)), MAX_QUANTITY);
-      return product && qty > 0 ? [{ product, quantity: qty }] : [];
-    });
+    return parseStoredCart(window.localStorage.getItem(STORAGE_KEY));
   } catch {
+    // Storage can be blocked, for example in private browsing.
     return [];
   }
 }

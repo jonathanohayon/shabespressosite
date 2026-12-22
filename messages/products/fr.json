@@ -21,7 +21,7 @@
     "shabbat_manual": "La machine est entièrement manuelle et fonctionne sans électricité.",
     "shabbat_water": "L'eau chaude est préparée avant Shabbat.",
     "shabbat_rabbi": "Pour l'usage pendant Shabbat, suivez l'avis de votre rabbin.",
-    "tsomet_title": "Approbation halachique de Tsomet n° <number></number>, à deux conditions",
+    "tsomet_title": "Approbation halachique de Tsomet pour le Baryton SB1, n° <number></number>, à deux conditions",
     "tsomet_vessel": "Remplir la machine à partir d'un récipient secondaire (kli sheni), et non directement depuis un récipient chauffé à l'électricité.",
     "tsomet_gauge": "Couvrir le manomètre avec le cache fourni.",
     "metaTitle": "{name} : machine à espresso manuelle"
@@ -30,6 +30,6 @@
     "title": "Nos machines",
     "subtitle": "Trois machines à espresso manuelles, sans électricité.",
     "metaTitle": "Machines à espresso manuelles | Shabespresso",
-    "metaDescription": "Soprano, Tenor et Platinium : trois machines à espresso manuelles, sans électricité. Livraison en Israël et à l'international."
+    "metaDescription": "Soprano, Tenor et Baryton : trois machines à espresso manuelles, sans électricité. Livraison en Israël et à l'international."
   }
 }
