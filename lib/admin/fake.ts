@@ -9,7 +9,7 @@ import {
   PICKUP_CITIES,
 } from "@/config/shipping";
 import { LOCALES } from "@/config/locales";
-import { addDays, shopDate } from "@/lib/catalog/dates";
+import { shopDate } from "@/lib/catalog/dates";
 import { baseShop } from "@/lib/catalog/base";
 import { overrideErrors } from "@/lib/catalog/pricing";
 import { seedOverride } from "@/lib/catalog/seed";
@@ -17,11 +17,11 @@ import type { ProductOverride } from "@/lib/catalog/types";
 import { products } from "@/lib/products";
 import { previousDays, resolveRange, type Days } from "./range";
 import { changes, settingsErrors, toAdminProduct } from "./rules";
+import { computeStats } from "./stats";
 import type {
   AdminProduct,
   AdminService,
   AuditEntry,
-  Breakdown,
   OrderDetail,
   OrderSummary,
   Stats,
@@ -77,67 +77,17 @@ function toSummary(order: OrderDetail): OrderSummary {
   return { id, status, createdAt, paidAt, customerName, total, method, country, locale, invoice, email };
 }
 
-function breakdown(orders: OrderDetail[], key: (order: OrderDetail) => string): Breakdown[] {
-  const rows = new Map<string, Breakdown>();
-  for (const order of orders) {
-    const row = rows.get(key(order)) ?? { key: key(order), revenue: 0, orders: 0 };
-    row.revenue += order.total;
-    row.orders += 1;
-    rows.set(row.key, row);
-  }
-  return [...rows.values()].sort((a, b) => b.revenue - a.revenue);
-}
-
-function computeStats(all: OrderDetail[], { from, to }: Days): Stats {
-  const within = (at: string | null) => {
-    if (!at) return false;
-    const day = shopDate(new Date(at));
-    return day >= from && day <= to;
-  };
-  const paid = all.filter((o) => o.status === "paid" && within(o.paidAt));
-  const started = all.filter((o) => within(o.createdAt));
+/** Every made-up order is an attempt of its own. */
+function statsOf(all: OrderDetail[], days: Days): Stats {
+  const dayOf = (at: string) => shopDate(new Date(at));
+  const started = all.map((o) => ({ ...o, day: dayOf(o.createdAt) }))
+    .filter(({ day }) => day >= days.from && day <= days.to);
   const count = (status: string) => started.filter((o) => o.status === status).length;
-  const revenue = paid.reduce((sum, o) => sum + o.total, 0);
-
-  const perDay: Stats["perDay"] = [];
-  for (let date = from; date <= to; date = addDays(date, 1)) {
-    const day = paid.filter((o) => shopDate(new Date(o.paidAt!)) === date);
-    perDay.push({ date, revenue: day.reduce((s, o) => s + o.total, 0), orders: day.length });
-  }
-
-  const byProduct = products
-    .map(({ id, name }) => {
-      const lines = paid.flatMap((o) => o.items).filter((line) => line.productId === id);
-      return {
-        productId: id,
-        name,
-        revenue: lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0),
-        quantity: lines.reduce((s, l) => s + l.quantity, 0),
-      };
-    })
-    .filter((row) => row.quantity > 0)
-    .sort((a, b) => b.revenue - a.revenue);
-
-  return {
-    from,
-    to,
-    revenue,
-    deliveryRevenue: paid.reduce((sum, o) => sum + o.shippingCost, 0),
-    paidOrders: paid.length,
-    averageBasket: paid.length ? Math.round(revenue / paid.length) : null,
-    perDay,
-    byProduct,
-    byMethod: breakdown(paid, (o) => o.method),
-    byLocale: breakdown(paid, (o) => o.locale),
-    byCountry: breakdown(paid, (o) => o.country),
-    funnel: {
-      attempts: started.length,
-      paid: count("paid"),
-      failed: count("failed"),
-      notConfirmed: count("created"),
-      conversion: started.length ? count("paid") / started.length : null,
-    },
-  };
+  return computeStats(
+    all.flatMap((o) => (o.paidAt ? [{ ...o, day: dayOf(o.paidAt) }] : [])),
+    { paid: count("paid"), failed: count("failed"), notConfirmed: count("created") },
+    days,
+  );
 }
 
 export function createFakeAdminService(clock: () => Date = () => new Date()): AdminService {
@@ -211,7 +161,7 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
     async getStats(range) {
       const days = resolveRange(range, clock());
       return days
-        ? { current: computeStats(orders, days), previous: computeStats(orders, previousDays(days)) }
+        ? { current: statsOf(orders, days), previous: statsOf(orders, previousDays(days)) }
         : null;
     },
     async listAudit() {

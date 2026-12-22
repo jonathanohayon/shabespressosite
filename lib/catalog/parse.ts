@@ -46,7 +46,16 @@ export function parseSettings(input: unknown): ShopSettings | null {
   const points: PickupPoint[] = [];
   for (const point of pickupPoints) {
     if (!isRecord(point) || typeof point.active !== "boolean") return null;
-    points.push({ id: text(point.id), name: localized(point.name), active: point.active });
+    points.push({
+      id: text(point.id),
+      name: localized(point.name),
+      active: point.active,
+      address: localized(point.address),
+      hours: localized(point.hours),
+      instructions: localized(point.instructions),
+      phone: text(point.phone),
+      contact: text(point.contact),
+    });
   }
   return {
     delivery: { israel: number(delivery.israel), international: number(delivery.international) },

@@ -17,6 +17,7 @@ import { GET as getHealth } from "@/app/api/health/route";
 import { adminService as admin } from "@/lib/admin/service";
 import { createFakeAdminService } from "@/lib/admin/fake";
 import type { ShopSettings } from "@/lib/admin/types";
+import { NO_PICKUP_DETAILS } from "@/lib/catalog/base";
 import { NO_OVERRIDE } from "@/lib/catalog/pricing";
 import { query } from "@/lib/db";
 import { products } from "@/lib/products";
@@ -51,7 +52,15 @@ async function saveSettings(body: unknown) {
   return { status: res.status, body: await res.json() };
 }
 const shown = async () => (await getCatalog()).json();
-const city = (id: string, active = true) => ({ id, name: { fr: `${id} FR`, en: `${id} EN`, he: `${id} HE` }, active });
+const in3 = (text: string) => ({ fr: `${text} FR`, en: `${text} EN`, he: `${text} HE` });
+const details = {
+  address: in3("1 Sample <Street>"),
+  hours: in3("Mon 9-19\nFri 9-13"),
+  instructions: in3("Please ring"),
+  phone: "+972 50-000-0000",
+  contact: "Sample",
+};
+const city = (id: string) => ({ id, name: in3(id), active: true, ...NO_PICKUP_DETAILS });
 
 it("starts with the values in the code", async () => {
   const fake = createFakeAdminService();
@@ -191,6 +200,37 @@ describe("settings", () => {
     expect((await admin.getOrder(order.orderId))!.pickupCity).toBe("Haifa");
   });
 
+  it("tell the buyer where to go, in the shop's own words", async () => {
+    const calls = stubProviders();
+    const order = async (locale: string, id: string) => {
+      calls.email.length = 0;
+      const { body } = await create(checkout({ locale, shipping: { method: "pickup", city: id } }));
+      await confirm(redirectFor(body));
+      return calls.email[0].html;
+    };
+    const { pickupPoints } = await admin.getSettings();
+    await change({ pickupPoints: [...pickupPoints, { ...city("Full"), ...details }, city("Bare")] });
+    expect((await shown()).pickupPoints[3]).toEqual({ id: "Full", name: in3("Full"), ...details });
+
+    const full = await order("en", "Full");
+    for (const text of ["1 Sample &lt;Street&gt; EN", "Mon 9-19<br>Fri 9-13 EN", "Please ring EN", "Sample · ", 'href="tel:+972500000000"']) {
+      expect(full).toContain(text);
+    }
+    expect(full).not.toContain("We will contact you");
+    expect(await order("he", "Full")).toContain('<a dir="ltr" href="tel:');
+
+    const bare = await order("en", "Bare");
+    expect(bare).toContain("We will contact you to schedule pickup at Bare EN.");
+    for (const label of ["Address", "Opening hours", "Contact<"]) expect(bare).not.toContain(label);
+  });
+
+  it("read cities saved before the details existed", async () => {
+    const settings = await admin.getSettings();
+    const old = settings.pickupPoints.map(({ id, name, active }) => ({ id, name, active }));
+    await query("INSERT INTO shop_values VALUES ('settings', $1)", [JSON.stringify({ ...settings, pickupPoints: old })]);
+    expect(await admin.getSettings()).toEqual(settings);
+  });
+
   it("no copy is sent when the address is emptied", async () => {
     const calls = stubProviders();
     await change({ orderCopyEmail: null });
@@ -205,6 +245,8 @@ describe("settings", () => {
     ["a city without its Hebrew name", (s) => ({ ...s, pickupPoints: [...s.pickupPoints, { ...city("X"), name: { fr: "X", en: "X", he: " " } }] }), "invalid_pickup_point"],
     ["the same city twice", (s) => ({ ...s, pickupPoints: [...s.pickupPoints, city("Ashdod")] }), "invalid_pickup_point"],
     ["a removed city", (s) => ({ ...s, pickupPoints: s.pickupPoints.slice(1) }), "invalid_pickup_point"],
+    ["an address in one language", (s) => ({ ...s, pickupPoints: [...s.pickupPoints, { ...city("X"), address: { fr: "a", en: "", he: "" } }] }), "invalid_pickup_point"],
+    ["a phone that is not one", (s) => ({ ...s, pickupPoints: [...s.pickupPoints, { ...city("X"), phone: "ask me" }] }), "invalid_pickup_point"],
     ["a wrong address", (s) => ({ ...s, orderCopyEmail: "a@b.c, d@e.f" }), "invalid_order_copy_email"],
     ["a banner in two languages", (s) => ({ ...s, banner: { enabled: true, text: { fr: "a", en: "b", he: "" } } }), "invalid_banner"],
   ])("refuse %s", async (_name, edit, error) => {

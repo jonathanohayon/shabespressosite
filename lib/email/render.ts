@@ -4,7 +4,8 @@
 
 import { ASSET_BASE_URL, BRAND } from "@/config/brand";
 import { CURRENCY_SYMBOL } from "@/config/payment";
-import { isRtl, pickLocale } from "@/config/locales";
+import { isRtl, pickLocale, type Locale } from "@/config/locales";
+import type { PickupPoint } from "@/lib/catalog/types";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
 import { EMAIL_STRINGS, type EmailStrings } from "./strings";
 
@@ -15,6 +16,8 @@ export type RenderInput = {
   shipping?: ShippingChoice;
   locale: string;
   orderId: string;
+  /** For a pickup order; null = only the city is known. */
+  pickupPoint?: PickupPoint | null;
 };
 
 export type RenderedEmail = {
@@ -32,10 +35,29 @@ export const escape = (s: string): string =>
 
 export const money = (n: number): string => `${CURRENCY_SYMBOL}${n}`;
 
-function shippingLineLabel(t: EmailStrings, shipping?: ShippingChoice): string {
+/** Only the lines the shop filled in. */
+function pickupDetails(t: EmailStrings, locale: Locale, point: PickupPoint, align: string): string {
+  const lines = (text: string) => escape(text).replace(/\r?\n/g, "<br>");
+  // Digits and "+" keep their order inside a Hebrew line.
+  const phone = point.phone && `<a dir="ltr" href="tel:${point.phone.replace(/[^+\d]/g, "")}" style="color:#c4521a;">${escape(point.phone)}</a>`;
+  const rows: [string, string][] = [
+    [t.pickupAddress, lines(point.address[locale])],
+    [t.pickupHours, lines(point.hours[locale])],
+    [t.pickupContact, [escape(point.contact), phone].filter(Boolean).join(" · ")],
+  ];
+  return rows
+    .filter(([, value]) => value)
+    .map(
+      ([label, value]) =>
+        `<p align="${align}" style="margin:12px 0 0;font-size:14px;line-height:1.6;color:#1c0f08;"><span style="color:#7a5c45;">${escape(label)}</span><br>${value}</p>`,
+    )
+    .join("");
+}
+
+function shippingLineLabel(t: EmailStrings, city: string, shipping?: ShippingChoice): string {
   if (!shipping) return "";
   return shipping.method === "pickup"
-    ? t.shippingPickup.replace("{city}", shipping.pickupCity)
+    ? t.shippingPickup.replace("{city}", city)
     : t.shippingHome;
 }
 
@@ -53,7 +75,10 @@ export function renderOrderEmail(input: RenderInput): RenderedEmail {
   );
   const shippingCost =
     input.shipping?.method === "home" ? input.shipping.cost : 0;
-  const shippingLabel = shippingLineLabel(t, input.shipping);
+  const { pickupPoint: point } = input;
+  const cityId = input.shipping?.method === "pickup" ? input.shipping.pickupCity : "";
+  const city = point?.name[locale] || cityId;
+  const shippingLabel = shippingLineLabel(t, city, input.shipping);
 
   const itemsRows = input.items
     .map(
@@ -77,8 +102,9 @@ export function renderOrderEmail(input: RenderInput): RenderedEmail {
       ? `<p style="margin:0 0 10px;font-size:12px;letter-spacing:0.25em;text-transform:uppercase;color:#9a7255;">${escape(t.pickupTitle)}</p>
         <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="background:#fdf6ee;border-radius:14px;border:1px solid rgba(196,82,26,0.18);">
           <tr><td align="${align}" style="padding:18px 22px;">
-            <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:700;color:#c4521a;line-height:1.2;">📍 ${escape(input.shipping.pickupCity)}</p>
-            <p style="margin:10px 0 0;font-size:14px;line-height:1.6;color:#7a5c45;">${escape(t.pickupNote.replace("{city}", input.shipping.pickupCity))}</p>
+            <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:700;color:#c4521a;line-height:1.2;">📍 ${escape(city)}</p>
+            ${point ? pickupDetails(t, locale, point, align) : ""}
+            <p style="margin:10px 0 0;font-size:14px;line-height:1.6;color:#7a5c45;">${escape(point?.instructions[locale] || t.pickupNote.replace("{city}", city)).replace(/\r?\n/g, "<br>")}</p>
             <p style="margin:14px 0 0;font-size:14px;color:#1c0f08;">${escape(addr.firstName)} ${escape(addr.lastName)} · <span style="color:#7a5c45;">${escape(addr.phone)}</span></p>
           </td></tr>
         </table>`
