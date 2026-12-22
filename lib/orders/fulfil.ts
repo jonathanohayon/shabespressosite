@@ -1,7 +1,7 @@
 /** What the shop sends for a paid order: tax invoice, e-mail, copy to the shop. */
 import "server-only";
 
-import { getOrderCopyEmail, pickupCityName } from "@/lib/catalog";
+import { getOrderCopyEmail, getPickupPoint } from "@/lib/catalog";
 import { sendOrderEmail } from "@/lib/email";
 import type { Order } from "@/lib/payment/order";
 import { sendInvoice } from "@/lib/yeshinvoice";
@@ -24,12 +24,11 @@ async function attempt(
   return outcome;
 }
 
-/** The buyer reads the city's name, not the id the order stores. */
-async function forReading(order: Order): Promise<Order> {
-  const { shipping, locale } = order;
-  if (shipping.method !== "pickup") return order;
-  const pickupCity = await pickupCityName(shipping.pickupCity, locale);
-  return { ...order, shipping: { ...shipping, pickupCity } };
+/** The e-mail says where to go; the order stores only the city's id. */
+async function sendEmailFor(order: Order, to: string, audience: "customer" | "shop") {
+  const { shipping } = order;
+  const point = shipping.method === "pickup" ? await getPickupPoint(shipping.pickupCity) : null;
+  return sendOrderEmail(order, to, audience, point);
 }
 
 /** Call it only after claiming the order, or its retry, in the store. */
@@ -37,7 +36,7 @@ export async function send(order: Order, what: "invoice" | "email"): Promise<Sen
   const outcome = await attempt(what, order.id, async () =>
     what === "invoice"
       ? sendInvoice(order)
-      : sendOrderEmail(await forReading(order), order.customer.email, "customer"),
+      : sendEmailFor(order, order.customer.email, "customer"),
   );
   try {
     await saveOutcome(order.id, what, outcome);
@@ -51,7 +50,7 @@ export async function send(order: Order, what: "invoice" | "email"): Promise<Sen
 async function copyToShop(order: Order): Promise<void> {
   await attempt("shop copy", order.id, async () => {
     const to = await getOrderCopyEmail();
-    if (to) return sendOrderEmail(await forReading(order), to, "shop");
+    if (to) return sendEmailFor(order, to, "shop");
     console.error("[order] no address for the shop copy", { orderId: order.id });
     return "sent"; // nothing to send
   });

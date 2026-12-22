@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HOME_DELIVERY_COST_IL, HOME_DELIVERY_COST_INTL, PICKUP_CITIES } from "@/config/shipping";
-import { baseShop, toPublicCatalog } from "@/lib/catalog/base";
+import { NO_PICKUP_DETAILS, baseShop, toPublicCatalog } from "@/lib/catalog/base";
 import { NO_OVERRIDE } from "@/lib/catalog/pricing";
 import { buildOrderDraft } from "@/lib/payment/order";
 import { products } from "@/lib/products";
@@ -63,7 +63,7 @@ describe("what the admin changed", () => {
   const shop = baseShop();
   shop.settings.delivery = { israel: 40, international: 90 };
   shop.settings.pickupPoints[0].active = false;
-  shop.settings.pickupPoints.push({ id: "Haifa", name: { fr: "Haïfa", en: "Haifa", he: "חיפה" }, active: true });
+  shop.settings.pickupPoints.push({ id: "Haifa", name: { fr: "Haïfa", en: "Haifa", he: "חיפה" }, active: true, ...NO_PICKUP_DETAILS });
   shop.overrides.set(a.id, { price: 300, sale: { price: 250, startsOn: null, endsOn: "2026-12-22" }, available: true });
   shop.overrides.set(b.id, { ...NO_OVERRIDE, available: false });
   const ask = (over: Record<string, unknown>, at = NOW) => buildOrderDraft(checkout(over), toPublicCatalog(shop, at));
