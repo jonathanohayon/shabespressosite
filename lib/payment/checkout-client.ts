@@ -69,8 +69,8 @@ export type SuccessScreen =
   | "confirmed"
   | "confirmed_follow_up";
 
-/** `pickupCity`: the city's name as the server gives it, for a confirmed pickup order. */
-export type Confirmation = { screen: SuccessScreen; pickupCity?: string };
+/** For a confirmed pickup order: the point's name, in the language of the order, and its id. */
+export type Confirmation = { screen: SuccessScreen; pickupCity?: string; pickupCityId?: string };
 
 /** How the buyer gets the order: pickup at the chosen city, or delivery. */
 export function handoverText(
@@ -101,6 +101,7 @@ export async function confirmPayment(query: string): Promise<Confirmation> {
       return {
         screen: failed ? "confirmed_follow_up" : "confirmed",
         pickupCity: typeof data.pickupCity === "string" ? data.pickupCity : undefined,
+        pickupCityId: typeof data.pickupCityId === "string" ? data.pickupCityId : undefined,
       };
     }
     return {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { baseShop, NO_PICKUP_DETAILS, toPublicCatalog } from "@/lib/catalog/base";
 import { parseSettings } from "@/lib/catalog/parse";
 import { settingsErrors } from "@/lib/admin/rules";
-import { hasDetails, hasPartialText, pointNamed } from "@/lib/pickup";
+import { hasDetails, hasPartialText, pointById } from "@/lib/pickup";
 
 const [first, second] = toPublicCatalog(baseShop()).pickupPoints;
 
@@ -37,9 +37,10 @@ describe("pickup points", () => {
     expect(settingsErrors(parsed!, settings)).toEqual([]);
   });
 
-  it("are found by the city's name in any language", () => {
-    expect(pointNamed([first, second], second.name.he)).toBe(second);
-    expect(pointNamed([first, second], "Elsewhere")).toBeUndefined();
-    expect(pointNamed([first, second], undefined)).toBeUndefined();
+  it("are found by id, never by a name another point could share", () => {
+    const twin = { ...second, name: first.name };
+    expect(pointById([first, twin], twin.id)).toBe(twin);
+    expect(pointById([first], twin.id)).toBeUndefined();
+    expect(pointById([first, twin], undefined)).toBeUndefined();
   });
 });
