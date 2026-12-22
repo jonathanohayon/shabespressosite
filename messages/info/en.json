@@ -93,7 +93,9 @@
     "metaDescription": "The certificates of the Baryton, Soprano and Tenor, with their conditions.",
     "intro": "Each certificate covers the machine itself, under the conditions it states.",
     "badatzRead": "The document, in Hebrew, explains how to use the machine on Shabbat according to different customs. Please read it in full.",
-    "open": "Open the certificate (PDF, in Hebrew)"
+    "open": "Open the certificate (PDF, in Hebrew)",
+    "openTsomet": "Open the Tsomet certificate (PDF, in Hebrew)",
+    "masked": "The seller's number is masked on this copy."
   },
   "PickupPoint": {
     "title": "Pickup points",
