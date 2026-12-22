@@ -16,8 +16,13 @@
     "time": "En Israël, comptez environ 5 jours. Pour un envoi à l'étranger, écrivez-nous pour connaître le délai vers votre pays.",
     "warrantyTitle": "Garantie",
     "warranty": "Nos machines sont garanties 12 mois. En cas de problème, écrivez-nous.",
-    "returnsTitle": "Retours",
-    "returns": "Contactez-nous avant de renvoyer un article. Nous vous indiquerons la marche à suivre."
+    "returnsTitle": "Annulation et retours",
+    "returns": "Vous pouvez annuler votre achat dans les 14 jours qui suivent la réception du produit ou, si elle arrive plus tard, celle de la confirmation de commande.",
+    "returnsHow": "Écrivez-nous par email ou WhatsApp, avec votre nom et la date de votre commande.",
+    "returnsExtended": "Si la vente a donné lieu à un échange avec nous, par téléphone ou par messagerie, ce délai est de 4 mois pour les personnes de 65 ans et plus, les personnes handicapées et les nouveaux immigrants en Israël (moins de 5 ans). Un justificatif peut être demandé.",
+    "returnsFee": "Si vous changez d'avis, le retour est à vos frais. Nous pouvons retenir des frais d'annulation de 5 % du prix ou de ₪100, le montant le plus bas des deux.",
+    "returnsFault": "Si le produit est défectueux, ne correspond pas à sa description ou arrive en retard, l'annulation est sans frais et nous organisons la reprise du produit à nos frais.",
+    "returnsRefund": "Nous vous remboursons dans les 14 jours qui suivent votre demande d'annulation."
   },
   "InfoFaq": {
     "metaTitle": "Questions fréquentes | Shabespresso",
@@ -55,7 +60,7 @@
     },
     "returns": {
       "q": "Comment retourner un article ?",
-      "a": "Contactez-nous par email ou WhatsApp avant de renvoyer un article."
+      "a": "Vous pouvez annuler votre achat dans les 14 jours qui suivent la réception. Les conditions sont sur la page Livraison et retours."
     }
   },
   "InfoContact": {

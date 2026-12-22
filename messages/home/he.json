@@ -34,7 +34,7 @@
       }
     },
     "certificates": {
-      "title": "האישורים, לפי מכונה",
+      "title": "אישורים לפי מכונה",
       "platinium": {
         "title": "Platinium (דגם SB1)",
         "text": "אישור הלכתי של צומת, מס׳ <num>0959-0126-001</num>.",

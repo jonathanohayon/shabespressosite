@@ -16,6 +16,7 @@ export default async function Footer() {
   ];
   const info = [
     { href: "/shipping-returns", label: t("shippingReturns") },
+    { href: "/shipping-returns#cancel", label: t("cancelOrder") },
     { href: "/faq", label: tNav("faq") },
     { href: "/contact", label: tNav("contact") },
     { href: "/about", label: t("about") },
