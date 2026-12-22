@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import Price from "@/components/Price";
 import { useCatalog } from "@/context/CatalogContext";
-import AboutPrice from "./AboutDollars";
+import AboutPrice from "./AboutPrice";
 
 type Props = {
   slug: string;
