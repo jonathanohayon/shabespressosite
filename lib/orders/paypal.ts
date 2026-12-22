@@ -14,14 +14,19 @@ import {
 } from "@/lib/paypal";
 import { markPaid, type Paid } from "./confirm";
 import {
+  beginCapture,
+  endCapture,
+  endOldCaptures,
   findByPayPal,
   findOrder,
   notePayPalRefund,
   openPayPalOrders,
   orderForAttempt,
   savePayPalId,
+  unclearCaptures,
   unclearPayPalRefunds,
   type StoredOrder,
+  type UnclearCapture,
 } from "./store";
 
 export type CaptureResult =
@@ -100,11 +105,46 @@ export async function capturePayPal(paypalOrderId: string): Promise<CaptureResul
       // A reloaded confirmation page: PayPal has nothing to add.
       return (await markPaid(order, { with: "paypal", id: order.transactionId })) ?? { ok: false, error: "unknown" };
     }
-    const before = await getPayPalOrder(paypalOrderId);
-    if (!before?.captures.length) return { ok: false, error: "already_paid", orderId: order.id };
-    return settle(order, before);
+    return paidElsewhere(order, paypalOrderId, order.id);
   }
 
+  let begun = await beginCapture(order.id, paypalOrderId);
+  if (begun.state === "busy") {
+    // The buyer waits for an answer, so PayPal is asked now rather than in an hour.
+    for (const capture of begun.unclear) await settleUnclear(capture);
+    begun = await beginCapture(order.id, paypalOrderId);
+  }
+  if (begun.state === "paid") {
+    if (begun.orderId === order.id) return capturePayPal(paypalOrderId);
+    return paidElsewhere(order, paypalOrderId, begun.orderId);
+  }
+  if (begun.state === "busy") {
+    console.error("[paypal] nothing taken, another payment of this buyer is unclear", { orderId: order.id, others: begun.unclear.map((capture) => capture.orderId) });
+    return { ok: false, error: "unknown" };
+  }
+  const result = await takeMoney(order, paypalOrderId);
+  // Unclear, or stopped by an error: it stays, and no other order of the attempt is charged.
+  if (result.ok || result.error !== "unknown") await endCapture(begun.captureId);
+  return result;
+}
+
+/** `paidOrderId` is paid. Nothing is taken for `order`, but PayPal may have its money already. */
+async function paidElsewhere(order: StoredOrder, paypalOrderId: string, paidOrderId: string): Promise<CaptureResult> {
+  const before = await getPayPalOrder(paypalOrderId);
+  if (!before?.captures.length) return { ok: false, error: "already_paid", orderId: paidOrderId };
+  return settle(order, before);
+}
+
+/** Looks up a capture that never got a clear answer, and lets it go if PayPal took nothing. */
+async function settleUnclear({ orderId, paypalOrderId }: UnclearCapture): Promise<void> {
+  const order = await findOrder(orderId);
+  if (!order) return;
+  const paypal = await getPayPalOrder(paypalOrderId);
+  const result = paypal?.captures.length ? await settle(order, paypal) : null;
+  if (!result || (!result.ok && result.error === "declined")) await endOldCaptures(paypalOrderId);
+}
+
+async function takeMoney(order: StoredOrder, paypalOrderId: string): Promise<CaptureResult> {
   let refusal: string | null = null;
   let answered = true;
   try {
@@ -142,10 +182,11 @@ export async function checkPayPalRefund(captureId: string): Promise<"noted" | "p
 /** For notifications that never came. An order PayPal cannot read does not stop the others. */
 export async function checkOpenPayPal(): Promise<void> {
   let failed = 0;
-  const each = async (ids: string[], check: (id: string) => Promise<unknown>) => {
+  const each = async <T>(ids: T[], check: (id: T) => Promise<unknown>) => {
     for (const id of ids) await check(id).catch(() => (failed += 1));
   };
   await each(await openPayPalOrders(), checkPayPal);
+  await each(await unclearCaptures(), settleUnclear);
   await each(await unclearPayPalRefunds(), checkPayPalRefund);
   if (failed) console.error("[paypal] payments not checked, next try in an hour", { count: failed });
 }

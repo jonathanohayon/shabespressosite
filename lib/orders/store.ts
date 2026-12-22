@@ -346,6 +346,61 @@ export async function findByPayPal(paypalOrderId: string) {
   return row ? toOrder(row) : null;
 }
 
+/** The PayPal number too: the order may have got a newer one since. */
+export type UnclearCapture = { orderId: string; paypalOrderId: string };
+
+/**
+ * Asked before PayPal takes any money, and over before PayPal is called. Of two orders
+ * of one attempt, however close together, only one passes. "free": `captureId` is kept
+ * until `endCapture`. "busy": PayPal may be taking the money of other orders.
+ */
+export async function beginCapture(
+  orderId: string,
+  paypalOrderId: string,
+): Promise<{ state: "free"; captureId: string } | { state: "paid"; orderId: string } | { state: "busy"; unclear: UnclearCapture[] }> {
+  return transaction(async (client) => {
+    const { rows: [order] } = await client.query<{ attempt_id: string }>("SELECT attempt_id FROM orders WHERE id = $1", [orderId]);
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [order.attempt_id]);
+    // In this order: a capture that ends between the two reads has marked its order paid.
+    const { rows: busy } = await client.query<UnclearCapture>(
+      `SELECT DISTINCT order_id AS "orderId", paypal_captures.paypal_order_id AS "paypalOrderId"
+         FROM paypal_captures JOIN orders ON orders.id = order_id
+        WHERE attempt_id = $1 AND orders.id <> $2 AND status <> 'paid'`,
+      [order.attempt_id, orderId],
+    );
+    if (busy.length) return { state: "busy", unclear: busy };
+    const { rows: [paid] } = await client.query<{ id: string }>(PAID_ORDER_OF_ATTEMPT, [order.attempt_id]);
+    if (paid) return { state: "paid", orderId: paid.id };
+    const { rows: [capture] } = await client.query<{ id: string }>(
+      "INSERT INTO paypal_captures (order_id, paypal_order_id) VALUES ($1, $2) RETURNING id",
+      [orderId, paypalOrderId],
+    );
+    return { state: "free", captureId: capture.id };
+  });
+}
+
+/** Only once it is certain whether PayPal took the money. */
+export async function endCapture(captureId: string): Promise<void> {
+  await query("DELETE FROM paypal_captures WHERE id = $1", [captureId]);
+}
+
+/**
+ * For a payment that PayPal does not have. A capture asked for in the last
+ * minutes may still be on its way: it is left.
+ */
+export async function endOldCaptures(paypalOrderId: string): Promise<void> {
+  await query("DELETE FROM paypal_captures WHERE paypal_order_id = $1 AND at < now() - interval '3 minutes'", [paypalOrderId]);
+}
+
+/** Captures that never got a clear answer. Those of an order paid since need no more care. */
+export async function unclearCaptures(): Promise<UnclearCapture[]> {
+  await query("DELETE FROM paypal_captures USING orders WHERE orders.id = order_id AND status = 'paid'");
+  return query<UnclearCapture>(
+    `SELECT DISTINCT order_id AS "orderId", paypal_order_id AS "paypalOrderId"
+       FROM paypal_captures WHERE at < now() - interval '3 minutes'`,
+  );
+}
+
 /** PayPal orders of the last days that are not known to be paid. */
 export async function openPayPalOrders(): Promise<string[]> {
   const rows = await query<{ paypal_order_id: string }>(
