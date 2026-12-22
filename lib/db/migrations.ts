@@ -176,4 +176,17 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
        WHERE EXISTS (SELECT 1 FROM shop_history WHERE subject = 'order:' || orders.id AND field = 'paid');
     `,
   },
+  {
+    // One row: the last good rate, in ten-thousandths of a shekel for one dollar.
+    // `jumped`: the Bank now gives one too far from it, so no prices in dollars.
+    id: "013-dollar-rate",
+    sql: `
+      CREATE TABLE dollar_rate (
+        only_row boolean PRIMARY KEY DEFAULT true CHECK (only_row),
+        rate integer NOT NULL CHECK (rate > 0),
+        published_at timestamptz NOT NULL,
+        jumped boolean NOT NULL DEFAULT false
+      );
+    `,
+  },
 ];
