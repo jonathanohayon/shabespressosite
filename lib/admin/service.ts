@@ -23,6 +23,9 @@ const toSummary = (order: Found): OrderSummary => ({
   createdAt: order.createdAt.toISOString(),
   paidAt: order.paidAt?.toISOString() ?? null,
   cancelledAt: order.cancelledAt?.toISOString() ?? null,
+  refund: "none",
+  refundedAt: null,
+  refundHow: null,
   customerName: order.customer && `${order.customer.firstName} ${order.customer.lastName}`,
   total: order.total,
   method: order.shipping.method,
@@ -42,6 +45,8 @@ const toDetail = (order: Found): OrderDetail => ({
   })),
   subtotal: order.subtotal,
   shippingCost: order.shipping.cost,
+  transactionId: null,
+  refundTransactionId: null,
   pickupCity: order.shipping.method === "pickup" ? order.shipping.pickupCity : null,
   customer: order.customer,
 });
@@ -70,6 +75,9 @@ export const adminService: AdminService = {
       : result;
   },
   async recordPayment() {
+    throw new Error("server part to come");
+  },
+  async refund() {
     throw new Error("server part to come");
   },
   async listProducts() {

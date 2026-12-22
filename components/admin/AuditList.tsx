@@ -15,6 +15,7 @@ const FIELDS: Record<string, string> = {
   reviewEmail: "E-mail de demande d’avis",
   cancelled: "Annulée",
   paid: "Payée",
+  refunded: "Remboursée",
 };
 
 function describe(entry: AuditEntry, value: unknown): string {
@@ -33,6 +34,7 @@ function describe(entry: AuditEntry, value: unknown): string {
     case "available":
     case "cancelled":
     case "paid":
+    case "refunded":
       return value ? "oui" : "non";
     case "delivery": {
       const fees = value as ShopSettings["delivery"];

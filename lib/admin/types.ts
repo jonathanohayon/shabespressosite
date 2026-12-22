@@ -13,6 +13,7 @@
  *   PUT  /api/admin/settings              ShopSettings → SaveResult<ShopSettings>
  *   POST /api/admin/orders/{id}/retry     RetryRequest → RetryResult (404, 409 when refused)
  *   POST /api/admin/orders/{id}/cancel    {cancelled: boolean} → CancelResult (404, 409 when refused)
+ *   POST /api/admin/orders/{id}/refund    RefundRequest → RefundResult (404, 409 when refused)
  *
  * Amounts are whole shekels. Instants are ISO 8601 in UTC (`IsoUtc`); calendar
  * days are YYYY-MM-DD in Asia/Jerusalem (`ShopDate`).
@@ -107,6 +108,10 @@ export type OrderStatus = "created" | "paid" | "failed";
  */
 export type DeliveryStatus = "not_due" | "pending" | "skipped" | SendOutcome;
 
+export type RefundStatus = "none" | "pending" | "refunded" | "unknown";
+
+export type RefundHow = "cancelled" | "refunded";
+
 export type OrderSummary = {
   id: string;
   status: OrderStatus;
@@ -118,6 +123,14 @@ export type OrderSummary = {
    * revenue, the follow-up e-mails and `needsAttention`.
    */
   cancelledAt: IsoUtc | null;
+  /**
+   * Money sent back through Hyp, from the admin. `unknown`: Hyp did not answer,
+   * the refund may have gone through; only Hyp's own screens can tell.
+   */
+  refund: RefundStatus;
+  refundedAt: IsoUtc | null;
+  /** `cancelled`: Hyp cancelled the payment before it was settled. `refunded`: it sent the money back afterwards. */
+  refundHow: RefundHow | null;
   /** null once the details of an unpaid order are deleted, after 30 days. */
   customerName: string | null;
   /** Delivery included. */
@@ -133,6 +146,10 @@ export type OrderDetail = OrderSummary & {
   items: { productId: string; name: string; unitPrice: WholeShekels; quantity: number }[];
   subtotal: WholeShekels;
   shippingCost: WholeShekels;
+  /** Hyp's number for the payment; null until it is known. */
+  transactionId: string | null;
+  /** Hyp's own number for the refund, when it made one. */
+  refundTransactionId: string | null;
   /** Pickup point id, for a pickup order. */
   pickupCity: string | null;
   /** null like `customerName`. */
@@ -143,6 +160,7 @@ export type OrderQuery = {
   status?: OrderStatus;
   /** Only paid orders, not cancelled, whose invoice or e-mail is failed or unknown. */
   needsAttention?: boolean;
+  refunded?: boolean;
   /** `nextCursor` of the previous page. */
   cursor?: string;
 };
@@ -179,7 +197,22 @@ export type RecordPaymentRequest = {
 /** Sends the invoice and the confirmation at once. Cannot be undone from the admin. */
 export type RecordPaymentResult =
   | { ok: true; invoice: DeliveryStatus; email: DeliveryStatus }
-  | { ok: false; error: "not_found" | "already_paid" | "invalid_transaction" | "transaction_used" };
+  | { ok: false; error: "not_found" | "already_paid" | "invalid_transaction" | "invalid_request" | "transaction_used" };
+export type RefundRequest = {
+  /** The total shown to the admin; refused if it is not the order's. */
+  amount: WholeShekels;
+};
+
+export type RefundRefusal = "amount_too_high" | "not_allowed" | "other";
+
+export type RefundResult =
+  | { ok: true; refundedAt: IsoUtc; how: RefundHow }
+  | {
+      ok: false;
+      error: "not_found" | "not_paid" | "already_refunded" | "in_progress" | "amount_mismatch" | "no_transaction" | "unknown";
+    }
+  /** Hyp said no: nothing was refunded. `code` is Hyp's own number. */
+  | { ok: false; error: "refused"; reason: RefundRefusal; code: string };
 
 /* ---------- dashboard ---------- */
 
@@ -262,6 +295,7 @@ export interface AdminService {
   retry(orderId: string, request: RetryRequest): Promise<RetryResult>;
   setCancelled(orderId: string, cancelled: boolean): Promise<CancelResult>;
   recordPayment(orderId: string, request: RecordPaymentRequest): Promise<RecordPaymentResult>;
+  refund(orderId: string, request: RefundRequest): Promise<RefundResult>;
   /** null when the range is not valid. */
   getStats(range: StatsRange): Promise<StatsReport | null>;
   /** Newest first, at most 100; of one subject, or of all. */

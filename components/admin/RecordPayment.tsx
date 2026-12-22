@@ -13,10 +13,14 @@ type Props = {
   order: Pick<OrderSummary, "id" | "total" | "customerName">;
 };
 
+/** Hyp's own numbers; the server applies the same rule. */
+const TRANSACTION = /^[1-9]\d{3,14}$/;
+
 const ERRORS: Record<Extract<RecordPaymentResult, { ok: false }>["error"], string> = {
   not_found: "Cette commande n’existe plus. Rien n’a été enregistré.",
   already_paid: "Cette commande est déjà payée. Rechargez la page.",
-  invalid_transaction: "Ce numéro n’est pas valable : il ne contient que des chiffres.",
+  invalid_transaction: "Ce numéro n’est pas valable. Rien n’a été enregistré.",
+  invalid_request: "Demande refusée par le site. Rien n’a été enregistré.",
   transaction_used: "Ce numéro de transaction appartient déjà à une autre commande. Rien n’a été enregistré.",
 };
 
@@ -24,20 +28,28 @@ const ERRORS: Record<Extract<RecordPaymentResult, { ok: false }>["error"], strin
 export default function RecordPayment({ order }: Props) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
+  const repeatRef = useRef<HTMLInputElement>(null);
   const [number, setNumber] = useState("");
+  const [repeat, setRepeat] = useState("");
   const [sendDocuments, setSendDocuments] = useState(order.customerName !== null);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  const sent = useRef(false);
   const transactionId = number.trim();
   const amount = formatMoney(order.total);
 
   function ask(e: React.FormEvent) {
     e.preventDefault();
-    if (!/^\d+$/.test(transactionId)) {
-      setError("Entrez le numéro de transaction de Hyp, en chiffres.");
+    if (!TRANSACTION.test(transactionId)) {
+      setError("Entrez le numéro de transaction de Hyp : 4 à 15 chiffres, sans zéro au début.");
       inputRef.current?.focus();
+      return;
+    }
+    if (repeat.trim() !== transactionId) {
+      setError("Les deux numéros sont différents. Recopiez-le depuis Hyp dans les deux cases.");
+      repeatRef.current?.focus();
       return;
     }
     setError("");
@@ -45,12 +57,15 @@ export default function RecordPayment({ order }: Props) {
   }
 
   async function record() {
+    if (sent.current) return; // a second click before the button is disabled
+    sent.current = true;
     setBusy(true);
     const { status, data } = await adminRequest<RecordPaymentResult>(
       `orders/${encodeURIComponent(order.id)}/payment`,
       "POST",
       { transactionId, sendDocuments },
     );
+    sent.current = false;
     setBusy(false);
     setAsking(false);
     if (status === 503) setError("La base de données est indisponible. Rechargez la page pour voir si le paiement est enregistré.");
@@ -77,7 +92,8 @@ export default function RecordPayment({ order }: Props) {
       ) : (
         <form onSubmit={ask} noValidate className="mt-3">
           <p className="text-sm text-muted">
-            Le site n’a pas reçu la confirmation. Si Hyp montre un paiement réussi pour cette commande, enregistrez-le ici.
+            Le site n’a pas reçu la confirmation. Si Hyp montre un paiement réussi pour cette commande, enregistrez-le ici. Pour
+            le rembourser, enregistrez-le d’abord, ou faites-le directement dans Hyp.
           </p>
           <dl className="mt-4 space-y-1 rounded-lg border border-line p-3 text-sm">
             <div className="flex justify-between gap-4">
@@ -89,21 +105,32 @@ export default function RecordPayment({ order }: Props) {
               <dd className="font-semibold tabular-nums">{amount}</dd>
             </div>
           </dl>
-          <label htmlFor="transaction" className="mt-4 block text-sm font-semibold">Numéro de transaction Hyp</label>
-          <input
-            ref={inputRef}
-            id="transaction"
-            inputMode="numeric"
-            autoComplete="off"
-            value={number}
-            onChange={(e) => {
-              setNumber(e.target.value);
-              setError("");
-            }}
-            aria-invalid={error !== ""}
-            aria-describedby={error ? "transaction-error" : undefined}
-            className="field mt-1 w-full"
-          />
+          {(
+            [
+              ["transaction", "Numéro de transaction Hyp", number, setNumber, inputRef],
+              ["transaction-repeat", "Le même numéro, une deuxième fois", repeat, setRepeat, repeatRef],
+            ] as const
+          ).map(([id, label, value, setValue, ref]) => (
+            <div key={id} className="mt-4">
+              <label htmlFor={id} className="block text-sm font-semibold">{label}</label>
+              <input
+                ref={ref}
+                id={id}
+                inputMode="numeric"
+                autoComplete="off"
+                value={value}
+                // Typed twice on purpose: a pasted copy of a wrong number would match.
+                onPaste={id === "transaction-repeat" ? (e) => e.preventDefault() : undefined}
+                onChange={(e) => {
+                  setValue(e.target.value);
+                  setError("");
+                }}
+                aria-invalid={error !== ""}
+                aria-describedby={error ? "transaction-error" : undefined}
+                className="field mt-1"
+              />
+            </div>
+          ))}
           <p id="transaction-error" role="alert" className="mt-2 text-sm text-danger empty:hidden">{error}</p>
           {order.customerName === null ? (
             <p className="mt-4 text-sm text-muted">Sans facture ni e-mail : les coordonnées du client ont été supprimées.</p>
@@ -132,7 +159,7 @@ export default function RecordPayment({ order }: Props) {
           onConfirm={record}
           onCancel={() => setAsking(false)}
         >
-          <p>Le site ne peut pas vérifier à votre place. Dans Hyp, la transaction {transactionId} doit :</p>
+          <p>Le site ne peut pas vérifier à votre place. Dans Hyp, la transaction <strong>{transactionId}</strong> doit :</p>
           <ul className="list-disc space-y-1 ps-5">
             <li>être <strong>réussie</strong> ;</li>
             <li>être de <strong>{amount}</strong> ;</li>

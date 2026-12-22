@@ -32,6 +32,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 function sampleOrders(now: Date): OrderDetail[] {
   return Array.from({ length: 60 }, (_, i): OrderDetail => {
+    const forgotten = i === 24;
     const product = products[i % products.length];
     const quantity = i % 7 === 0 ? 2 : 1;
     const pickup = i % 3 === 0;
@@ -48,8 +49,11 @@ function sampleOrders(now: Date): OrderDetail[] {
       status,
       createdAt,
       paidAt: paid ? createdAt : null,
-      cancelledAt: i === 6 ? createdAt : null,
-      customerName: `Test Buyer ${i + 1}`,
+      cancelledAt: i === 6 || i === 8 ? createdAt : null,
+      refund: i === 8 ? "refunded" : i === 11 ? "unknown" : "none",
+      refundedAt: i === 8 ? createdAt : null,
+      refundHow: i === 8 ? "refunded" : null,
+      customerName: forgotten ? null : `Test Buyer ${i + 1}`,
       total: subtotal + shippingCost,
       method: pickup ? "pickup" : "home",
       country,
@@ -59,8 +63,10 @@ function sampleOrders(now: Date): OrderDetail[] {
       items: [{ productId: product.id, name: product.name, unitPrice: product.price, quantity }],
       subtotal,
       shippingCost,
+      transactionId: paid ? String(900000 + i) : null,
+      refundTransactionId: i === 8 ? "950008" : null,
       pickupCity: pickup ? PICKUP_CITIES[i % PICKUP_CITIES.length] : null,
-      customer: {
+      customer: forgotten ? null : {
         firstName: "Test",
         lastName: `Buyer ${i + 1}`,
         email: `buyer${i + 1}@example.test`,
@@ -74,8 +80,8 @@ function sampleOrders(now: Date): OrderDetail[] {
 }
 
 function toSummary(order: OrderDetail): OrderSummary {
-  const { id, status, createdAt, paidAt, cancelledAt, customerName, total, method, country, locale, invoice, email } = order;
-  return { id, status, createdAt, paidAt, cancelledAt, customerName, total, method, country, locale, invoice, email };
+  const { id, status, createdAt, paidAt, cancelledAt, refund, refundedAt, refundHow, customerName, total, method, country, locale, invoice, email } = order;
+  return { id, status, createdAt, paidAt, cancelledAt, refund, refundedAt, refundHow, customerName, total, method, country, locale, invoice, email };
 }
 
 /** Every made-up order is an attempt of its own. */
@@ -85,7 +91,7 @@ function statsOf(all: OrderDetail[], days: Days): Stats {
     .filter(({ day }) => day >= days.from && day <= days.to);
   const count = (status: string) => started.filter((o) => o.status === status).length;
   return computeStats(
-    all.flatMap((o) => (o.paidAt && !o.cancelledAt ? [{ ...o, day: dayOf(o.paidAt) }] : [])),
+    all.flatMap((o) => (o.paidAt && !o.cancelledAt && o.refund !== "refunded" ? [{ ...o, day: dayOf(o.paidAt) }] : [])),
     { paid: count("paid"), failed: count("failed"), notConfirmed: count("created") },
     days,
   );
@@ -131,11 +137,11 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       settings = structuredClone(next);
       return { ok: true, value: structuredClone(settings) };
     },
-    async listOrders({ status, needsAttention, cursor } = {}) {
+    async listOrders({ status, needsAttention, refunded, cursor } = {}) {
       const open = (o: OrderDetail) =>
-        !o.cancelledAt && [o.invoice, o.email].some((s) => s === "failed" || s === "unknown");
+        !o.cancelledAt && o.refund !== "refunded" && [o.invoice, o.email].some((s) => s === "failed" || s === "unknown");
       const found = orders.filter(
-        (o) => (!status || o.status === status) && (!needsAttention || open(o)),
+        (o) => (!status || o.status === status) && (!needsAttention || open(o)) && (!refunded || o.refund === "refunded"),
       );
       const start = cursor ? found.findIndex((o) => o.id === cursor) + 1 : 0;
       const page = found.slice(start, start + PAGE_SIZE);
@@ -175,13 +181,31 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       if (!order) return { ok: false, error: "not_found" };
       if (order.status === "paid") return { ok: false, error: "already_paid" };
       if (!/^\d+$/.test(transactionId)) return { ok: false, error: "invalid_transaction" };
-      if (transactionId === "111") return { ok: false, error: "transaction_used" };
+      if (transactionId === "1111") return { ok: false, error: "transaction_used" };
       record(`order:${orderId}`, { paid: false }, { paid: true });
       order.status = "paid";
       order.paidAt = clock().toISOString();
       order.invoice = sendDocuments ? "sent" : "skipped";
-      order.email = !sendDocuments ? "skipped" : transactionId === "222" ? "failed" : "sent";
+      order.email = !sendDocuments ? "skipped" : transactionId === "2222" ? "failed" : "sent";
       return { ok: true, invoice: order.invoice, email: order.email };
+    },
+    async refund(orderId, { amount }) {
+      const order = orders.find((o) => o.id === orderId);
+      if (!order) return { ok: false, error: "not_found" };
+      if (order.status !== "paid") return { ok: false, error: "not_paid" };
+      if (order.refund === "refunded") return { ok: false, error: "already_refunded" };
+      if (order.refund !== "none") return { ok: false, error: order.refund === "unknown" ? "unknown" : "in_progress" };
+      if (amount !== order.total) return { ok: false, error: "amount_mismatch" };
+      if (orderId === "SBFAKE0001") return { ok: false, error: "refused", reason: "not_allowed", code: "4" };
+      if (orderId === "SBFAKE0002") {
+        order.refund = "unknown";
+        return { ok: false, error: "unknown" };
+      }
+      record(`order:${orderId}`, { refunded: false }, { refunded: true });
+      order.refund = "refunded";
+      order.refundedAt = clock().toISOString();
+      order.refundHow = orderId === "SBFAKE0000" ? "cancelled" : "refunded";
+      return { ok: true, refundedAt: order.refundedAt, how: order.refundHow };
     },
     async getStats(range) {
       const days = resolveRange(range, clock());
