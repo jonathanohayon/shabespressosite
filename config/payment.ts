@@ -10,10 +10,18 @@ import type { Locale } from "@/config/locales";
 /**
  * false = the shop takes orders on WhatsApp: no personal details asked, no payment
  * link given, no order recorded, no payment methods shown. true reopens everything.
- * Closed on 2026-12-22: Hyp does not bring buyers back to this site after they
- * pay, so their order is never confirmed. Open it once a real payment came back.
+ * Reopened on 2026-12-22 by the owner's decision, although Hyp does not yet bring
+ * buyers back: see HYP_RETURNS_BUYERS.
  */
-export const ONLINE_PAYMENT_OPEN: boolean = false;
+export const ONLINE_PAYMENT_OPEN: boolean = true;
+
+/**
+ * false = Hyp keeps buyers on its own page after they pay, so the site does not
+ * confirm the order: the owner finds the payment in Hyp and records it by hand.
+ * Buyers are told so above the payment page. true, once a real payment came back,
+ * removes that sentence.
+ */
+export const HYP_RETURNS_BUYERS: boolean = false;
 
 /** Hyp `tmp` template ID. Currently uses the short form (no address fields,
  *  installments + explicit ApplePay). Switch in one place if Hyp adds new

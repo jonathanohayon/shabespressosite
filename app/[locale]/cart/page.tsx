@@ -11,7 +11,7 @@ import CheckoutSteps from "@/components/payment/CheckoutSteps";
 import PaymentClosed from "@/components/payment/PaymentClosed";
 import PaymentMethods from "@/components/payment/PaymentMethods";
 import { pickLocale } from "@/config/locales";
-import { ONLINE_PAYMENT_OPEN } from "@/config/payment";
+import { HYP_RETURNS_BUYERS, ONLINE_PAYMENT_OPEN } from "@/config/payment";
 import { useCart } from "@/context/CartContext";
 import { useCatalog, useRefreshCatalog } from "@/context/CatalogContext";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
@@ -482,6 +482,12 @@ export default function CartPage() {
               ) : (
                 <>
                   <PaymentMethods secured className="mb-5" />
+                  {!HYP_RETURNS_BUYERS && (
+                    <div className="mb-5 space-y-2 rounded-lg border border-line bg-paper p-4 text-sm">
+                      <p>{tp("afterPayment")}</p>
+                      <p className="font-semibold">{tp("payOnce")}</p>
+                    </div>
+                  )}
                   <HypPayIframe
                     customer={customer}
                     shipping={shipping}
