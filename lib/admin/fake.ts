@@ -37,7 +37,10 @@ const REFUND_ENDS: Record<string, "refused" | "refunded" | "unknown"> = {
   SBFAKE0016: "unknown",
 };
 
-/** 4 unpaid, 6 cancelled, 9 unpaid and its buyer deleted, 11 refunded, 12 refund unknown, 17 nothing sent, 20 PayPal, 22 paid twice. */
+const BY_PAYPAL = new Set([20, 22, 25]);
+
+/** 4 unpaid, 6 cancelled, 9 unpaid and its buyer deleted, 11 refunded, 12 refund unknown, 17 nothing sent, 20 PayPal,
+ * 22 paid by PayPal then by card, 25 PayPal and its refund unknown, 26 paid by card twice. */
 function sampleOrders(now: Date): OrderDetail[] {
   return Array.from({ length: 60 }, (_, i): OrderDetail => {
     const product = products[i % products.length];
@@ -57,13 +60,13 @@ function sampleOrders(now: Date): OrderDetail[] {
       createdAt,
       paidAt: paid ? createdAt : null,
       cancelledAt: i === 6 ? createdAt : null,
-      refund: i === 11 ? "refunded" : i === 12 ? "unknown" : "none",
+      refund: i === 11 ? "refunded" : i === 12 || i === 25 ? "unknown" : "none",
       refundedAt: i === 11 ? createdAt : null,
       refundHow: i === 11 ? "cancelled" : null,
-      paidWith: !paid ? null : i === 20 || i === 22 ? "paypal" : "hyp",
-      transactionId: !paid ? null : i === 20 || i === 22 ? `FAKEPAYPAL${i}` : String(400_000_000 + i),
-      secondPayment: i === 22 ? { with: "hyp", transactionId: "400000999", outcome: null } : null,
-      typedTransactionId: i === 22 ? "400000999" : null,
+      paidWith: !paid ? null : BY_PAYPAL.has(i) ? "paypal" : "hyp",
+      transactionId: !paid ? null : BY_PAYPAL.has(i) ? `FAKEPAYPAL${i}` : String(400_000_000 + i),
+      secondPayment: i === 22 || i === 26 ? { with: "hyp", transactionId: `4000009${i}`, outcome: null } : null,
+      typedTransactionId: i === 22 ? "400000922" : i === 26 ? "400000026" : null,
       refundTransactionId: null,
       customerName: i === 9 ? null : `Test Buyer ${i + 1}`,
       total: subtotal + shippingCost,

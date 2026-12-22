@@ -461,6 +461,28 @@ it("lets the owner type the right card number after a wrong one", async () => {
   }
 });
 
+it("refuses a third payment typed by hand, and keeps the number of a real one", async () => {
+  const card = await create(checkout({ attemptId: newAttempt() }));
+  const id = card.body.orderId;
+  await confirm(redirectFor(card.body, { id: "405000041" }));
+  await confirm(redirectFor(card.body, { id: "405000042" }));
+  for (let i = 0; i < 2; i++) expect((await confirm(redirectFor(card.body, { id: "405000043" }))).body.ok).toBe(true);
+  const extra = (await adminService.listAudit(`order:${id}`)).filter((line) => line.field === "extraPayment");
+  expect(extra.map((line) => line.newValue)).toEqual(["405000043"]);
+  expect((await adminService.getOrder(id))!.secondPayment!.transactionId).toBe("405000042");
+
+  const { body } = await open({ attemptId: newAttempt() });
+  paypal.approve(body.paypalOrderId);
+  await capture(body.paypalOrderId);
+  await adminService.recordPayment(body.orderId, { transactionId: "405000044", sendDocuments: false });
+  for (const settled of [false, true]) {
+    if (settled) await adminService.settleSecondPayment(body.orderId, { transactionId: "405000044", outcome: "given_back" });
+    expect(await adminService.recordPayment(body.orderId, { transactionId: "405000045", sendDocuments: false })).toEqual({
+      ok: false, error: "already_paid",
+    });
+  }
+});
+
 describe("a PayPal refund", () => {
   async function paid() {
     const { body } = await open({ attemptId: newAttempt() });
