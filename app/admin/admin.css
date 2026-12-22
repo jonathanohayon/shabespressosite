@@ -1,0 +1,17 @@
+@import "tailwindcss" source(none);
+@import "../tokens.css";
+@source ".";
+@source "../../components/admin";
+
+body { background: var(--paper); color: var(--ink); font-family: var(--font-inter), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
+
+@layer components {
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 0.75rem; }
+  .field { min-height: 2.75rem; width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #94806f; border-radius: 0.5rem; background: var(--surface); color: var(--ink); font-size: 1rem; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.5rem 1.25rem; border-radius: 0.5rem; font-weight: 600; cursor: pointer; }
+  .btn-main { background: var(--copper); color: #fff; }
+  .btn-main:hover { background: var(--copper-dark); }
+  .btn-quiet { border: 1px solid var(--line); background: var(--surface); }
+  .btn-quiet:hover { border-color: var(--ink); }
+}

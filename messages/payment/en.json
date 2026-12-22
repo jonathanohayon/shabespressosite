@@ -1,0 +1,17 @@
+{
+  "Payment": {
+    "methods": "Payment methods",
+    "securedBy": "Secure payment by Hyp",
+    "stepCart": "Cart",
+    "stepDetails": "Your details",
+    "stepPay": "Payment",
+    "stepDone": "Step completed",
+    "showOrder": "Show order",
+    "hideOrder": "Hide order",
+    "frameSlow": "The payment page is not showing. You have not been charged.",
+    "retry": "Try again",
+    "instalments": "or {count} payments of {amount}",
+    "card": "Credit card",
+    "toPay": "Total to pay"
+  }
+}

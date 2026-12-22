@@ -1,0 +1,184 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { SaveResult, SettingsSaveError, ShopSettings } from "@/lib/admin/types";
+import type { PickupPoint } from "@/lib/catalog/types";
+import { adminRequest, saveFailure } from "./api";
+import Switch from "./Switch";
+
+const LANGUAGES = [
+  { code: "fr", label: "Français" },
+  { code: "en", label: "Anglais" },
+  { code: "he", label: "Hébreu" },
+] as const;
+
+const ERRORS: Record<SettingsSaveError, string> = {
+  invalid_delivery_fee: "Les frais de livraison doivent être des nombres entiers, 0 ou plus.",
+  invalid_pickup_point: "Chaque ville de retrait a besoin de son nom dans les trois langues.",
+  invalid_order_copy_email: "L’adresse e-mail pour la copie des commandes n’est pas valide.",
+  invalid_banner: "Un bandeau affiché a besoin de son texte dans les trois langues.",
+};
+
+const toNumber = (text: string) => (text.trim() === "" ? NaN : Number(text));
+
+/** The id is what orders store, so it is set once, when the city is added. */
+function newId(name: string, taken: Set<string>): string {
+  const slug = name.trim().replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "city";
+  let id = slug;
+  for (let n = 2; taken.has(id); n++) id = `${slug}-${n}`;
+  return id;
+}
+
+type City = PickupPoint & { key: string; added?: boolean };
+
+export default function SettingsForm({ settings }: { settings: ShopSettings }) {
+  const router = useRouter();
+  const [israel, setIsrael] = useState(String(settings.delivery.israel));
+  const [international, setInternational] = useState(String(settings.delivery.international));
+  const [cities, setCities] = useState<City[]>(settings.pickupPoints.map((p) => ({ ...p, key: p.id })));
+  const [email, setEmail] = useState(settings.orderCopyEmail ?? "");
+  const [banner, setBanner] = useState(settings.banner);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+
+  const editCity = (key: string, change: Partial<City>) =>
+    setCities((list) => list.map((c) => (c.key === key ? { ...c, ...change } : c)));
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const taken = new Set(cities.filter((c) => !c.added).map((c) => c.id));
+    const pickupPoints = cities.map(({ id, name, active, added }) => {
+      const finalId = added ? newId(name.en, taken) : id;
+      taken.add(finalId);
+      return { id: finalId, name, active };
+    });
+    const next: ShopSettings = {
+      delivery: { israel: toNumber(israel), international: toNumber(international) },
+      pickupPoints,
+      orderCopyEmail: email.trim() || null,
+      banner,
+    };
+    setBusy(true);
+    setErrors([]);
+    setDone(false);
+    const { status, data } = await adminRequest<SaveResult<ShopSettings, SettingsSaveError>>("settings", "PUT", next);
+    setBusy(false);
+    if (!data || !("ok" in data)) return setErrors([saveFailure(status)]);
+    if (!data.ok) return setErrors(data.errors.map((code) => ERRORS[code]));
+    setCities(data.value.pickupPoints.map((p) => ({ ...p, key: p.id })));
+    setDone(true);
+    router.refresh();
+  }
+
+  return (
+    <form noValidate onSubmit={save} onChange={() => setDone(false)} className="mt-6 space-y-4">
+      <fieldset className="panel p-4 sm:p-6">
+        <legend className="float-left w-full text-lg font-semibold">Frais de livraison</legend>
+        <div className="clear-both grid gap-4 pt-4 sm:max-w-md sm:grid-cols-2">
+          <label>
+            <span className="text-sm">En Israël (₪)</span>
+            <input name="israel" inputMode="numeric" value={israel} onChange={(e) => setIsrael(e.target.value)} className="field mt-1" />
+          </label>
+          <label>
+            <span className="text-sm">À l’étranger (₪)</span>
+            <input name="international" inputMode="numeric" value={international} onChange={(e) => setInternational(e.target.value)} className="field mt-1" />
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset className="panel p-4 sm:p-6">
+        <legend className="float-left w-full text-lg font-semibold">Villes de retrait</legend>
+        <ul className="clear-both divide-y divide-line pt-2">
+          {cities.map((city) => (
+            <li key={city.key} className="py-4">
+              <div className="grid gap-4 sm:grid-cols-3">
+                {LANGUAGES.map(({ code, label }) => (
+                  <label key={code}>
+                    <span className="text-sm">{label}</span>
+                    <input
+                      value={city.name[code]}
+                      dir={code === "he" ? "rtl" : undefined}
+                      lang={code}
+                      onChange={(e) => editCity(city.key, { name: { ...city.name, [code]: e.target.value } })}
+                      className="field mt-1"
+                    />
+                  </label>
+                ))}
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-4">
+                <Switch label="Proposée au client" checked={city.active} onChange={(active) => editCity(city.key, { active })} />
+                {city.added && (
+                  <button
+                    type="button"
+                    className="min-h-11 text-sm text-muted underline underline-offset-4 hover:text-ink"
+                    onClick={() => setCities((list) => list.filter((c) => c.key !== city.key))}
+                  >
+                    Retirer
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <button
+          type="button"
+          className="btn btn-quiet mt-2"
+          onClick={() =>
+            setCities((list) => [
+              ...list,
+              { key: crypto.randomUUID(), id: "", name: { fr: "", en: "", he: "" }, active: true, added: true },
+            ])
+          }
+        >
+          Ajouter une ville
+        </button>
+      </fieldset>
+
+      <fieldset className="panel p-4 sm:p-6">
+        <legend className="float-left w-full text-lg font-semibold">Copie des commandes</legend>
+        <label className="clear-both block pt-4 sm:max-w-md">
+          <span className="text-sm">Adresse e-mail (vide : aucune copie)</span>
+          <input name="orderCopyEmail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="field mt-1" />
+        </label>
+      </fieldset>
+
+      <fieldset className="panel p-4 sm:p-6">
+        <legend className="float-left w-full text-lg font-semibold">Bandeau en haut du site</legend>
+        <div className="clear-both pt-2">
+          <Switch label="Afficher le bandeau" checked={banner.enabled} onChange={(enabled) => setBanner({ ...banner, enabled })} />
+          <div className="mt-2 grid gap-4 sm:grid-cols-3">
+            {LANGUAGES.map(({ code, label }) => (
+              <label key={code}>
+                <span className="text-sm">{label}</span>
+                <textarea
+                  rows={3}
+                  value={banner.text[code]}
+                  dir={code === "he" ? "rtl" : undefined}
+                  lang={code}
+                  onChange={(e) => setBanner({ ...banner, text: { ...banner.text, [code]: e.target.value } })}
+                  className="field mt-1"
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+      </fieldset>
+
+      <div aria-live="polite">
+        {errors.length > 0 && (
+          <ul className="space-y-1 text-danger">
+            {errors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        )}
+        {done && <p className="text-[#006c10]">Enregistré. La boutique est à jour.</p>}
+      </div>
+      <button className="btn btn-main w-full sm:w-auto" disabled={busy}>
+        {busy ? "Enregistrement…" : "Enregistrer les réglages"}
+      </button>
+    </form>
+  );
+}

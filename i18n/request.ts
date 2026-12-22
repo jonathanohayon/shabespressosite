@@ -16,6 +16,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     import(`../messages/home/${locale}.json`),
     import(`../messages/products/${locale}.json`),
     import(`../messages/cart/${locale}.json`),
+    import(`../messages/payment/${locale}.json`),
   ]);
 
   return { locale, messages: Object.assign({}, ...files.map((f) => f.default)) };
