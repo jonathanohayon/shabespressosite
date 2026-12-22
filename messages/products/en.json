@@ -21,7 +21,7 @@
     "shabbat_manual": "The machine is fully manual and works without electricity.",
     "shabbat_water": "The hot water is prepared before Shabbat.",
     "shabbat_rabbi": "For use on Shabbat, follow your rabbi's ruling.",
-    "tsomet_title": "Tsomet halachic approval no. {number}, on two conditions",
+    "tsomet_title": "Tsomet halachic approval no. <num>{number}</num>, on two conditions",
     "tsomet_vessel": "Fill the machine from a secondary vessel (kli sheni), not directly from an electrically heated one.",
     "tsomet_gauge": "Cover the pressure gauge with the cover supplied.",
     "metaTitle": "{name}: manual espresso machine"
