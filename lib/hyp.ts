@@ -122,3 +122,63 @@ export async function verifyRedirect(forwarded: string): Promise<boolean> {
   const codes = new URLSearchParams((await res.text()).trim()).getAll("CCode");
   return codes.length === 1 && codes[0] === "0";
 }
+
+export type RefundAnswer =
+  | { result: "cancelled" }
+  /** `id`: Hyp's number of the new transaction. */
+  | { result: "refunded"; id: string | null }
+  /** Certain: no money moved. */
+  | { result: "refused"; code: string }
+  | { result: "unknown" };
+
+/** "Already transmitted or it does not exist": not a proof that it was ever paid. */
+const NOT_CANCELLABLE = "920";
+/**
+ * Codes that Hyp documents as a refusal: card declined, amount too high, no
+ * transaction, no permission, wrong password. Any other one may hide a success.
+ * https://developers.hyp.co.il/pay/reference/response-status-codes
+ */
+const isRefusal = (code: string) =>
+  /^([1-8]|12|16|17|33|250|901|902)$/.test(code) || (Number(code) >= 300 && Number(code) <= 354);
+
+/** Hyp's answer; null when it is missing, late or not readable: the request may have worked. */
+async function ask(params: Record<string, string>): Promise<URLSearchParams | null> {
+  const { Masof, PassP } = creds();
+  try {
+    const url = `${HYP_BASE_URL}?${new URLSearchParams({ ...params, Masof, PassP })}`;
+    const res = await fetch(url, {
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(HYP_TIMEOUT_MS),
+    });
+    const answer = new URLSearchParams((await res.text()).trim());
+    const codes = answer.getAll("CCode");
+    return res.ok && codes.length === 1 && /^\d{1,4}$/.test(codes[0]) ? answer : null;
+  } catch {
+    return null; // the cause is dropped on purpose: it can carry the URL and its password
+  }
+}
+
+/**
+ * Returns the whole payment to the buyer: undone if Hyp has not charged the card
+ * yet, refunded otherwise. MOVES MONEY: call it only after `claimRefund`. The
+ * second request is sent only when Hyp clearly answered that it is too late for
+ * the first, so the buyer is never paid back twice.
+ * https://developers.hyp.co.il/pay/common-use-cases/refunds
+ */
+export async function refundTransaction(transactionId: string, total: number): Promise<RefundAnswer> {
+  const cancel = await ask({ action: "CancelTrans", TransId: transactionId });
+  const cancelCode = cancel?.get("CCode");
+  if (cancel?.get("ReversalStatus") === "777" && cancelCode === "0" && cancel.get("TransId") === transactionId) {
+    return { result: "cancelled" };
+  }
+  if (cancelCode && isRefusal(cancelCode)) return { result: "refused", code: cancelCode };
+  if (cancelCode !== NOT_CANCELLABLE) return { result: "unknown" };
+
+  const refund = await ask({ action: "zikoyAPI", TransId: transactionId, Amount: total.toFixed(2) });
+  const code = refund?.get("CCode");
+  if (code && isRefusal(code)) return { result: "refused", code };
+  if (!refund || code !== "0") return { result: "unknown" };
+  const id = refund.get("Id");
+  return { result: "refunded", id: id && /^\d{1,20}$/.test(id) ? id : null };
+}

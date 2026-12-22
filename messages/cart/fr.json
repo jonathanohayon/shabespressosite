@@ -42,6 +42,7 @@
     "missingMethod": "Choisissez un mode de livraison pour continuer.",
     "pickupCity": "Ville de retrait",
     "offSaleLine": "Bientôt de retour. Retirez cette machine pour continuer.",
-    "offSaleBlock": "Retirez du panier les machines qui ne sont plus en vente pour continuer."
+    "offSaleBlock": "Retirez du panier les machines qui ne sont plus en vente pour continuer.",
+    "shippingToAgree": "À préciser"
   }
 }

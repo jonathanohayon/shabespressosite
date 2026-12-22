@@ -22,6 +22,8 @@ it("describes every kind of change in words", async () => {
   });
 
   await service.setCancelled("SBFAKE0000", true);
+  await service.recordPayment("SBFAKE0004", { transactionId: "408941655", sendDocuments: true });
+  for (const id of ["SBFAKE0015", "SBFAKE0016"]) await service.refund(id, (await service.getOrder(id))!.total);
 
   const text = renderToStaticMarkup(createElement(AuditList, { entries: await service.listAudit() }))
     .replace(/<[^>]+>/g, "")
@@ -32,6 +34,9 @@ it("describes every kind of change in words", async () => {
   expect(text).toContain("Réglages, frais de livraison : Israël 35 ₪, étranger 75 ₪ → Israël 40 ₪, étranger 75 ₪");
   expect(text).toContain("bandeau : masqué → « Bonjour »");
   expect(text).toContain("Commande SBFAKE0000, annulée : non → oui");
+  expect(text).toContain("Commande SBFAKE0004, paiement enregistré à la main : non → oui");
+  expect(text).toContain("Commande SBFAKE0015, remboursée : non → oui");
+  expect(text).toContain("Commande SBFAKE0016, remboursée : non → à vérifier dans Hyp");
   expect(text).toContain("e-mail de conseils : désactivé → activé");
   expect(text).toContain("copie des commandes : shop@example.test → aucune");
   expect(text).toMatch(/villes de retrait : [^→]+, [^→]+, [^→]+ → [^,]+, [^,]+/);

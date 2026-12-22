@@ -30,7 +30,6 @@ export default function ShabbatUse({ tsometApproval }: { tsometApproval?: string
           </h3>
           <ol className="mt-3 list-decimal space-y-2 ps-5 leading-relaxed marker:text-copper">
             <li>{t("tsomet_vessel")}</li>
-            <li>{t("tsomet_gauge")}</li>
             <li>{t("tsomet_idle")}</li>
           </ol>
           <p className="mt-4 text-muted">{t("tsomet_valid")}</p>

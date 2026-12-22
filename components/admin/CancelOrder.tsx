@@ -34,8 +34,8 @@ export default function CancelOrder({ orderId, cancelled }: Props) {
       <h2 id="cancel" className="font-semibold">Annulation</h2>
       <p className="mt-3 text-sm text-muted">
         {cancelled
-          ? "Cette commande ne compte plus dans les revenus et l’acheteur ne reçoit plus d’e-mail à son sujet. Le remboursement se fait dans Hyp."
-          : "Pour une commande remboursée ou à rembourser dans Hyp. Ce bouton ne rembourse pas l’acheteur."}
+          ? "Cette commande ne compte plus dans les revenus et l’acheteur ne reçoit plus d’e-mail à son sujet. Cette marque ne rembourse pas : utilisez « Rembourser »."
+          : "Sort la commande des revenus et arrête les e-mails à l’acheteur. Ce bouton ne rend pas d’argent : pour cela, utilisez « Rembourser »."}
       </p>
       <button
         type="button"
@@ -56,7 +56,7 @@ export default function CancelOrder({ orderId, cancelled }: Props) {
           onCancel={() => setAsking(false)}
         >
           <p>
-            <strong>L’acheteur n’est pas remboursé</strong> : le remboursement se fait dans Hyp.
+            <strong>L’acheteur n’est pas remboursé</strong> : pour rendre l’argent, utilisez « Rembourser ».
           </p>
           <p>
             La commande <strong>{orderId}</strong> sort des revenus et l’acheteur ne recevra plus d’e-mail à son sujet. Vous

@@ -1,4 +1,5 @@
 import { useTranslations } from "next-intl";
+import { ONLINE_PAYMENT_OPEN } from "@/config/payment";
 import { Link } from "@/lib/navigation";
 
 /** Only promises the shop already makes elsewhere; each leads to its terms. */
@@ -11,6 +12,8 @@ const POINTS = [
   { key: "returns", href: "/shipping-returns#cancel", icon: "M4 9h11a5 5 0 0 1 0 10H8M4 9l4-4M4 9l4 4" },
 ] as const;
 
+const SHOWN = POINTS.filter(({ key }) => ONLINE_PAYMENT_OPEN || key !== "payment");
+
 type Props = {
   /** For the cart: leaving it would lose what the buyer has typed. */
   newTab?: boolean;
@@ -22,7 +25,7 @@ export default function Reassurance({ newTab, className = "" }: Props) {
 
   return (
     <ul aria-label={t("label")} className={`grid gap-x-6 text-sm sm:grid-cols-2 ${className}`}>
-      {POINTS.map((point) => (
+      {SHOWN.map((point) => (
         <li key={point.key} className="flex min-h-11 items-center gap-3 text-muted">
           <svg
             aria-hidden="true"

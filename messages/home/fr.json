@@ -55,9 +55,8 @@
       "baryton": {
         "title": "Baryton (modèle SB1)",
         "text": "Approbation halakhique de Tsomet, n° <num>0959-0126-001</num>.",
-        "conditions": "Elle s’accompagne de trois conditions d’utilisation :",
+        "conditions": "Elle s’accompagne de conditions d’utilisation (texte complet sur le certificat) :",
         "vessel": "Remplir la machine depuis un second récipient (kli sheni), et non directement depuis un appareil chauffé à l’électricité.",
-        "gauge": "Couvrir le manomètre avec le cache fourni.",
         "idle": "Si vous ne comptez plus utiliser la machine pendant ce Shabbat et que le rangement ne l’exige pas, ne pas la démonter, la laver ni la remonter : ce serait préparer, pendant Shabbat, pour la semaine.",
         "valid": "Approbation valable jusqu’au 31/01/2029.",
         "badatz": "Cacherout : Badatz Ohel Moshe."
@@ -69,7 +68,7 @@
       "all": "Toutes les questions",
       "power": { "q": "Faut-il une prise ou une batterie ?", "a": "Non. Les trois machines sont entièrement manuelles. Il vous faut seulement de l’eau chaude et du café." },
       "coffee": { "q": "Quel café utiliser ?", "a": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Le Baryton utilise du café moulu, mouture espresso." },
-      "shabbat": { "q": "Puis-je m’en servir pendant Shabbat ?", "a": "Oui. Les machines fonctionnent sans électricité et toutes les trois sont certifiées par le Badatz Ohel Moshe. Le Baryton a aussi l’approbation de Tsomet, avec trois conditions d’utilisation." },
+      "shabbat": { "q": "Puis-je m’en servir pendant Shabbat ?", "a": "Oui. Les machines fonctionnent sans électricité et toutes les trois sont certifiées par le Badatz Ohel Moshe. Le Baryton a aussi l’approbation de Tsomet, avec des conditions d’utilisation." },
       "choose": { "q": "Quelle machine choisir ?", "a": "Soprano si vous voulez une machine légère à emporter. Tenor si vous préférez une portable tout en inox. Baryton si vous cherchez une machine à levier qui reste sur le plan de travail." },
       "delivery": { "q": "Quel est le délai de livraison ?", "a": "Environ 5 jours en Israël. Nous livrons aussi à l’international." },
       "warranty": { "q": "Combien de temps dure la garantie ?", "a": "12 mois. En cas de problème, écrivez-nous." }
@@ -83,7 +82,7 @@
     },
     "final": {
       "title": "Choisissez votre machine",
-      "text": "Comparez Soprano, Tenor et Baryton, puis commandez en ligne.",
+      "text": "Comparez Soprano, Tenor et Baryton, puis commandez.",
       "cta": "Voir les machines"
     }
   }

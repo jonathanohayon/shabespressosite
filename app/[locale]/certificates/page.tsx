@@ -22,6 +22,15 @@ export default async function CertificatesPage({ params }: Props) {
     <InfoPage title={t("title")} intro={t("intro")}>
       <InfoSection id="baryton" title={home("baryton.title")}>
         <BarytonCertificates />
+        <a
+          href="/certificates/tsomet-baryton-sb1.pdf"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-secondary mt-2"
+        >
+          {t("openTsomet")}
+        </a>
+        <p className="text-sm">{t("masked")}</p>
       </InfoSection>
       <InfoSection id="soprano-tenor" title={home("portable.title")}>
         <p className="text-ink">{home("portable.text")}</p>
