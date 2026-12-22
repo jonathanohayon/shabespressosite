@@ -22,7 +22,6 @@ export default async function Steps() {
             </li>
           ))}
         </ol>
-        <p className="mt-10 text-ink">{t("rabbi")}</p>
       </div>
     </section>
   );

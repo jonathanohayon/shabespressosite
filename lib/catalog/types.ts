@@ -1,0 +1,59 @@
+/** What the shop sells and at what price. Browser-safe: types only. */
+
+import type { Localized, Product } from "@/lib/products";
+import type { ShopDate } from "./dates";
+
+/** An amount in whole shekels, VAT included: 295 is ₪295. Never agorot. */
+export type WholeShekels = number;
+
+/** Both days are included. null = no limit on that side. */
+export type Sale = {
+  price: WholeShekels;
+  startsOn: ShopDate | null;
+  endsOn: ShopDate | null;
+};
+
+/** What the admin can change on a product. */
+export type ProductOverride = {
+  /** null = the price in `lib/products.ts`. */
+  price: WholeShekels | null;
+  sale: Sale | null;
+  available: boolean;
+};
+
+/**
+ * A product at today's price. It is a `Product`, so existing components take it:
+ * `price` is what the buyer pays, `originalPrice` is the struck-through price,
+ * higher than `price` only while a sale runs.
+ */
+export type SellableProduct = Product & {
+  /** The price outside any sale. */
+  regularPrice: WholeShekels;
+  /** The sale running now; null when there is none, or when it is not that day yet. */
+  sale: Sale | null;
+  /** false = shown but not sellable; the server refuses it at checkout. */
+  available: boolean;
+};
+
+export type PickupPoint = {
+  /** What checkout sends as `shipping.city`. Never changes once created. */
+  id: string;
+  name: Localized<string>;
+  active: boolean;
+};
+
+export type DeliveryFees = { israel: WholeShekels; international: WholeShekels };
+
+/** Reply of `GET /api/catalog` (public, no session), for the cart and other browser code. */
+export type PublicCatalog = {
+  currency: "ILS";
+  products: Pick<
+    SellableProduct,
+    "id" | "slug" | "name" | "price" | "regularPrice" | "originalPrice" | "sale" | "available"
+  >[];
+  delivery: DeliveryFees;
+  /** Active points only. */
+  pickupPoints: Omit<PickupPoint, "active">[];
+  /** null = banner off. */
+  banner: Localized<string> | null;
+};
