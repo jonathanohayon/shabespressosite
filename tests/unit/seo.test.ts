@@ -115,13 +115,14 @@ describe("sitemap", () => {
 });
 
 describe("robots", () => {
-  it("hides the API, cart and success pages and links the sitemap", () => {
+  it("hides the API, admin, cart and success pages and links the sitemap", () => {
     expect(robots()).toEqual({
       rules: {
         userAgent: "*",
         allow: "/",
         disallow: [
           "/api/",
+          "/admin",
           "/fr/cart",
           "/fr/success",
           "/en/cart",
