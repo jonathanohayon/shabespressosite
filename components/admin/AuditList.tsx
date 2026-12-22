@@ -20,6 +20,7 @@ const FIELDS: Record<string, string> = {
   paidTwice: "Payée deux fois",
   givenBack: "Paiement remboursé à la main",
   wrongNumber: "Faux numéro retiré",
+  extraPayment: "Paiement en trop, à rembourser",
 };
 
 function describe(entry: AuditEntry, value: unknown): string {
@@ -43,6 +44,7 @@ function describe(entry: AuditEntry, value: unknown): string {
       return value === "paypal" ? "oui, la deuxième fois avec PayPal" : value ? "oui, la deuxième fois par carte" : "non";
     case "givenBack":
     case "wrongNumber":
+    case "extraPayment":
       return typeof value === "string" ? value : "aucun";
     case "refunded":
       return value === "unknown" ? "à vérifier" : value ? "oui" : "non";
