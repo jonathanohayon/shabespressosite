@@ -23,7 +23,9 @@ export default async function Certificates() {
           <ul className="mt-2 list-disc space-y-2 ps-5 leading-relaxed text-ink marker:text-copper">
             <li>{t("baryton.vessel")}</li>
             <li>{t("baryton.gauge")}</li>
+            <li>{t("baryton.idle")}</li>
           </ul>
+          <p className="mt-4 text-muted">{t("baryton.valid")}</p>
           <div className="mt-8 border-t border-ink/20 pt-8">
             <h3 className="text-lg font-semibold text-ink">{t("portable.title")}</h3>
             <p className="mt-2 leading-relaxed text-ink">{t("portable.text")}</p>
