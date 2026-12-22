@@ -73,7 +73,8 @@ NEXT_PUBLIC_BASE_URL=http://localhost:3000 npx next build
 3. Set both, with `ADMIN_EMAIL`, on the server.
 
 Signing out, or changing any of the three, ends every open session. Sign-in allows 5 tries per address
-every 15 minutes. `ADMIN_FAKE=1 npm run dev` opens the admin locally with made-up
+every 15 minutes. The address comes from `X-Real-IP`, which Railway always overwrites; check that
+again if the domain ever goes behind Cloudflare's proxy. `ADMIN_FAKE=1 npm run dev` opens the admin locally with made-up
 data, and does nothing in production.
 
 `GET /api/health` answers `{"ok":true,"db":"up"}`, or `"down"`.
