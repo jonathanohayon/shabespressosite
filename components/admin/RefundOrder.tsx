@@ -12,7 +12,7 @@ import RefundOutcome, { ONLY_CANCEL } from "./RefundOutcome";
 type Props = {
   order: Pick<
     OrderDetail,
-    "id" | "createdAt" | "total" | "customerName" | "transactionId" | "invoice" | "refund" | "refundedAt" | "refundHow" | "refundTransactionId"
+    "id" | "createdAt" | "total" | "customerName" | "paidWith" | "transactionId" | "invoice" | "refund" | "refundedAt" | "refundHow" | "refundTransactionId"
   >;
 };
 
@@ -72,6 +72,17 @@ export default function RefundOrder({ order }: Props) {
             }}
             onStale={() => router.refresh()}
           />
+        </>
+      ) : order.paidWith === "paypal" ? (
+        <>
+          <p className="mt-3 text-sm">
+            Payée avec PayPal, numéro <strong className="break-all">{order.transactionId ?? "inconnu"}</strong>.
+          </p>
+          <p className="mt-2 text-sm text-muted">
+            Le remboursement se fait dans PayPal, à partir de ce paiement. Le site ne le saura pas : ensuite, utilisez « Marquer comme
+            annulée » pour sortir la commande des revenus.
+            {hasInvoice && " La facture n’est pas annulée automatiquement : faites-le dans Yeshinvoice."}
+          </p>
         </>
       ) : (
         <>

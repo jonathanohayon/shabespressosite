@@ -17,6 +17,7 @@ const FIELDS: Record<string, string> = {
   cancelled: "Annulée",
   paid: "Paiement enregistré à la main",
   refunded: "Remboursée",
+  paidTwice: "Payée deux fois",
 };
 
 function describe(entry: AuditEntry, value: unknown): string {
@@ -36,6 +37,8 @@ function describe(entry: AuditEntry, value: unknown): string {
     case "cancelled":
     case "paid":
       return value ? "oui" : "non";
+    case "paidTwice":
+      return value === "paypal" ? "oui, la deuxième fois avec PayPal" : value ? "oui, la deuxième fois par carte" : "non";
     case "refunded":
       return value === "unknown" ? "à vérifier dans Hyp" : value ? "oui" : "non";
     case "delivery": {

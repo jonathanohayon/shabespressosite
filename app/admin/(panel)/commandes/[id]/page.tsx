@@ -6,6 +6,7 @@ import CancelOrder from "@/components/admin/CancelOrder";
 import { formatInstant, formatMoney } from "@/components/admin/format";
 import { countryName, LOCALE_NAMES, METHOD_NAMES } from "@/components/admin/labels";
 import { CancelledBadge, DeliveryBadge, OrderBadge, RefundBadge } from "@/components/admin/order-badges";
+import PaidTwice from "@/components/admin/PaidTwice";
 import RecordPayment from "@/components/admin/RecordPayment";
 import RefundOrder from "@/components/admin/RefundOrder";
 import RetryButton from "@/components/admin/RetryButton";
@@ -40,6 +41,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         {formatInstant(order.createdAt)} · <OrderBadge status={order.status} /> <CancelledBadge cancelledAt={order.cancelledAt} />{" "}
         <RefundBadge refund={order.refund} />
       </p>
+
+      {order.secondPayment && (
+        <PaidTwice first={{ with: order.paidWith, transactionId: order.transactionId }} second={order.secondPayment} />
+      )}
 
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[1.4fr_1fr]">
         <section aria-labelledby="items" className="panel p-4 sm:p-6">
@@ -103,19 +108,21 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               {METHOD_NAMES[order.method]}{city && ` : ${city}`} · Langue : {LOCALE_NAMES[order.locale]}
             </p>
           </section>
-          {order.status !== "paid" && (
+          {(order.status !== "paid" || (order.paidWith === "paypal" && !order.secondPayment)) && (
             <RecordPayment
+              paidWithPayPal={order.status === "paid"}
               order={{ id: order.id, createdAt: order.createdAt, total: order.total, customerName: order.customerName }}
               description={description}
             />
           )}
-          {order.status === "paid" && (
+          {order.status === "paid" && (!order.secondPayment || order.refund !== "none") && (
             <RefundOrder
               order={{
                 id: order.id,
                 createdAt: order.createdAt,
                 total: order.total,
                 customerName: order.customerName,
+                paidWith: order.paidWith,
                 transactionId: order.transactionId,
                 invoice: order.invoice,
                 refund: order.refund,
@@ -125,7 +132,19 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               }}
             />
           )}
-          {order.status === "paid" && order.refund !== "refunded" && <CancelOrder orderId={order.id} cancelled={order.cancelledAt !== null} />}
+          {order.status === "paid" && order.refund !== "refunded" && (
+            <CancelOrder
+              orderId={order.id}
+              cancelled={order.cancelledAt !== null}
+              refund={
+                order.secondPayment
+                  ? "remboursez dans PayPal ou dans Hyp"
+                  : order.paidWith === "paypal"
+                    ? "remboursez dans PayPal"
+                    : "utilisez « Rembourser »"
+              }
+            />
+          )}
         </div>
       </div>
       {history.length > 0 && <AuditList entries={history} />}
