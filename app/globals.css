@@ -11,6 +11,7 @@
   --copper-dark: #8a3510;
   --line: #e6dace;
   --danger: #b3261e;
+  --night: #030201; /* the edge colour of the hero photo */
 }
 
 @theme inline {
@@ -23,6 +24,7 @@
   --color-copper-dark: var(--copper-dark);
   --color-line: var(--line);
   --color-danger: var(--danger);
+  --color-night: var(--night);
   --font-display: var(--font-playfair), Georgia, serif;
   --font-sans: var(--font-inter), system-ui, sans-serif;
 }
@@ -67,6 +69,14 @@ html[lang="he"] * { letter-spacing: normal !important; }
   .btn-primary:disabled { background: var(--sand); border-color: var(--line); color: var(--muted); cursor: not-allowed; }
 
   .card, .card-luxury { background: var(--surface); border: 1px solid var(--line); border-radius: 0.75rem; }
+
+  /* Melts the hero photo's edges into the flat night background. */
+  .photo-fade {
+    mask-image:
+      linear-gradient(to right, transparent, #000 6%, #000 94%, transparent),
+      linear-gradient(to bottom, transparent, #000 12%, #000 94%, transparent);
+    mask-composite: intersect;
+  }
 
   /* Directional arrows: wrap in .flip-rtl to mirror them in Hebrew. */
   [dir="rtl"] .flip-rtl { transform: scaleX(-1); }
