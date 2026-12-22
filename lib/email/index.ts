@@ -14,9 +14,10 @@ export async function sendOrderEmail(
   to: string,
   audience: "customer" | "shop",
   pickupPoint: PickupPoint | null,
+  replyTo: string | null,
 ): Promise<SendOutcome> {
   const { subject, html } = renderOrderEmail({ ...order, orderId: order.id, pickupPoint });
-  return sendEmail({ to, subject, html }, `order/${audience}/${order.id}`);
+  return sendEmail({ to, subject, html, ...(replyTo && { replyTo }) }, `order/${audience}/${order.id}`);
 }
 
 /**

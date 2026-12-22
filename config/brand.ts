@@ -41,3 +41,6 @@ export const ASSET_BASE_URL = withoutTrailingSlash(
 
 export const EMAIL_FROM =
   process.env.EMAIL_FROM || `${BRAND.name} <onboarding@resend.dev>`;
+
+/** Resend's test domain delivers to the owner of the Resend account only, not to buyers. */
+export const SENDER_IS_TEST = /@([\w-]+\.)*resend\.dev\s*>?\s*$/i.test(EMAIL_FROM);
