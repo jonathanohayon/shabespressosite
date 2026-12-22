@@ -1,18 +1,23 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import Price from "@/components/Price";
-import { HOME_DELIVERY_COST_INTL, HOME_DELIVERY_COST_IL, PICKUP_CITIES, PICKUP_COST } from "@/config/shipping";
-import { pickupCityLabel } from "@/lib/cities";
+import { pickLocale } from "@/config/locales";
+import { PICKUP_COST } from "@/config/shipping";
+import { getPublicCatalog } from "@/lib/catalog";
 
 export default async function Shipping() {
-  const [t, locale] = await Promise.all([getTranslations("Home.shipping"), getLocale()]);
+  const [t, locale, { delivery, pickupPoints }] = await Promise.all([
+    getTranslations("Home.shipping"),
+    getLocale(),
+    getPublicCatalog(),
+  ]);
   const cities = new Intl.ListFormat(locale, { type: "disjunction" }).format(
-    PICKUP_CITIES.map((city) => pickupCityLabel(city, locale)),
+    pickupPoints.map(({ name }) => name[pickLocale(locale)]),
   );
 
   const options = [
-    { key: "pickup", text: cities, cost: PICKUP_COST },
-    { key: "israel", text: t("israel.text"), cost: HOME_DELIVERY_COST_IL },
-    { key: "abroad", text: t("abroad.text"), cost: HOME_DELIVERY_COST_INTL },
+    ...(cities ? [{ key: "pickup", text: cities, cost: PICKUP_COST } as const] : []),
+    { key: "israel", text: t("israel.text"), cost: delivery.israel },
+    { key: "abroad", text: t("abroad.text"), cost: delivery.international },
   ] as const;
 
   return (

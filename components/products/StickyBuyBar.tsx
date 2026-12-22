@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Price from "@/components/Price";
+import { useCatalog } from "@/context/CatalogContext";
 import AddToCartButton from "./AddToCartButton";
+import ProductPrice from "./ProductPrice";
 
-type Props = { slug: string; price: number; /** id of the main add-to-cart button */ watchId: string };
+type Props = { slug: string; /** id of the main add-to-cart button */ watchId: string };
 
 /**
  * Phone-only purchase bar, shown once the main button has scrolled away.
@@ -12,8 +13,9 @@ type Props = { slug: string; price: number; /** id of the main add-to-cart butto
  * space, so it never covers the last block or the footer. It is taller than the
  * floating WhatsApp button and sits above it, so the two never overlap visibly.
  */
-export default function StickyBuyBar({ slug, price, watchId }: Props) {
+export default function StickyBuyBar({ slug, watchId }: Props) {
   const [visible, setVisible] = useState(false);
+  const available = useCatalog().products.find((p) => p.slug === slug)?.available;
 
   useEffect(() => {
     const target = document.getElementById(watchId);
@@ -27,8 +29,9 @@ export default function StickyBuyBar({ slug, price, watchId }: Props) {
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [watchId]);
+  }, [watchId, available]);
 
+  if (!available) return null;
   return (
     <div
       className={`sticky bottom-0 z-[60] border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] transition-opacity duration-200 md:hidden ${
@@ -36,8 +39,8 @@ export default function StickyBuyBar({ slug, price, watchId }: Props) {
       }`}
     >
       <div className="container-page flex min-h-[5.5rem] items-center justify-between gap-4">
-        <Price amount={price} className="text-xl text-ink" />
-        <AddToCartButton slug={slug} />
+        <ProductPrice slug={slug} />
+        <AddToCartButton slug={slug} className="shrink-0 px-5 whitespace-nowrap" />
       </div>
     </div>
   );

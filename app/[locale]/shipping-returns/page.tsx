@@ -17,13 +17,15 @@ export default async function ShippingReturnsPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("InfoShipping");
-  const facts = deliveryFacts(locale);
+  const { hasPickup, ...facts } = await deliveryFacts(locale);
 
   return (
     <InfoPage title={t("title")} intro={t("intro")}>
-      <InfoSection title={t("pickupTitle")}>
-        <p>{t("pickup", facts)}</p>
-      </InfoSection>
+      {hasPickup && (
+        <InfoSection title={t("pickupTitle")}>
+          <p>{t("pickup", facts)}</p>
+        </InfoSection>
+      )}
       <InfoSection title={t("homeTitle")}>
         <dl>
           {[

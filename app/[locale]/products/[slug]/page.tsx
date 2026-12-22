@@ -9,6 +9,7 @@ import ProductPrice from "@/components/products/ProductPrice";
 import ShabbatUse from "@/components/products/ShabbatUse";
 import StickyBuyBar from "@/components/products/StickyBuyBar";
 import { Link } from "@/lib/navigation";
+import { getSellableProduct } from "@/lib/catalog";
 import { getProductBySlug, localizeProduct, products } from "@/lib/products";
 import { pageMetadata, productJsonLd } from "@/lib/seo";
 
@@ -38,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProductPage({ params }: Props) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
-  const found = getProductBySlug(slug);
+  const found = await getSellableProduct(slug);
   if (!found) notFound();
 
   const product = localizeProduct(found, locale);
@@ -49,7 +50,8 @@ export default async function ProductPage({ params }: Props) {
     name: product.name,
     description: product.longDescription,
     images: product.images,
-    price: product.price,
+    price: found.price,
+    available: found.available,
   });
 
   return (
@@ -75,8 +77,8 @@ export default async function ProductPage({ params }: Props) {
           <div>
             <h1 className="font-display text-4xl leading-tight font-semibold lg:text-5xl">{product.name}</h1>
             <div className="mt-4">
-              <ProductPrice price={product.price} originalPrice={product.originalPrice} className="text-3xl" />
-              <InstalmentsLine price={product.price} />
+              <ProductPrice slug={slug} className="text-3xl" />
+              <InstalmentsLine price={found.price} />
             </div>
             <p className="mt-6 text-lg leading-relaxed text-muted">{product.longDescription}</p>
 
@@ -116,7 +118,7 @@ export default async function ProductPage({ params }: Props) {
         </div>
       </div>
 
-      <StickyBuyBar slug={slug} price={product.price} watchId={MAIN_BUTTON_ID} />
+      <StickyBuyBar slug={slug} watchId={MAIN_BUTTON_ID} />
     </div>
   );
 }

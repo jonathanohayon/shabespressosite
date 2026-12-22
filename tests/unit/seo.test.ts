@@ -80,6 +80,14 @@ describe("productJsonLd", () => {
       offers: { "@type": "Offer", url, price: 295, priceCurrency: "ILS" },
     });
   });
+
+  it("tells search engines when a machine is off sale", () => {
+    const base = { locale: "fr", slug: "soprano", name: "Soprano", description: "", images: [], price: 295 };
+    const offers = (available: boolean) =>
+      (seo.productJsonLd({ ...base, available }) as { offers: Record<string, unknown> }).offers;
+    expect(offers(false).availability).toBe("https://schema.org/OutOfStock");
+    expect(offers(true)).not.toHaveProperty("availability");
+  });
 });
 
 describe("sitemap", () => {

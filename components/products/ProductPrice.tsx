@@ -1,25 +1,46 @@
+"use client";
+
 import { useTranslations } from "next-intl";
 import Price from "@/components/Price";
+import { useCatalog } from "@/context/CatalogContext";
 
-type Props = { price: number; originalPrice: number; className?: string };
+type Props = {
+  slug: string;
+  className?: string;
+  /** Say when the machine is off sale, where no buy button does. */
+  showStatus?: boolean;
+};
 
-/** Current price, with the original one crossed out only when it is higher. */
-export default function ProductPrice({ price, originalPrice, className = "text-xl" }: Props) {
+/** Today's price; during a sale, also the usual price crossed out and the saving. */
+export default function ProductPrice({ slug, className = "text-xl", showStatus = false }: Props) {
   const t = useTranslations("ProductDetail");
-  const reduced = originalPrice > price;
+  const product = useCatalog().products.find((p) => p.slug === slug);
+  if (!product) return null;
+  const { price, originalPrice } = product;
+  const status = showStatus && !product.available && <p className="mt-1 text-sm text-muted">{t("backSoon")}</p>;
 
+  if (originalPrice <= price) {
+    return (
+      <div>
+        <Price amount={price} className={`text-ink ${className}`} />
+        {status}
+      </div>
+    );
+  }
   return (
-    <p className="flex flex-wrap items-baseline gap-x-3">
-      {reduced && <span className="sr-only">{t("price")}</span>}
-      <Price amount={price} className={`text-ink ${className}`} />
-      {reduced && (
-        <>
-          <span className="sr-only">{t("oldPrice")}</span>
-          <s className="text-muted">
-            <Price amount={originalPrice} />
-          </s>
-        </>
-      )}
-    </p>
+    <div>
+      <p className="flex flex-wrap items-baseline gap-x-3">
+        <span className="sr-only">{t("price")}</span>
+        <Price amount={price} className={`text-ink ${className}`} />
+        <span className="sr-only">{t("oldPrice")}</span>
+        <s className="text-muted">
+          <Price amount={originalPrice} />
+        </s>
+      </p>
+      <p className="mt-1 text-sm font-medium text-copper">
+        {t.rich("saving", { amount: () => <Price amount={originalPrice - price} /> })}
+      </p>
+      {status}
+    </div>
   );
 }
