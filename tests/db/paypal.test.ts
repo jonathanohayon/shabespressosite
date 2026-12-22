@@ -77,9 +77,22 @@ describe("opening a PayPal payment", () => {
         custom_id: body.orderId,
         amount: { currency_code: "ILS", value: body.amount.toFixed(2), breakdown: { shipping: { value: "35.00" } } },
       }],
-      payment_source: { paypal: { experience_context: { shipping_preference: "NO_SHIPPING" } } },
+      payment_source: { paypal: { experience_context: { shipping_preference: "NO_SHIPPING", locale: "en-US" } } },
     });
     for (const detail of Object.values(customer)) expect(JSON.stringify(sent)).not.toContain(detail);
+  });
+
+  it.each([
+    ["fr", "IL", "en-US"],
+    ["fr", "FR", "fr-FR"],
+    ["en", "IL", "en-US"],
+    ["he", "IL", "he-IL"],
+  ])("opens PayPal's window for a %s order to %s in %s", async (locale, country, expected) => {
+    const { body } = await open({
+      attemptId: newAttempt(), locale, shipping: { method: "home", country }, customer: { ...customer, zip: "75001" },
+    });
+    const sent = JSON.stringify(paypal.orders.get(body.paypalOrderId)!.sent);
+    expect(sent).toContain(`"locale":"${expected}"`);
   });
 
   it("refuses what a card payment refuses", async () => {
