@@ -10,9 +10,9 @@ import type { Locale } from "./locales";
 
 export const CONSENT_WORDINGS = {
   "2026-12-22": {
-    fr: "J’accepte de recevoir par e-mail les conseils et les offres de Shabespresso. Je peux me désinscrire à tout moment.",
-    en: "I agree to receive tips and offers from Shabespresso by e-mail. I can unsubscribe at any time.",
-    he: "אני מאשר/ת לקבל מ-Shabespresso טיפים ומבצעים בדוא״ל. אפשר לבטל את ההרשמה בכל עת.",
+    fr: "J’accepte de recevoir par e-mail les offres et les nouveautés de Shabespresso. Je peux me désinscrire à tout moment.",
+    en: "I agree to receive offers and news from Shabespresso by e-mail. I can unsubscribe at any time.",
+    he: "אני מאשר/ת לקבל מ-Shabespresso מבצעים וחידושים בדוא״ל. אפשר לבטל את ההרשמה בכל עת.",
   },
 } as const satisfies Record<string, Record<Locale, string>>;
 

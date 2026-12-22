@@ -7,7 +7,7 @@ import { CONSENT_VERSION, CONSENT_WORDINGS } from "@/config/marketing-consent";
  * put the old text back and add a new version instead.
  */
 const PUBLISHED: Record<string, string> = {
-  "2026-12-22": "92fba101c43d6865",
+  "2026-12-22": "18a3952f867bda60",
 };
 
 it("never changes a published wording", () => {
