@@ -6,6 +6,7 @@ import type { DeliveryStatus, OrderStatus, RetryResult } from "@/lib/admin/types
 import type { Locale } from "@/config/locales";
 import { query, transaction } from "@/lib/db";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
+import type { Consent } from "@/lib/payment/consent";
 import { toAgorot, type Order } from "@/lib/payment/order";
 import type { SendOutcome } from "./types";
 
@@ -80,12 +81,17 @@ export function toOrder(row: OrderRow): StoredOrder & { country: string } {
   };
 }
 
-export async function createOrder(order: Order, attemptId: string | null): Promise<void> {
+export async function createOrder(
+  order: Order,
+  attemptId: string | null,
+  consent: Consent,
+): Promise<void> {
   const { shipping } = order;
   await query(
     `INSERT INTO orders (id, attempt_id, locale, method, pickup_city, country, items,
-                         subtotal_agorot, shipping_agorot, total_agorot, customer)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+                         subtotal_agorot, shipping_agorot, total_agorot, customer,
+                         marketing_accepted, marketing_version)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
     [
       order.id,
       attemptId ?? order.id,
@@ -98,6 +104,8 @@ export async function createOrder(order: Order, attemptId: string | null): Promi
       toAgorot(shipping.cost),
       toAgorot(order.total),
       JSON.stringify(order.customer),
+      consent.accepted,
+      consent.version,
     ],
   );
 }

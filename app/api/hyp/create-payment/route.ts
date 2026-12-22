@@ -3,6 +3,7 @@ import { getCheckoutCatalog } from "@/lib/catalog";
 import { createPaymentUrl } from "@/lib/hyp";
 import { createOrder, newOrderId } from "@/lib/orders/store";
 import type { CreatePaymentError, CreatePaymentReply } from "@/lib/payment/checkout-contract";
+import { parseConsent } from "@/lib/payment/consent";
 import { buildOrderDraft } from "@/lib/payment/order";
 import { readJson } from "@/lib/payment/read-json";
 
@@ -29,7 +30,10 @@ export async function POST(req: Request) {
     return refuse(problem, conflict ? 409 : 400);
   }
 
-  const { attemptId } = body as { attemptId?: unknown };
+  const { attemptId, marketingConsent } = body as {
+    attemptId?: unknown;
+    marketingConsent?: unknown;
+  };
   const order = { ...result.draft, id: newOrderId() };
 
   let url: string;
@@ -45,6 +49,7 @@ export async function POST(req: Request) {
     await createOrder(
       order,
       typeof attemptId === "string" && ATTEMPT_ID.test(attemptId) ? attemptId : null,
+      parseConsent(marketingConsent),
     );
   } catch (error) {
     // The code only: a database message can quote the customer's details.
