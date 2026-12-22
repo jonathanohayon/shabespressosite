@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react
 import CountrySelect from "@/components/CountrySelect";
 import HypPayIframe from "@/components/HypPayIframe";
 import Price from "@/components/Price";
+import CheckoutSteps from "@/components/payment/CheckoutSteps";
+import PaymentMethods from "@/components/payment/PaymentMethods";
 import { PICKUP_CITIES, homeDeliveryCost, type PickupCity } from "@/config/shipping";
 import { useCart } from "@/context/CartContext";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
@@ -16,7 +18,6 @@ type Step = "info" | "shipping" | "pay";
 type PayProps = ComponentProps<typeof HypPayIframe>;
 type Quote = Parameters<NonNullable<PayProps["onQuote"]>>[0];
 
-const STEPS: Step[] = ["info", "shipping", "pay"];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Info = {
@@ -43,6 +44,7 @@ const EMPTY_INFO: Info = {
 export default function CartPage() {
   const { items, totalPrice, removeItem, updateQty, hydrated } = useCart();
   const t = useTranslations("Cart");
+  const tp = useTranslations("Payment");
   const locale = useLocale();
 
   const [step, setStep] = useState<Step>("info");
@@ -54,6 +56,7 @@ export default function CartPage() {
   const [pickupCity, setPickupCity] = useState<PickupCity | "">("");
   const [shippingTried, setShippingTried] = useState(false);
   const [quote, setQuote] = useState<Quote>(null);
+  const [orderOpen, setOrderOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
 
@@ -148,7 +151,6 @@ export default function CartPage() {
   }
 
   const locked = step !== "info";
-  const stepIndex = STEPS.indexOf(step);
   const estimatedShipping = method === "home" ? homeDeliveryCost(isIsrael) : method === "pickup" ? 0 : null;
   // At the payment step the server's figures replace the local estimate.
   const serverQuote = step === "pay" ? quote : null;
@@ -173,22 +175,24 @@ export default function CartPage() {
     <div className="container-page py-8 md:py-14">
       <h1 className="font-display text-3xl font-bold md:text-4xl">{t("title")}</h1>
 
-      <ol className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        {STEPS.map((s, i) => (
-          <li
-            key={s}
-            aria-current={s === step ? "step" : undefined}
-            className={
-              i === stepIndex ? "font-semibold text-ink underline decoration-copper decoration-2 underline-offset-8" : "text-muted"
-            }
-          >
-            {i + 1}. {t(`step_${s}`)}
-          </li>
-        ))}
-      </ol>
+      <CheckoutSteps current={step === "pay" ? "pay" : "details"} />
 
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-10">
         <section aria-label={t("summary")} className="card p-5 lg:order-2 lg:sticky lg:top-24">
+          {/* On a phone the order folds away at the payment step, so the frame comes first. */}
+          {step === "pay" && (
+            <button
+              type="button"
+              aria-expanded={orderOpen}
+              aria-controls="order-lines"
+              onClick={() => setOrderOpen(!orderOpen)}
+              className="-my-2 flex min-h-11 w-full items-center justify-between gap-4 lg:hidden"
+            >
+              <span className="underline underline-offset-4">{tp(orderOpen ? "hideOrder" : "showOrder")}</span>
+              <Price amount={total} className="text-lg" />
+            </button>
+          )}
+          <div id="order-lines" className={step === "pay" ? `${orderOpen ? "mt-5" : "hidden"} lg:mt-0 lg:block` : ""}>
           <ul className="divide-y divide-line">
             {items.map(({ product, quantity }) => (
               <li key={product.id} className="flex gap-4 py-4 first:pt-0">
@@ -266,6 +270,8 @@ export default function CartPage() {
               <dd><Price amount={total} className="text-2xl" /></dd>
             </div>
           </dl>
+          </div>
+          {step !== "pay" && <PaymentMethods className="mt-5 border-t border-line pt-4" />}
         </section>
 
         <div className="card p-5 md:p-8 lg:order-1">
@@ -369,9 +375,9 @@ export default function CartPage() {
 
           {step === "pay" && shipping && (
             <div>
-              <div className="mb-5 flex items-center justify-between gap-4">
+              <div className="mb-3 flex items-center justify-between gap-4">
                 <h2 ref={headingRef} tabIndex={-1} className="font-display text-2xl font-bold outline-none">
-                  {t("securePayment")}
+                  {tp("stepPay")}
                 </h2>
                 <button
                   type="button"
@@ -381,6 +387,7 @@ export default function CartPage() {
                   {t("edit")}
                 </button>
               </div>
+              <PaymentMethods secured className="mb-5" />
               <HypPayIframe customer={customer} shipping={shipping} onQuote={setQuote} />
             </div>
           )}
