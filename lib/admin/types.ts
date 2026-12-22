@@ -14,14 +14,15 @@
  *   POST /api/admin/orders/{id}/retry     RetryRequest → RetryResult (404, 409 when refused)
  *   POST /api/admin/orders/{id}/cancel    {cancelled: boolean} → CancelResult (404, 409 when refused)
  *   POST /api/admin/orders/{id}/payment   RecordPaymentRequest → RecordPaymentResult (400, 404, 409)
- *   POST /api/admin/orders/{id}/refund    {amount: `dollars.total`, or `total`} → RefundResult (404, 409 when refused)
+ *   POST /api/admin/orders/{id}/refund    {amount: `foreign.total`, or `total`} → RefundResult (404, 409 when refused)
  *   POST /api/admin/orders/{id}/refund/outcome  {saw: RefundSeen} → ResolveRefundResult (404, 409)
  *
  * Amounts are whole shekels. Instants are ISO 8601 in UTC (`IsoUtc`); calendar
  * days are YYYY-MM-DD in Asia/Jerusalem (`ShopDate`).
  */
 
-import type { DollarAmounts } from "@/lib/exchange-rate";
+import type { Currency } from "@/config/currencies";
+import type { ForeignAmounts } from "@/lib/exchange-rate";
 import type { OverrideError } from "@/lib/catalog/pricing";
 import type { ShopDate } from "@/lib/catalog/dates";
 import type {
@@ -138,10 +139,10 @@ export type OrderSummary = {
   /** Delivery included. The order's value in shekels, whatever its currency: the only amount to add up. */
   total: WholeShekels;
   /**
-   * What the buyer paid, or was asked for, in dollars: show these amounts and not the
-   * shekels, and send `dollars.total` to refund. null = shekels, as for every card.
+   * What the buyer paid, or was asked for, in dollars or euros: show these amounts and not the
+   * shekels, and send `foreign.total` to refund. null = shekels, as for every card.
    */
-  dollars: DollarAmounts | null;
+  foreign: ForeignAmounts | null;
   method: "pickup" | "home";
   country: string;
   locale: Locale;
@@ -192,8 +193,8 @@ export type OrderDetail = OrderSummary & {
     with: PaidWith;
     transactionId: string;
     outcome: SecondPaymentOutcome | null;
-    /** What this one took. The other took `dollars.total`, or `total` in shekels. */
-    charged: { currency: "ILS" | "USD"; total: number };
+    /** What this one took. The other took `foreign.total`, or `total` in shekels. */
+    charged: { currency: Currency; total: number };
   } | null;
   /** The Hyp number the owner typed, if any: the only one that can be a "wrong_number". */
   typedTransactionId: string | null;

@@ -7,8 +7,9 @@ import "server-only";
 
 import { cache } from "react";
 import type { Locale } from "@/config/locales";
-import { DOLLARS_OPEN, ONLINE_PAYMENT_OPEN } from "@/config/payment";
-import { getDollarRate } from "@/lib/orders/dollar-rate";
+import { ONLINE_PAYMENT_OPEN } from "@/config/payment";
+import type { ExchangeRate } from "@/lib/exchange-rate";
+import { getRates } from "@/lib/orders/rates";
 import { paypalClientId } from "@/lib/paypal";
 import { baseShop, sellableProducts, toPublicCatalog, type Shop } from "./base";
 import { loadShop } from "./store";
@@ -44,12 +45,13 @@ export async function getSellableProduct(
 
 export async function getPublicCatalog(now = new Date()): Promise<PublicCatalog> {
   const clientId = ONLINE_PAYMENT_OPEN ? paypalClientId() : null;
-  // Only PayPal takes dollars.
-  const rate = DOLLARS_OPEN && clientId ? await getDollarRate(now).catch(() => null) : null;
+  // Only PayPal takes dollars and euros.
+  const rates = clientId ? await getRates(now).catch(() => null) : null;
+  const shown = (rate?: ExchangeRate | null) => (rate ? { tenThousandths: rate.tenThousandths } : null);
   return {
     ...toPublicCatalog(await shopForPages(), now),
     paypalClientId: clientId,
-    dollarRate: rate && { tenThousandths: rate.tenThousandths },
+    rates: { USD: shown(rates?.USD), EUR: shown(rates?.EUR) },
   };
 }
 

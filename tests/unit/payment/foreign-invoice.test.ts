@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { inDollars } from "@/lib/exchange-rate";
+import { inForeign } from "@/lib/exchange-rate";
 import type { Order } from "@/lib/payment/order";
 import { sendInvoice } from "@/lib/yeshinvoice";
 import { FAKE, captureLogs, customer, useFakeEnv } from "./helpers";
@@ -17,8 +17,9 @@ const order: Order = {
   subtotal: 2418,
   total: 2918,
   paidWith: "paypal",
-  dollars: {
-    ...inDollars([{ id: "soprano", price: 249, quantity: 2 }, { id: "baryton", price: 1920, quantity: 1 }], 500, RATE),
+  foreign: {
+    currency: "USD",
+    ...inForeign([{ id: "soprano", price: 249, quantity: 2 }, { id: "baryton", price: 1920, quantity: 1 }], 500, RATE),
     rate: 3.333,
     rateDate: "2026-12-22T13:20:05.109Z",
   },
@@ -72,9 +73,16 @@ it("writes what PayPal charged, in dollars, at the rate of the order", async () 
   expect(String(body.DocumentUniqueKey).length).toBeLessThanOrEqual(20);
 });
 
+it("numbers the euro as the invoice service does", async () => {
+  await sendInvoice({ ...order, foreign: { ...order.foreign!, currency: "EUR", rate: 3.5651 } });
+  const { body } = sent[0];
+  expect(body).toMatchObject({ CurrencyID: 9, ExchangeRate: 3.5651 });
+  expect(body.items).toEqual(Array(3).fill(expect.objectContaining({ CurrencyId: 9, Rate: 3.5651 })));
+});
+
 it("has no line for a free delivery", async () => {
-  const free = { ...order.dollars!, shippingCost: 0, total: 727 };
-  await sendInvoice({ ...order, shipping: { method: "home", cost: 0 }, dollars: free });
+  const free = { ...order.foreign!, shippingCost: 0, total: 727 };
+  await sendInvoice({ ...order, shipping: { method: "home", cost: 0 }, foreign: free });
   expect(sent[0].body.items).toHaveLength(2);
 });
 

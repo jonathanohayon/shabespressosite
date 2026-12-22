@@ -2,6 +2,7 @@
  * Wire format of `POST /api/hyp/create-payment`. Browser-safe: types only.
  */
 
+import type { Currency, ForeignCurrency } from "@/config/currencies";
 import type { ConsentVersion } from "@/config/marketing-consent";
 import type { WholeShekels } from "@/lib/catalog/types";
 
@@ -23,8 +24,8 @@ export type CreatePaymentRequest = {
    * never charged: the server's own amount is the only one sent to Hyp.
    */
   expectedTotal?: number;
-  /** The currency of `expectedTotal`. "USD": PayPal only, delivery to the United States only. Absent = "ILS". */
-  currency?: "ILS" | "USD";
+  /** The currency of `expectedTotal`. Not "ILS": PayPal only, and the money of the delivery country. Absent = "ILS". */
+  currency?: Currency;
   /** Random id kept until the order is paid, so that several links count as one attempt. */
   attemptId?: string;
   /**
@@ -51,7 +52,7 @@ export type CreatePayPalReply = {
   amount: number;
   subtotal: number;
   shippingCost: number;
-  currency: "ILS" | "USD";
+  currency: Currency;
 };
 
 export type CreatePaymentError =
@@ -61,8 +62,8 @@ export type CreatePaymentError =
   | {
       error: "price_changed";
       amount: number;
-      /** Absent = shekels, even for a buyer who asked for dollars: there are none now. */
-      currency?: "USD";
+      /** Absent = shekels, even for a buyer who asked for dollars or euros: there are none now. */
+      currency?: ForeignCurrency;
     }
   /** 409: an order of this attempt is paid. Forget the attempt; the next purchase is another one. */
   | { error: "already_paid"; orderId: string }

@@ -1,20 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { isFresh, isJump, parseDollarRate, toDollars } from "@/lib/exchange-rate";
+import { isFresh, isJump, parseRate, toForeign } from "@/lib/exchange-rate";
 
 const NOW = new Date("2026-12-22T18:00:00Z");
 const rate = (tenThousandths: number, publishedAt = NOW) => ({ tenThousandths, publishedAt });
 const ANSWER = { key: "USD", currentExchangeRate: 3.333, currentChange: 0.1, unit: 1, lastUpdate: "2026-12-22T13:20:05.1234567Z" };
 
 it("rounds up to a whole dollar, and never past an exact one", () => {
-  expect(toDollars(249, rate(33330))).toBe(75);
+  expect(toForeign(249, rate(33330))).toBe(75);
   // 251 / 2.51 is 100.00000000000001 in plain decimals.
-  expect(toDollars(251, rate(25100))).toBe(100);
-  expect(toDollars(252, rate(25100))).toBe(101);
-  expect(toDollars(0, rate(33330))).toBe(0);
+  expect(toForeign(251, rate(25100))).toBe(100);
+  expect(toForeign(252, rate(25100))).toBe(101);
+  expect(toForeign(0, rate(33330))).toBe(0);
 });
 
 it("reads the Bank's answer", () => {
-  expect(parseDollarRate(ANSWER, NOW)).toEqual({ tenThousandths: 33330, publishedAt: new Date("2026-12-22T13:20:05.123Z") });
+  expect(parseRate(ANSWER, "USD", NOW)).toEqual({ tenThousandths: 33330, publishedAt: new Date("2026-12-22T13:20:05.123Z") });
+});
+
+it("takes only the currency it asked for", () => {
+  const euro = { ...ANSWER, key: "EUR", currentExchangeRate: 3.5651 };
+  expect(parseRate(euro, "EUR", NOW)?.tenThousandths).toBe(35651);
+  expect(parseRate(ANSWER, "EUR", NOW)).toBeNull();
 });
 
 it.each([
@@ -28,7 +34,7 @@ it.each([
   { ...ANSWER, lastUpdate: "soon" },
   { ...ANSWER, lastUpdate: "2027-12-22T13:20:05Z" },
 ])("refuses %j", (body) => {
-  expect(parseDollarRate(body, NOW)).toBeNull();
+  expect(parseRate(body, "USD", NOW)).toBeNull();
 });
 
 describe("limits", () => {
