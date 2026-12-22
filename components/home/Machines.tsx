@@ -9,19 +9,19 @@ export default async function Machines() {
   const t = await getTranslations("Home.machines");
 
   return (
-    <section className="section border-t border-line bg-surface">
+    <section id="machines" className="section border-t border-line bg-surface">
       <div className="container-page">
-        <h2 className="font-display text-3xl font-semibold text-balance text-ink md:text-4xl">{t("title")}</h2>
+        <h2 data-reveal="" className="font-display text-3xl font-semibold text-balance text-ink md:text-4xl">{t("title")}</h2>
         <ul className="mt-10 grid gap-12 md:mt-12 md:grid-cols-3 md:gap-8">
-          {products.map(({ slug, name, price, originalPrice, image }) => (
-            <li key={slug} className="group relative flex flex-col">
+          {products.map(({ slug, name, price, originalPrice, image }, i) => (
+            <li key={slug} data-reveal="" className="group relative flex flex-col" style={{ "--delay": `${i * 120}ms` } as React.CSSProperties}>
               <Image
                 src={image}
                 alt=""
                 width={800}
                 height={800}
                 sizes="(min-width: 1152px) 350px, (min-width: 768px) 30vw, calc(100vw - 2.5rem)"
-                className="aspect-square w-full rounded-xl border border-line object-cover"
+                className="aspect-square w-full rounded-xl border border-line object-cover transition-transform duration-300 group-hover:-translate-y-1 group-active:translate-y-0"
               />
               <h3 className="mt-5 font-display text-2xl font-semibold text-ink">
                 {/* The stretched link makes the whole card clickable. */}

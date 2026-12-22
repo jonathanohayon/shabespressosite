@@ -17,7 +17,7 @@ export default async function Shipping() {
 
   return (
     <section className="border-y border-line bg-surface py-12 md:py-16">
-      <div className="container-page">
+      <div data-reveal="" className="container-page">
         <h2 className="font-display text-2xl font-semibold text-ink md:text-3xl">{t("title")}</h2>
         <ul className="mt-6 grid divide-y divide-line md:mt-8 md:grid-cols-3 md:gap-8 md:divide-y-0">
           {options.map(({ key, text, cost }) => (
