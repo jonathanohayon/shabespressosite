@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import { inForeign } from "@/lib/exchange-rate";
-import { linesOf, type ForeignLines } from "@/lib/payment/agreed-foreign";
+import { linesOf, type OrderLines } from "@/lib/payment/agreed-lines";
 
-const at = (tenThousandths: number, currency: "USD" | "EUR" = "EUR"): ForeignLines => ({
+const at = (tenThousandths: number, currency: "USD" | "EUR" = "EUR"): OrderLines => ({
   currency,
   ...inForeign([{ id: "soprano", price: 295, quantity: 2 }], 75, { tenThousandths }),
 });
@@ -26,4 +26,14 @@ it("gives no lines rather than some that do not add up to the total", () => {
 
 it("never takes the same number in another currency", () => {
   expect(linesOf(agreed, at(38_500, "USD"))).toBeNull();
+});
+
+it("follows the same rule in shekels", () => {
+  const shekels = (price: number): OrderLines => ({
+    currency: "ILS", unitPrices: { soprano: price }, subtotal: 2 * price, shippingCost: 35, total: 2 * price + 35,
+  });
+  const [old, now] = [shekels(295), shekels(330)];
+  expect(linesOf({ currency: "ILS", total: 695 }, old, now)).toBe(now);
+  expect(linesOf({ currency: "ILS", total: 695 }, old)).toBeNull();
+  expect(linesOf({ currency: "ILS", total: 625 }, old, now)).toBe(old);
 });
