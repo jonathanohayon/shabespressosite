@@ -33,9 +33,15 @@ export function settingsErrors(next: ShopSettings, before: ShopSettings): Settin
     (p.phone === "" || PHONE.test(p.phone)) &&
     p.contact.length <= MAX_NAME;
   const ids = new Set(pickupPoints.map((p) => p.id));
+  // Buyers choose by name.
+  const offered = pickupPoints.filter((p) => p.active);
+  const sameName = LOCALES.some(
+    (l) => new Set(offered.map((p) => p.name[l].trim().toLowerCase())).size !== offered.length,
+  );
   if (
     pickupPoints.length > MAX_CITIES ||
     ids.size !== pickupPoints.length ||
+    sameName ||
     !pickupPoints.every(isPoint) ||
     !before.pickupPoints.every((p) => ids.has(p.id))
   ) {
