@@ -240,13 +240,21 @@ it("opens a new payment when the rate changes the prices, and never takes the ol
   expect((await detail(usd.orderId)).dollars).toBeNull();
 });
 
-it("gives two clicks at once the same payment, or an error, never another price", async () => {
+it("never answers dollars with a payment that another click opened in shekels", async () => {
   const attemptId = newAttempt();
-  const both = await Promise.all([order({ attemptId }), order({ attemptId, currency: "ILS" })]);
-  const good = both.filter(({ status }) => status === 200);
-  expect(good.length).toBeGreaterThan(0);
-  for (const { body } of good) {
-    const { amount } = paypal.orders.get(body.paypalOrderId)!.unit;
-    expect(amount).toMatchObject({ currency_code: body.currency, value: body.amount.toFixed(2) });
-  }
+  const real = globalThis.fetch;
+  let other: Awaited<ReturnType<typeof order>> | undefined;
+  let started = false;
+  // The second click starts and ends while PayPal is still answering the first.
+  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+    if (!started && input.endsWith("/v2/checkout/orders")) {
+      started = true;
+      other = await order({ attemptId, currency: "ILS" });
+    }
+    return real(input, init);
+  });
+  expect(await order({ attemptId })).toEqual({ status: 502, body: { error: "payment_unavailable" } });
+  expect(other).toMatchObject({ status: 200, body: { currency: "ILS" } });
+  expect((await detail(other!.body.orderId)).dollars).toBeNull();
+  expect((await order({ attemptId })).body.currency).toBe("USD");
 });
