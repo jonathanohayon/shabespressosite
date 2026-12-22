@@ -153,7 +153,7 @@ describe("verify: a paid order", () => {
 
     expect(res).toEqual({
       status: 200,
-      body: { ok: true, orderId: order.orderId, pickupCity: null, invoice: "sent", email: "sent" },
+      body: { ok: true, orderId: order.orderId, pickupCity: null, pickupCityId: null, invoice: "sent", email: "sent" },
     });
     expect(calls.invoice).toHaveLength(1);
     expect(calls.invoice[0]).toMatchObject({
@@ -177,7 +177,7 @@ describe("verify: a paid order", () => {
     stubProviders();
     const { body: order } = await create(checkout({ shipping: { method: "pickup", city: "Ashdod" } }));
     const res = await confirm(redirectFor(order));
-    expect(res.body).toMatchObject({ ok: true, pickupCity: "Ashdod" });
+    expect(res.body).toMatchObject({ ok: true, pickupCity: "Ashdod", pickupCityId: "Ashdod" });
   });
 
   it("puts our VERIFY parameters first and keeps the redirect untouched", async () => {
@@ -203,7 +203,7 @@ describe("verify: a paid order", () => {
       method: "POST", body: JSON.stringify({ query: redirectFor(order) }),
     }));
     expect(await again.json()).toEqual({
-      ok: true, orderId: order.orderId, pickupCity: null, invoice: "sent", email: "sent",
+      ok: true, orderId: order.orderId, pickupCity: null, pickupCityId: null, invoice: "sent", email: "sent",
     });
     expect(calls.invoice).toHaveLength(1);
     expect(calls.email).toHaveLength(2);
@@ -216,7 +216,7 @@ describe("verify: a paid order", () => {
   ])("stays paid when the invoice is %s: %s, and never retries alone", async (_name, outcome, invoice) => {
     const calls = stubProviders({ invoice });
     const { body: order } = await create();
-    const expected = { ok: true, orderId: order.orderId, pickupCity: null, invoice: outcome, email: "sent" };
+    const expected = { ok: true, orderId: order.orderId, pickupCity: null, pickupCityId: null, invoice: outcome, email: "sent" };
     expect((await confirm(redirectFor(order))).body).toEqual(expected);
     expect(logs).toHaveLength(1);
     expect(logs[0]).toContain(order.orderId);

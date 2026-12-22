@@ -233,6 +233,12 @@ describe("settings", () => {
     expect((await saveSettings(next)).status).toBe(200);
   });
 
+  it("allow a name again when only one of the two cities is offered", async () => {
+    const before = await admin.getSettings();
+    const next = { ...before, pickupPoints: [...before.pickupPoints, { ...before.pickupPoints[0], id: "X", active: false }] };
+    expect((await saveSettings(next)).status).toBe(200);
+  });
+
   it("read cities saved before the details existed", async () => {
     const settings = await admin.getSettings();
     const old = settings.pickupPoints.map(({ id, name, active }) => ({ id, name, active }));
@@ -253,6 +259,7 @@ describe("settings", () => {
     ["an empty fee", (s) => ({ ...s, delivery: { israel: null, international: 75 } }), "invalid_delivery_fee"],
     ["a city without its Hebrew name", (s) => ({ ...s, pickupPoints: [...s.pickupPoints, { ...city("X"), name: { fr: "X", en: "X", he: " " } }] }), "invalid_pickup_point"],
     ["the same city twice", (s) => ({ ...s, pickupPoints: [...s.pickupPoints, city("Ashdod")] }), "invalid_pickup_point"],
+    ["two offered cities with the same name in one language", (s) => ({ ...s, pickupPoints: [...s.pickupPoints, { ...city("X"), name: { ...in3("X"), en: " ashdod " }, active: true }] }), "invalid_pickup_point"],
     ["a removed city", (s) => ({ ...s, pickupPoints: s.pickupPoints.slice(1) }), "invalid_pickup_point"],
     ["an address in one language", (s) => ({ ...s, pickupPoints: [...s.pickupPoints, { ...city("X"), address: { fr: "a", en: "", he: "" } }] }), "invalid_pickup_point"],
     ["a phone that is not one", (s) => ({ ...s, pickupPoints: [...s.pickupPoints, { ...city("X"), phone: "ask me" }] }), "invalid_pickup_point"],

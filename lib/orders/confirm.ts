@@ -25,6 +25,8 @@ export type ConfirmResult =
       orderId: string;
       /** Its name in the buyer's language. */
       pickupCity: string | null;
+      /** The `id` of its pickup point. */
+      pickupCityId: string | null;
       invoice: DeliveryStatus;
       email: DeliveryStatus;
     }
@@ -62,8 +64,8 @@ export async function confirmOrder(query: unknown): Promise<ConfirmResult> {
     return { ok: false, error: "payment_not_completed" };
   }
   if (!authentic) return { ok: false, error: "payment_not_verified" };
-  const pickupCity =
-    shipping.method === "pickup" ? await pickupCityName(shipping.pickupCity, order.locale) : null;
+  const pickupCityId = shipping.method === "pickup" ? shipping.pickupCity : null;
+  const pickupCity = pickupCityId === null ? null : await pickupCityName(pickupCityId, order.locale);
 
   const claim = await claimPaid(orderId, redirect.id);
   if (claim === "used") {
@@ -72,14 +74,14 @@ export async function confirmOrder(query: unknown): Promise<ConfirmResult> {
   }
   if (claim === "already") {
     const { invoice, email } = (await findOrder(orderId)) ?? order;
-    return { ok: true, orderId, pickupCity, invoice, email };
+    return { ok: true, orderId, pickupCity, pickupCityId, invoice, email };
   }
   const { customer } = order;
   if (!customer) {
     // Paid through a link more than 30 days old. The invoice must be made by hand.
     console.error("[order] paid after its customer was deleted", { orderId });
     await Promise.all([saveOutcome(orderId, "invoice", "failed"), saveOutcome(orderId, "email", "failed")]);
-    return { ok: true, orderId, pickupCity, invoice: "failed", email: "failed" };
+    return { ok: true, orderId, pickupCity, pickupCityId, invoice: "failed", email: "failed" };
   }
-  return { ok: true, orderId, pickupCity, ...(await fulfil({ ...order, customer })) };
+  return { ok: true, orderId, pickupCity, pickupCityId, ...(await fulfil({ ...order, customer })) };
 }
