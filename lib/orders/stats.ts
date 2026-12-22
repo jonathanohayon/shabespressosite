@@ -8,11 +8,11 @@ import { ORDER_COLUMNS, toOrder, type OrderRow } from "./store";
 /** The shop's calendar day of an instant, as YYYY-MM-DD. */
 const shopDay = (column: string) => `to_char(${column} AT TIME ZONE 'Asia/Jerusalem', 'YYYY-MM-DD')`;
 
-/** Paid orders, not cancelled, by day of payment, newest first. */
+/** Paid orders, neither cancelled nor refunded, by day of payment, newest first. */
 export async function paidOrders({ from, to }: Days): Promise<PaidOrder[]> {
   const rows = await query<OrderRow & { day: string }>(
     `SELECT ${ORDER_COLUMNS}, ${shopDay("paid_at")} AS day FROM orders
-      WHERE status = 'paid' AND cancelled_at IS NULL AND ${shopDay("paid_at")} BETWEEN $1 AND $2
+      WHERE status = 'paid' AND cancelled_at IS NULL AND refund <> 'refunded' AND ${shopDay("paid_at")} BETWEEN $1 AND $2
       ORDER BY paid_at DESC`,
     [from, to],
   );
