@@ -21,10 +21,9 @@ export default function ShabbatUse({ tsometApproval }: { tsometApproval?: string
         <div className="mt-6 border-t border-line pt-6">
           <h3 className="font-semibold">
             {t.rich("tsomet_title", {
-              number: tsometApproval,
-              num: (chunks) => (
+              number: () => (
                 <bdi dir="ltr" className="whitespace-nowrap">
-                  {chunks}
+                  {tsometApproval}
                 </bdi>
               ),
             })}
