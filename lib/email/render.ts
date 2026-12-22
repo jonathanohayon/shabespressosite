@@ -1,6 +1,5 @@
 /**
- * Branded order-confirmation email renderer. Used by both the production
- * sender (`lib/email`) and the preview route — single template, no drift.
+ * Branded order-confirmation email renderer, used by the sender in `lib/email`.
  */
 
 import { ASSET_BASE_URL, BRAND } from "@/config/brand";
