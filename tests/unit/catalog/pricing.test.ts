@@ -59,9 +59,10 @@ describe("effective price", () => {
     expect(toSellable(base, withSale({}, { price: 150 }), now)).toMatchObject({ price: 150, sale: null });
   });
 
-  it("never strikes through a price below the one charged", () => {
-    expect(toSellable(base, { ...NO_OVERRIDE, price: 400 }, now)).toMatchObject({
-      price: 400, originalPrice: 400,
+  it.each([200, 400])("strikes nothing through without a sale, price changed to %i", (price) => {
+    const discounted = { ...base, originalPrice: 350 };
+    expect(toSellable(discounted, { ...NO_OVERRIDE, price }, now)).toMatchObject({
+      price, originalPrice: price, sale: null,
     });
   });
 });

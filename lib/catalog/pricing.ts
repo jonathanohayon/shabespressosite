@@ -48,7 +48,8 @@ export function toSellable(base: Product, override: ProductOverride, now: Date):
     ...base,
     price: sale ? sale.price : regular,
     regularPrice: regular,
-    originalPrice: sale ? regular : Math.max(base.originalPrice, regular),
+    // Only a running sale strikes a price through, so the admin can always end it.
+    originalPrice: regular,
     sale,
     available: override.available,
   };
