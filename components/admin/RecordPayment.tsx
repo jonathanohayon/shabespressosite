@@ -90,9 +90,8 @@ export default function RecordPayment({ order, description, paidWithPayPal }: Pr
     router.refresh();
   }
 
-  return (
-    <section aria-labelledby="record" className="panel p-4 sm:p-6">
-      <h2 id="record" className="font-semibold">{paidWithPayPal ? "Le client a aussi payé par carte ?" : "Le client a payé ?"}</h2>
+  const form = (
+    <>
       {done ? (
         <p role="status" className="mt-3 text-sm">{done}</p>
       ) : (
@@ -192,6 +191,18 @@ export default function RecordPayment({ order, description, paidWithPayPal }: Pr
           </p>
         </ConfirmDialog>
       )}
+    </>
+  );
+  // Rare on an order that PayPal has paid: folded, so that the page stays short.
+  return paidWithPayPal ? (
+    <details className="panel p-4 sm:p-6">
+      <summary className="cursor-pointer font-semibold">Le client a aussi payé par carte ?</summary>
+      {form}
+    </details>
+  ) : (
+    <section aria-labelledby="record" className="panel p-4 sm:p-6">
+      <h2 id="record" className="font-semibold">Le client a payé ?</h2>
+      {form}
     </section>
   );
 }

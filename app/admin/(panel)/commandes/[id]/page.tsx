@@ -108,13 +108,6 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               {METHOD_NAMES[order.method]}{city && ` : ${city}`} · Langue : {LOCALE_NAMES[order.locale]}
             </p>
           </section>
-          {(order.status !== "paid" || (order.paidWith === "paypal" && !order.secondPayment)) && (
-            <RecordPayment
-              paidWithPayPal={order.status === "paid"}
-              order={{ id: order.id, createdAt: order.createdAt, total: order.total, customerName: order.customerName }}
-              description={description}
-            />
-          )}
           {order.status === "paid" && (!order.secondPayment || order.refund !== "none") && (
             <RefundOrder
               order={{
@@ -143,6 +136,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                     ? "remboursez dans PayPal"
                     : "utilisez « Rembourser »"
               }
+            />
+          )}
+          {(order.status !== "paid" || (order.paidWith === "paypal" && !order.secondPayment)) && (
+            <RecordPayment
+              paidWithPayPal={order.status === "paid"}
+              order={{ id: order.id, createdAt: order.createdAt, total: order.total, customerName: order.customerName }}
+              description={description}
             />
           )}
         </div>
