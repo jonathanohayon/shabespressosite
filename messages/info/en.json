@@ -36,7 +36,7 @@
     },
     "coffee": {
       "q": "Which coffee can I use?",
-      "a": "Soprano and Tenor take Nespresso-type capsules and ground coffee. Platinium is a lever machine: message us if you have a question about which coffee to use."
+      "a": "Soprano and Tenor take Nespresso-type capsules and ground coffee. Baryton is a lever machine: message us if you have a question about which coffee to use."
     },
     "shabbat": {
       "q": "How do I use it on Shabbat?",
@@ -78,7 +78,7 @@
     "metaDescription": "Shabespresso by Aromesso offers manual espresso machines with no electricity and no battery.",
     "intro": "Shabespresso by Aromesso, in Jerusalem, offers manual espresso machines with no electricity and no battery.",
     "machinesTitle": "Three machines",
-    "machines": "Soprano and Tenor take Nespresso-type capsules and ground coffee. Platinium is a lever machine.",
+    "machines": "Soprano and Tenor take Nespresso-type capsules and ground coffee. Baryton is a lever machine.",
     "shabbatTitle": "For Shabbat",
     "shabbat": "The machines are manual and use no electricity. Hot water is prepared before Shabbat. Follow your rabbi's ruling.",
     "serviceTitle": "Delivery and warranty",

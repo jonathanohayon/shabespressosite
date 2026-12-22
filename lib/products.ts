@@ -197,18 +197,19 @@ export const products: Product[] = [
     },
   },
   {
+    // Former name kept as the id: carts already saved in browsers refer to it.
     id: "platinium-shabespresso",
-    slug: "platinium-shabespresso",
-    name: "Platinium Shabespresso",
+    slug: "baryton-shabespresso",
+    name: "Baryton Shabespresso",
     description: {
       fr: "Machine à levier, pression réglable de 1 à 16 bars.",
       en: "A lever machine with adjustable pressure, 1 to 16 bar.",
       he: `מכונת ידית, לחץ מתכוונן ${ltr("1–16")} בר.`,
     },
     longDescription: {
-      fr: "Le Platinium (modèle SB1) est une machine à levier, faite pour rester sur le plan de travail. Le levier règle la pression de 1 à 16 bars, constante ou variable, et vous laisse la main sur toute l'extraction.",
-      en: "The Platinium (model SB1) is a lever machine, made to stay on the counter. The lever sets the pressure from 1 to 16 bar, constant or variable, and leaves the whole extraction in your hands.",
-      he: `${ltr("Platinium")} (דגם ${ltr("SB1")}) היא מכונת ידית שנועדה להישאר על השיש. הידית קובעת את הלחץ, ${ltr("1–16")} בר, קבוע או משתנה, ומשאירה את כל תהליך החליטה בידיים שלכם.`,
+      fr: "Le Baryton (modèle SB1) est une machine à levier, faite pour rester sur le plan de travail. Le levier règle la pression de 1 à 16 bars, constante ou variable, et vous laisse la main sur toute l'extraction.",
+      en: "The Baryton (model SB1) is a lever machine, made to stay on the counter. The lever sets the pressure from 1 to 16 bar, constant or variable, and leaves the whole extraction in your hands.",
+      he: `${ltr("Baryton")} (דגם ${ltr("SB1")}) היא מכונת ידית שנועדה להישאר על השיש. הידית קובעת את הלחץ, ${ltr("1–16")} בר, קבוע או משתנה, ומשאירה את כל תהליך החליטה בידיים שלכם.`,
     },
     price: 1920,
     originalPrice: 2400,

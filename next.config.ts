@@ -25,6 +25,16 @@ function publicMediaPaths(): string[] {
 }
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [
+      {
+        // The Baryton was sold as "Platinium" until December 2026.
+        source: "/:locale(fr|en|he)/products/platinium-shabespresso",
+        destination: "/:locale/products/baryton-shabespresso",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return publicMediaPaths().map((source) => ({
       source,
