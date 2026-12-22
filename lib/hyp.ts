@@ -141,21 +141,67 @@ const NOT_CANCELLABLE = "920";
 const isRefusal = (code: string) =>
   /^([1-8]|12|16|17|33|250|901|902)$/.test(code) || (Number(code) >= 300 && Number(code) <= 354);
 
-/** Hyp's answer; null when it is missing, late or not readable: the request may have worked. */
-async function ask(params: Record<string, string>): Promise<URLSearchParams | null> {
+/**
+ * What may be logged about an answer that was not a success. Never the URL, the
+ * body or another value: they can hold the password or the buyer's details.
+ */
+export type HypTrace = {
+  action: string;
+  /** The kind of failure when no answer came, such as "TimeoutError". */
+  failure?: string;
+  status?: number;
+  type?: string;
+  length?: number;
+  ccode?: string;
+  fields?: string[];
+  transId?: "same" | "different" | "absent";
+  reversalStatus?: string;
+};
+
+/** A short code as it is; anything else is only said to be there. */
+const shortCode = (values: string[]) =>
+  values.length === 0 ? "absent" : values.length > 1 ? "repeated" : /^\d{1,6}$/.test(values[0]) ? values[0] : "unreadable";
+
+function describe(action: string, transactionId: string, res: Response, body: string): HypTrace {
+  const answer = new URLSearchParams(body);
+  const ids = answer.getAll("TransId");
+  return {
+    action,
+    status: res.status,
+    type: /^[\w.+/-]{1,40}/.exec(res.headers.get("content-type") ?? "")?.[0] ?? "absent",
+    length: body.length,
+    ccode: shortCode(answer.getAll("CCode")),
+    // Of a page or a sentence, no word is taken for a field name.
+    fields: body.includes("<") ? [] : [...answer.keys()].filter((name) => /^[A-Za-z]\w{0,19}$/.test(name)).slice(0, 20),
+    transId: ids.length === 0 ? "absent" : ids.length === 1 && ids[0] === transactionId ? "same" : "different",
+    reversalStatus: shortCode(answer.getAll("ReversalStatus")),
+  };
+}
+
+/** `answer` is null when it is missing, late or not readable: the request may have worked. */
+async function ask(
+  action: "CancelTrans" | "zikoyAPI",
+  transactionId: string,
+  extra: Record<string, string> = {},
+): Promise<{ answer: URLSearchParams | null; trace: HypTrace }> {
   const { Masof, PassP } = creds();
   try {
-    const url = `${HYP_BASE_URL}?${new URLSearchParams({ ...params, Masof, PassP })}`;
-    const res = await fetch(url, {
+    const params = new URLSearchParams({ action, TransId: transactionId, ...extra, Masof, PassP });
+    const res = await fetch(`${HYP_BASE_URL}?${params}`, {
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(HYP_TIMEOUT_MS),
     });
-    const answer = new URLSearchParams((await res.text()).trim());
+    const body = (await res.text()).trim();
+    const answer = new URLSearchParams(body);
     const codes = answer.getAll("CCode");
-    return res.ok && codes.length === 1 && /^\d{1,4}$/.test(codes[0]) ? answer : null;
-  } catch {
-    return null; // the cause is dropped on purpose: it can carry the URL and its password
+    return {
+      answer: res.ok && codes.length === 1 && /^\d{1,4}$/.test(codes[0]) ? answer : null,
+      trace: describe(action, transactionId, res, body),
+    };
+  } catch (error) {
+    // The name only: the message and the cause can carry the URL and its password.
+    return { answer: null, trace: { action, failure: (error as Error).name } };
   }
 }
 
@@ -163,22 +209,28 @@ async function ask(params: Record<string, string>): Promise<URLSearchParams | nu
  * Returns the whole payment to the buyer: undone if Hyp has not charged the card
  * yet, refunded otherwise. MOVES MONEY: call it only after `claimRefund`. The
  * second request is sent only when Hyp clearly answered that it is too late for
- * the first, so the buyer is never paid back twice.
+ * the first, so the buyer is never paid back twice. With `cancelOnly` it is never
+ * sent: Hyp also answers "too late" for a payment that is already cancelled.
  * https://developers.hyp.co.il/pay/common-use-cases/refunds
  */
-export async function refundTransaction(transactionId: string, total: number): Promise<RefundAnswer> {
-  const cancel = await ask({ action: "CancelTrans", TransId: transactionId });
+export async function refundTransaction(
+  transactionId: string,
+  total: number,
+  { cancelOnly }: { cancelOnly: boolean },
+): Promise<RefundAnswer & { traces: HypTrace[] }> {
+  const { answer: cancel, trace: first } = await ask("CancelTrans", transactionId);
   const cancelCode = cancel?.get("CCode");
   if (cancel?.get("ReversalStatus") === "777" && cancelCode === "0" && cancel.get("TransId") === transactionId) {
-    return { result: "cancelled" };
+    return { result: "cancelled", traces: [first] };
   }
-  if (cancelCode && isRefusal(cancelCode)) return { result: "refused", code: cancelCode };
-  if (cancelCode !== NOT_CANCELLABLE) return { result: "unknown" };
+  if (cancelCode && isRefusal(cancelCode)) return { result: "refused", code: cancelCode, traces: [first] };
+  if (cancelCode !== NOT_CANCELLABLE || cancelOnly) return { result: "unknown", traces: [first] };
 
-  const refund = await ask({ action: "zikoyAPI", TransId: transactionId, Amount: total.toFixed(2) });
+  const { answer: refund, trace: second } = await ask("zikoyAPI", transactionId, { Amount: total.toFixed(2) });
+  const traces = [first, second];
   const code = refund?.get("CCode");
-  if (code && isRefusal(code)) return { result: "refused", code };
-  if (!refund || code !== "0") return { result: "unknown" };
+  if (code && isRefusal(code)) return { result: "refused", code, traces };
+  if (!refund || code !== "0") return { result: "unknown", traces };
   const id = refund.get("Id");
-  return { result: "refunded", id: id && /^\d{1,20}$/.test(id) ? id : null };
+  return { result: "refunded", id: id && /^\d{1,20}$/.test(id) ? id : null, traces };
 }
