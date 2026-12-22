@@ -27,14 +27,19 @@ export type RenderedEmail = {
 
 export const money = (n: number): string => `${CURRENCY_SYMBOL}${n}`;
 
+/** What the shop typed, as HTML. A range such as 9:00–18:00 would read backwards inside Hebrew. */
+const typed = (text: string): string =>
+  escape(text)
+    .replace(/\d[\d:.]*\s?[–-]\s?[\d:.]*\d/g, (range) => `<span dir="ltr">${range}</span>`)
+    .replace(/\r?\n/g, "<br>");
+
 /** Only the lines the shop filled in. */
 function pickupDetails(t: EmailStrings, locale: Locale, point: PickupPoint, align: string): string {
-  const lines = (text: string) => escape(text).replace(/\r?\n/g, "<br>");
   // Digits and "+" keep their order inside a Hebrew line.
   const phone = point.phone && `<a dir="ltr" href="tel:${point.phone.replace(/[^+\d]/g, "")}" style="color:#c4521a;">${escape(point.phone)}</a>`;
   const rows: [string, string][] = [
-    [t.pickupAddress, lines(point.address[locale])],
-    [t.pickupHours, lines(point.hours[locale])],
+    [t.pickupAddress, typed(point.address[locale])],
+    [t.pickupHours, typed(point.hours[locale])],
     [t.pickupContact, [escape(point.contact), phone].filter(Boolean).join(" · ")],
   ];
   return rows
@@ -95,7 +100,7 @@ export function renderOrderEmail(input: RenderInput): RenderedEmail {
           <tr><td align="${align}" style="padding:18px 22px;">
             <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:700;color:#c4521a;line-height:1.2;">📍 ${escape(city)}</p>
             ${point ? pickupDetails(t, locale, point, align) : ""}
-            <p style="margin:10px 0 0;font-size:14px;line-height:1.6;color:#7a5c45;">${escape(point?.instructions[locale] || t.pickupNote.replace("{city}", city)).replace(/\r?\n/g, "<br>")}</p>
+            <p style="margin:10px 0 0;font-size:14px;line-height:1.6;color:#7a5c45;">${typed(point?.instructions[locale] || t.pickupNote.replace("{city}", city))}</p>
             <p style="margin:14px 0 0;font-size:14px;color:#1c0f08;">${escape(addr.firstName)} ${escape(addr.lastName)} · <span style="color:#7a5c45;">${escape(addr.phone)}</span></p>
           </td></tr>
         </table>`

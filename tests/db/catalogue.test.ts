@@ -56,7 +56,7 @@ const in3 = (text: string) => ({ fr: `${text} FR`, en: `${text} EN`, he: `${text
 const details = {
   address: in3("1 Sample <Street>"),
   hours: in3("Mon 9-19\nFri 9-13"),
-  instructions: in3("Please ring"),
+  instructions: in3("Please ring 10:00 – 12:00."),
   phone: "+972 50-000-0000",
   contact: "Sample",
 };
@@ -213,7 +213,7 @@ describe("settings", () => {
     expect((await shown()).pickupPoints[3]).toEqual({ id: "Full", name: in3("Full"), ...details });
 
     const full = await order("en", "Full");
-    for (const text of ["1 Sample &lt;Street&gt; EN", "Mon 9-19<br>Fri 9-13 EN", "Please ring EN", "Sample · ", 'href="tel:+972500000000"']) {
+    for (const text of ["1 Sample &lt;Street&gt; EN", 'Mon <span dir="ltr">9-19</span><br>Fri <span dir="ltr">9-13</span> EN', 'Please ring <span dir="ltr">10:00 – 12:00</span>. EN', "Sample · ", 'href="tel:+972500000000"']) {
       expect(full).toContain(text);
     }
     expect(full).not.toContain("We will contact you");
@@ -222,6 +222,15 @@ describe("settings", () => {
     const bare = await order("en", "Bare");
     expect(bare).toContain("We will contact you to schedule pickup at Bare EN.");
     for (const label of ["Address", "Opening hours", "Contact<"]) expect(bare).not.toContain(label);
+  });
+
+  it("fit in one save, all 50 cities filled in to the limit", async () => {
+    const long = { fr: "é".repeat(500), en: "e".repeat(500), he: "\n".repeat(498) + "אא" };
+    const before = await admin.getSettings();
+    const full = Array.from({ length: 47 }, (_, i) => ({ ...city(`C${i}`), address: long, hours: in3("9"), instructions: long, active: false }));
+    const next = { ...before, pickupPoints: [...before.pickupPoints, ...full] };
+    expect(JSON.stringify(next).length).toBeGreaterThan(50_000);
+    expect((await saveSettings(next)).status).toBe(200);
   });
 
   it("read cities saved before the details existed", async () => {
