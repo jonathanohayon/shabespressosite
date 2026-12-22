@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 
 import { getAdminService, getAdminSession, requireAdmin } from "@/lib/admin";
-import { AdminUnavailableError } from "@/lib/admin/errors";
 import { createFakeAdminService } from "@/lib/admin/fake";
 import { previousDays, resolveRange } from "@/lib/admin/range";
 import type { AdminService } from "@/lib/admin/types";
@@ -27,7 +26,7 @@ describe("access", () => {
     const admin = await getAdminService();
     await expect(admin.listOrders()).rejects.toThrow("Database unavailable");
     await expect(admin.getSettings()).rejects.toThrow("Database unavailable");
-    await expect(admin.getStats({ preset: "7d" })).rejects.toThrow(AdminUnavailableError);
+    await expect(admin.getStats({ preset: "7d" })).rejects.toThrow("Database unavailable");
   });
 
   it("serves the fake on a developer's machine", async () => {
