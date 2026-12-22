@@ -9,6 +9,7 @@ import ProductPrice from "@/components/products/ProductPrice";
 import ShabbatUse from "@/components/products/ShabbatUse";
 import SopranoGuide from "@/components/products/SopranoGuide";
 import StickyBuyBar from "@/components/products/StickyBuyBar";
+import Reassurance from "@/components/Reassurance";
 import { Link } from "@/lib/navigation";
 import { getSellableProduct } from "@/lib/catalog";
 import { getProductBySlug, localizeProduct, products } from "@/lib/products";
@@ -92,7 +93,7 @@ export default async function ProductPage({ params }: Props) {
 
             <AddToCartButton slug={slug} id={MAIN_BUTTON_ID} className="mt-8 w-full" />
             <PaymentMethods className="mt-5" />
-            <p className="mt-4 text-sm leading-relaxed text-muted">{t("delivery")}</p>
+            <Reassurance className="mt-5 border-t border-line pt-4" />
           </div>
         </div>
 

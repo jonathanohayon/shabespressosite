@@ -28,5 +28,13 @@
     "copyright": "Shabespresso by Aromesso. כל הזכויות שמורות.",
     "cancelOrder": "ביטול עסקה",
     "certificates": "תעודות ואישורים"
+  },
+  "Reassurance": {
+    "label": "ההתחייבויות שלנו",
+    "delivery": "משלוח בישראל (כ-5 ימים) ולחו״ל",
+    "returns": "אפשר להחזיר בתוך 14 ימים",
+    "warranty": "אחריות ל-12 חודשים",
+    "payment": "תשלום מאובטח באמצעות Hyp",
+    "newTab": "(כרטיסייה חדשה)"
   }
 }

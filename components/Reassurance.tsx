@@ -1,0 +1,55 @@
+import { useTranslations } from "next-intl";
+import { Link } from "@/lib/navigation";
+
+/** Only promises the shop already makes elsewhere; each leads to its terms. */
+const POINTS = [
+  { key: "delivery", href: "/shipping-returns#delivery", icon: "M2.5 6.5h12v10h-12zM14.5 10h4l3 3.5v3h-7M6.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4" },
+  { key: "returns", href: "/shipping-returns#cancel", icon: "M4 9h11a5 5 0 0 1 0 10H8M4 9l4-4M4 9l4 4" },
+  { key: "warranty", href: "/shipping-returns#warranty", icon: "M12 3l8 3v6c0 4.5-3.4 7.8-8 9-4.6-1.2-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5" },
+  { key: "payment", icon: "M5.5 10.5h13v10h-13zM8 10.5V7a4 4 0 0 1 8 0v3.5M12 14.5v2" },
+] as const;
+
+type Props = {
+  /** For the cart: leaving it would lose what the buyer has typed. */
+  newTab?: boolean;
+  className?: string;
+};
+
+export default function Reassurance({ newTab, className = "" }: Props) {
+  const t = useTranslations("Reassurance");
+
+  return (
+    <ul aria-label={t("label")} className={`grid gap-x-6 text-sm sm:grid-cols-2 ${className}`}>
+      {POINTS.map((point) => (
+        <li key={point.key} className="flex min-h-11 items-center gap-3 text-muted">
+          <svg
+            aria-hidden="true"
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="shrink-0"
+          >
+            <path d={point.icon} />
+          </svg>
+          {"href" in point ? (
+            <Link
+              href={point.href}
+              {...(newTab ? { target: "_blank", rel: "noopener" } : {})}
+              className="flex min-h-11 items-center underline-offset-4 hover:text-copper hover:underline"
+            >
+              {t(point.key)}
+              {newTab && <span className="sr-only"> {t("newTab")}</span>}
+            </Link>
+          ) : (
+            t(point.key)
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
