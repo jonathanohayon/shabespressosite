@@ -8,8 +8,8 @@ const TONES = {
 export default function Badge({ tone, children }: { tone: keyof typeof TONES; children: React.ReactNode }) {
   const { mark, className } = TONES[tone];
   return (
-    <span className={`whitespace-nowrap ${className} ${tone === "bad" ? "font-semibold" : ""}`}>
-      {mark && <span aria-hidden="true">{mark} </span>}
+    <span className={`${className} ${tone === "bad" ? "font-semibold" : ""}`}>
+      {mark && <span aria-hidden="true">{mark}{"\u00a0"}</span>}
       {children}
     </span>
   );
