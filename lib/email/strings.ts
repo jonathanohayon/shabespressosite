@@ -55,7 +55,7 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     thanks: "Merci de votre confiance.",
     signature: "L’équipe Shabespresso",
     contact: "Une question ? Répondez simplement à cet email.",
-    footer: "Shabespresso · Aromesso · Jérusalem · Paiement sécurisé Hyp",
+    footer: "Shabespresso · Aromesso · Jérusalem · Paiement sécurisé",
   },
   en: {
     subject: "Thank you for your Shabespresso order ☕",
@@ -79,7 +79,7 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     thanks: "Thank you for your trust.",
     signature: "The Shabespresso team",
     contact: "A question? Just reply to this email.",
-    footer: "Shabespresso · Aromesso · Jerusalem · Secured by Hyp",
+    footer: "Shabespresso · Aromesso · Jerusalem · Secure payment",
   },
   he: {
     subject: "תודה על ההזמנה ב-Shabespresso ☕",
@@ -103,6 +103,6 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     thanks: "תודה על האמון.",
     signature: "צוות Shabespresso",
     contact: "שאלה? פשוט השב/י למייל הזה.",
-    footer: "Shabespresso · Aromesso · ירושלים · תשלום מאובטח Hyp",
+    footer: "Shabespresso · Aromesso · ירושלים · תשלום מאובטח",
   },
 };

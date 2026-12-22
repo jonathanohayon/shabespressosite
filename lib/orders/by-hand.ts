@@ -11,7 +11,7 @@ import type {
 } from "@/lib/admin/types";
 import { refundTransaction, type HypTrace, type RefundAnswer } from "@/lib/hyp";
 import { fulfil } from "./fulfil";
-import { claimRecorded, claimRefund, findOrder, resolveUnknownRefund, saveRefund } from "./store";
+import { claimPaid, claimRefund, findOrder, resolveUnknownRefund, saveRefund } from "./store";
 
 const TRANSACTION_ID = /^[1-9]\d{3,14}$/;
 
@@ -23,15 +23,20 @@ export async function recordPayment(
   if (!TRANSACTION_ID.test(transactionId)) return { ok: false, error: "invalid_transaction" };
   const order = await findOrder(orderId);
   if (!order) return { ok: false, error: "not_found" };
-  if (order.status === "paid") return { ok: false, error: "already_paid" };
+  // On an order paid by PayPal, a card payment is written down as the second one.
+  if (order.status === "paid" && order.paidWith !== "paypal") return { ok: false, error: "already_paid" };
   const { customer } = order;
-  if (sendDocuments && !customer) return { ok: false, error: "invalid_request" };
+  if (order.status !== "paid" && sendDocuments && !customer) return { ok: false, error: "invalid_request" };
 
-  const claim = await claimRecorded(orderId, transactionId, !sendDocuments);
+  const claim = await claimPaid(orderId, { with: "hyp", id: transactionId }, { byHand: true, silent: !sendDocuments });
   if (claim === "used") return { ok: false, error: "transaction_used" };
   if (claim === "already") return { ok: false, error: "already_paid" };
+  if (claim === "second") {
+    const { invoice, email } = (await findOrder(orderId)) ?? order;
+    return { ok: true, invoice, email, paidTwice: true };
+  }
   if (!sendDocuments || !customer) return { ok: true, invoice: "skipped", email: "skipped" };
-  return { ok: true, ...(await fulfil({ ...order, customer })) };
+  return { ok: true, ...(await fulfil({ ...order, customer, paidWith: "hyp" })) };
 }
 
 const reasonOf = (code: string): RefundRefusal =>

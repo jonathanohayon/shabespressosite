@@ -70,7 +70,7 @@ function buildOrderDetails(order: Order) {
     billing_country: c.country,
     billing_postcode: c.zip ?? "",
     total: order.total.toFixed(2),
-    payment_method: "Hyp Credit Card",
+    payment_method: order.paidWith === "paypal" ? "PayPal" : "Hyp Credit Card",
   };
 }
 

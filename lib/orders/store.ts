@@ -2,10 +2,12 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
+import type { PoolClient } from "pg";
 import type {
   CancelResult,
   DeliveryStatus,
   OrderStatus,
+  PaidWith,
   RefundHow,
   RefundResult,
   RefundSeen,
@@ -17,7 +19,7 @@ import type { Locale } from "@/config/locales";
 import { query, transaction } from "@/lib/db";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
 import type { Consent } from "@/lib/payment/consent";
-import { toAgorot, type Order } from "@/lib/payment/order";
+import { toAgorot, type Order, type OrderDraft } from "@/lib/payment/order";
 import type { SendOutcome } from "./types";
 
 const ID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // 32 symbols, no I L O U
@@ -37,8 +39,9 @@ export type StoredOrder = Omit<Order, "customer"> & {
   cancelledAt: Date | null;
   invoice: DeliveryStatus;
   email: DeliveryStatus;
-  /** Hyp's number of the payment. */
+  /** Hyp's or PayPal's number of the payment. */
   transactionId: string | null;
+  secondPayment: Payment | null;
   refund: RefundStatus;
   refundedAt: Date | null;
   refundHow: RefundHow | null;
@@ -63,6 +66,10 @@ export type OrderRow = {
   invoice: DeliveryStatus;
   email: DeliveryStatus;
   hyp_id: string | null;
+  paid_with: PaidWith | null;
+  paypal_capture_id: string | null;
+  second_with: PaidWith | null;
+  second_id: string | null;
   refund: RefundStatus;
   refund_at: Date | null;
   refund_how: RefundHow | null;
@@ -80,7 +87,7 @@ const current = (what: "invoice" | "email" | "refund") =>
 export const ORDER_COLUMNS = `id, status, locale, method, pickup_city, country, items, subtotal_agorot,
   shipping_agorot, total_agorot, customer, created_at, paid_at, cancelled_at,
   ${current("invoice")} AS invoice, ${current("email")} AS email,
-  hyp_id, ${current("refund")} AS refund, refund_at, refund_how, refund_hyp_id`;
+  hyp_id, paid_with, paypal_capture_id, second_with, second_id, ${current("refund")} AS refund, refund_at, refund_how, refund_hyp_id`;
 
 export function toOrder(row: OrderRow): StoredOrder & { country: string } {
   const cost = row.shipping_agorot / 100;
@@ -103,7 +110,9 @@ export function toOrder(row: OrderRow): StoredOrder & { country: string } {
     cancelledAt: row.cancelled_at,
     invoice: row.invoice,
     email: row.email,
-    transactionId: row.hyp_id,
+    paidWith: row.status === "paid" ? (row.paid_with ?? "hyp") : null,
+    transactionId: row.paid_with === "paypal" ? row.paypal_capture_id : row.hyp_id,
+    secondPayment: row.second_with && row.second_id ? { with: row.second_with, id: row.second_id } : null,
     refund: row.refund,
     refundedAt: row.refund === "refunded" ? row.refund_at : null,
     refundHow: row.refund_how,
@@ -115,29 +124,29 @@ export async function createOrder(
   order: Order,
   attemptId: string | null,
   consent: Consent,
+  client?: PoolClient,
 ): Promise<void> {
   const { shipping } = order;
-  await query(
-    `INSERT INTO orders (id, attempt_id, locale, method, pickup_city, country, items,
+  const sql = `INSERT INTO orders (id, attempt_id, locale, method, pickup_city, country, items,
                          subtotal_agorot, shipping_agorot, total_agorot, customer,
                          marketing_accepted, marketing_version)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-    [
-      order.id,
-      attemptId ?? order.id,
-      order.locale,
-      shipping.method,
-      shipping.method === "pickup" ? shipping.pickupCity : null,
-      order.customer.country,
-      JSON.stringify(order.items),
-      toAgorot(order.subtotal),
-      toAgorot(shipping.cost),
-      toAgorot(order.total),
-      JSON.stringify(order.customer),
-      consent.accepted,
-      consent.version,
-    ],
-  );
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`;
+  const values = [
+    order.id,
+    attemptId ?? order.id,
+    order.locale,
+    shipping.method,
+    shipping.method === "pickup" ? shipping.pickupCity : null,
+    order.customer.country,
+    JSON.stringify(order.items),
+    toAgorot(order.subtotal),
+    toAgorot(shipping.cost),
+    toAgorot(order.total),
+    JSON.stringify(order.customer),
+    consent.accepted,
+    consent.version,
+  ];
+  await (client ? client.query(sql, values) : query(sql, values));
 }
 
 export async function findOrder(id: string) {
@@ -145,55 +154,145 @@ export async function findOrder(id: string) {
   return row ? toOrder(row) : null;
 }
 
+/** A payment as its provider numbers it: Hyp's transaction, PayPal's capture. */
+export type Payment = { with: PaidWith; id: string };
+
+/** "second": the order was already paid, by another payment, and both are kept. */
+export type Claim = "claimed" | "already" | "second" | "used";
+
 /**
  * Marks an order paid. "claimed" for exactly one caller, however many ask at once
- * or later: that one sends the invoice and the e-mails. "used" = this Hyp
- * transaction has already paid another order.
+ * or later: that one sends the invoice and the e-mails. "used" = this payment has
+ * already paid another order. `silent`: nothing is ever sent.
  */
-export async function claimPaid(id: string, hypId: string): Promise<"claimed" | "already" | "used"> {
-  try {
-    const rows = await query(
-      `UPDATE orders
-          SET status = 'paid', paid_at = now(), hyp_id = $2,
-              invoice = 'pending', invoice_at = now(), email = 'pending', email_at = now()
-        WHERE id = $1 AND status <> 'paid'
-        RETURNING id`,
-      [id, hypId],
+export async function claimPaid(
+  id: string,
+  payment: Payment,
+  { byHand = false, silent = false } = {},
+): Promise<Claim> {
+  const history = (client: PoolClient, field: string, value: unknown) =>
+    client.query(
+      "INSERT INTO shop_history (subject, field, old_value, new_value) VALUES ($1, $2, 'false', $3)",
+      [`order:${id}`, field, JSON.stringify(value)],
     );
-    return rows.length === 1 ? "claimed" : "already";
+  try {
+    return await transaction(async (client) => {
+      const { rows } = await client.query<{
+        status: OrderStatus;
+        hyp_id: string | null;
+        paypal_capture_id: string | null;
+        second_with: PaidWith | null;
+        second_id: string | null;
+      }>("SELECT status, hyp_id, paypal_capture_id, second_with, second_id FROM orders WHERE id = $1 FOR UPDATE", [id]);
+      const [order] = rows;
+      if (!order) return "already";
+      const column = payment.with === "hyp" ? "hyp_id" : "paypal_capture_id";
+      const isSecond = order.second_with === payment.with && order.second_id === payment.id;
+      if (order[column] === payment.id || isSecond) return "already";
+
+      const { rowCount: elsewhere } = await client.query(
+        `SELECT 1 FROM orders WHERE id <> $1 AND (${column} = $2 OR (second_with = $3 AND second_id = $2))`,
+        [id, payment.id, payment.with],
+      );
+      if (elsewhere) return "used";
+
+      if (order.status !== "paid") {
+        await client.query(
+          `UPDATE orders
+              SET status = 'paid', paid_at = now(), paid_with = $2, ${column} = $3,
+                  invoice = $4, invoice_at = now(), email = $4, email_at = now()
+            WHERE id = $1`,
+          [id, payment.with, payment.id, silent ? "skipped" : "pending"],
+        );
+        if (byHand) await history(client, "paid", true);
+        return "claimed";
+      }
+      if (order.second_id === null) {
+        await client.query("UPDATE orders SET second_with = $2, second_id = $3 WHERE id = $1", [id, payment.with, payment.id]);
+        await history(client, "paidTwice", payment.with);
+      }
+      return "second";
+    });
   } catch (error) {
     if ((error as { code?: string }).code === UNIQUE_VIOLATION) return "used";
     throw error;
   }
 }
 
+/** A buyer whose order was cancelled or refunded may buy again. */
+const PAID_ORDER_OF_ATTEMPT = `SELECT id FROM orders
+  WHERE attempt_id = $1 AND status = 'paid' AND cancelled_at IS NULL AND refund <> 'refunded' LIMIT 1`;
+
+export async function paidOrderOf(attemptId: string | null): Promise<string | null> {
+  const [paid] = attemptId ? await query<{ id: string }>(PAID_ORDER_OF_ATTEMPT, [attemptId]) : [];
+  return paid?.id ?? null;
+}
+
 /**
- * Marks an order paid on the owner's word, with its line in the history. Like
- * `claimPaid`, "claimed" for one caller only. With `silent`, nothing is ever sent.
+ * The order a PayPal payment is for. The same attempt with exactly the same content
+ * keeps its order, so that opening the card page first leaves no unpaid twin.
  */
-export async function claimRecorded(
-  id: string,
-  hypId: string,
-  silent: boolean,
-): Promise<"claimed" | "already" | "used"> {
-  try {
-    const rows = await query(
-      `WITH recorded AS (
-         UPDATE orders
-            SET status = 'paid', paid_at = now(), hyp_id = $2,
-                invoice = $3, invoice_at = now(), email = $3, email_at = now()
-          WHERE id = $1 AND status <> 'paid'
-          RETURNING id)
-       INSERT INTO shop_history (subject, field, old_value, new_value)
-       SELECT 'order:' || id, 'paid', 'false', 'true' FROM recorded
-       RETURNING id`,
-      [id, hypId, silent ? "skipped" : "pending"],
-    );
-    return rows.length === 1 ? "claimed" : "already";
-  } catch (error) {
-    if ((error as { code?: string }).code === UNIQUE_VIOLATION) return "used";
-    throw error;
-  }
+export async function orderForAttempt(
+  draft: OrderDraft,
+  attemptId: string | null,
+  consent: Consent,
+): Promise<{ paidOrderId: string } | { orderId: string; paypalOrderId: string | null }> {
+  return transaction(async (client) => {
+    if (attemptId) {
+      // Two clicks at once would otherwise both find nothing.
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [attemptId]);
+      const { rows: paid } = await client.query<{ id: string }>(PAID_ORDER_OF_ATTEMPT, [attemptId]);
+      if (paid[0]) return { paidOrderId: paid[0].id };
+      const { shipping, customer } = draft;
+      // One already listed to the shop as unpaid would never be listed again.
+      const { rows: same } = await client.query<{ id: string; paypal_order_id: string | null }>(
+        `UPDATE orders SET marketing_accepted = $9, marketing_version = $10
+          WHERE id = (SELECT id FROM orders
+                       WHERE attempt_id = $1 AND status = 'created' AND reported_at IS NULL
+                         AND locale = $2 AND method = $3 AND pickup_city IS NOT DISTINCT FROM $4
+                         AND items = $5::jsonb AND shipping_agorot = $6 AND total_agorot = $7
+                         AND customer = $8::jsonb
+                       ORDER BY paypal_order_id IS NULL, created_at DESC LIMIT 1)
+          RETURNING id, paypal_order_id`,
+        [
+          attemptId, draft.locale, shipping.method, shipping.method === "pickup" ? shipping.pickupCity : null,
+          JSON.stringify(draft.items), toAgorot(shipping.cost), toAgorot(draft.total), JSON.stringify(customer),
+          consent.accepted, consent.version,
+        ],
+      );
+      if (same[0]) return { orderId: same[0].id, paypalOrderId: same[0].paypal_order_id };
+    }
+    const order = { ...draft, id: newOrderId() };
+    await createOrder(order, attemptId, consent, client);
+    return { orderId: order.id, paypalOrderId: null };
+  });
+}
+
+/** Saves PayPal's number unless another request did it first; returns the one saved. */
+export async function savePayPalId(orderId: string, before: string | null, created: string): Promise<string> {
+  const rows = await query(
+    "UPDATE orders SET paypal_order_id = $3 WHERE id = $1 AND paypal_order_id IS NOT DISTINCT FROM $2 RETURNING id",
+    [orderId, before, created],
+  );
+  if (rows.length) return created;
+  const [saved] = await query<{ paypal_order_id: string }>("SELECT paypal_order_id FROM orders WHERE id = $1", [orderId]);
+  return saved.paypal_order_id;
+}
+
+export async function findByPayPal(paypalOrderId: string) {
+  const [row] = await query<OrderRow>(`SELECT ${ORDER_COLUMNS} FROM orders WHERE paypal_order_id = $1`, [paypalOrderId]);
+  return row ? toOrder(row) : null;
+}
+
+/** PayPal orders of the last days that are not known to be paid. */
+export async function openPayPalOrders(): Promise<string[]> {
+  const rows = await query<{ paypal_order_id: string }>(
+    `SELECT paypal_order_id FROM orders
+      WHERE status <> 'paid' AND paypal_order_id IS NOT NULL
+        AND created_at BETWEEN now() - interval '4 days' AND now() - interval '10 minutes'
+      ORDER BY created_at DESC LIMIT 50`,
+  );
+  return rows.map((row) => row.paypal_order_id);
 }
 
 /** Never touches a paid order. */
@@ -247,6 +346,7 @@ export async function listOrders(filter: {
     `SELECT ${ORDER_COLUMNS} FROM orders
       WHERE ($1::text IS NULL OR status = $1)
         AND (NOT $2 OR (${current("refund")}) = 'unknown'
+                    OR (second_id IS NOT NULL AND cancelled_at IS NULL)
                     OR (cancelled_at IS NULL AND refund <> 'refunded'
                          AND ((${current("invoice")}) IN ('failed', 'unknown')
                            OR (${current("email")}) IN ('failed', 'unknown'))))
@@ -328,8 +428,11 @@ export async function claimRefund(
       [id],
     );
     if (!rows[0]) return { ok: false, error: "not_found" };
-    const { status, refund, transactionId, total } = toOrder(rows[0]);
+    const { status, refund, transactionId, total, paidWith, secondPayment } = toOrder(rows[0]);
     if (status !== "paid") return { ok: false, error: "not_paid" };
+    // "Refunded" would hide the payment that stays.
+    if (secondPayment) return { ok: false, error: "paid_twice" };
+    if (paidWith === "paypal") return { ok: false, error: "refund_in_paypal" };
     if (refund === "refunded") return { ok: false, error: "already_refunded" };
     if (refund === "pending") return { ok: false, error: "in_progress" };
     if (refund === "unknown") return { ok: false, error: "unknown" };

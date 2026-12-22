@@ -23,11 +23,12 @@ export type OrderDraft = {
   total: number;
 };
 
-export type Order = OrderDraft & { id: string };
+/** `paidWith`: how it was paid, for the invoice. */
+export type Order = OrderDraft & { id: string; paidWith?: "hyp" | "paypal" | null };
 
 export type DraftResult =
   | { ok: true; draft: OrderDraft }
-  | { ok: false; problem: Exclude<CreatePaymentError, { error: "payment_unavailable" }> };
+  | { ok: false; problem: Exclude<CreatePaymentError, { error: "payment_unavailable" | "already_paid" }> };
 
 export const MAX_QUANTITY = 99;
 
