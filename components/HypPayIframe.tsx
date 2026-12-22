@@ -7,8 +7,10 @@ import { useCart } from "@/context/CartContext";
 import type { Customer } from "@/lib/hyp";
 import {
   checkoutAttemptId,
+  readRefusal,
   toCheckoutRequest,
   type CheckoutShipping,
+  type Refusal,
 } from "@/lib/payment/checkout-client";
 
 export type PaymentQuote = {
@@ -24,8 +26,10 @@ type Props = {
   shipping: CheckoutShipping;
   /** What the server will charge; null while unknown. */
   onQuote?: (quote: PaymentQuote | null) => void;
-  /** Accepted for older callers and ignored: the server sets the amount. */
-  total?: number;
+  /** The total the buyer agreed to; the server gives no link for another amount. */
+  expectedTotal: number;
+  /** The order cannot be paid as it stands: the parent says why and what to do. */
+  onRefused: (refusal: Refusal) => void;
 };
 
 type Outcome = { request: string } & (
@@ -33,13 +37,14 @@ type Outcome = { request: string } & (
   | { error: "payInvalid" | "payUnavailable" }
 );
 
-export default function HypPayIframe({ customer, shipping, onQuote }: Props) {
+export default function HypPayIframe({ customer, shipping, expectedTotal, onQuote, onRefused }: Props) {
   const { items } = useCart();
   const locale = useLocale();
   const t = useTranslations("Success");
   const tp = useTranslations("Payment");
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const onQuoteRef = useRef(onQuote);
+  const onRefusedRef = useRef(onRefused);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   /** Raised by "try again": the first asks for a new link, the second reloads the page. */
   const [linkAttempt, setLinkAttempt] = useState(0);
@@ -51,7 +56,7 @@ export default function HypPayIframe({ customer, shipping, onQuote }: Props) {
   const checkout = items.length
     ? toCheckoutRequest(locale, items, customer, shipping)
     : null;
-  const request = checkout ? JSON.stringify(checkout) : "";
+  const request = checkout ? JSON.stringify({ ...checkout, expectedTotal }) : "";
   const current = outcome?.request === request ? outcome : null;
   const url = current && "url" in current ? current.url : null;
   const frameKey = `${attempt} ${url}`;
@@ -59,7 +64,8 @@ export default function HypPayIframe({ customer, shipping, onQuote }: Props) {
 
   useEffect(() => {
     onQuoteRef.current = onQuote;
-  }, [onQuote]);
+    onRefusedRef.current = onRefused;
+  }, [onQuote, onRefused]);
 
   useEffect(() => {
     iframeRef.current?.setAttribute("allowpaymentrequest", "true");
@@ -86,13 +92,12 @@ export default function HypPayIframe({ customer, shipping, onQuote }: Props) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...JSON.parse(request), attemptId: checkoutAttemptId() }),
         });
-        const data = await res.json();
+        const data = await (res.ok ? res.json() : res.json().catch(() => null));
         if (cancelled) return;
         if (!res.ok) {
-          setOutcome({
-            request,
-            error: res.status === 400 ? "payInvalid" : "payUnavailable",
-          });
+          const refusal = readRefusal(res.status, data);
+          setOutcome({ request, error: refusal.kind === "invalid" ? "payInvalid" : "payUnavailable" });
+          onRefusedRef.current(refusal);
           return;
         }
         setOutcome({ request, url: data.url });

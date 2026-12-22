@@ -1,10 +1,8 @@
 /**
  * Wire format of `POST /api/hyp/create-payment`. Browser-safe: types only.
- *
- * Fields marked "next" are agreed but not read by the server yet; sending them
- * today is harmless.
  */
 
+import type { ConsentVersion } from "@/config/marketing-consent";
 import type { WholeShekels } from "@/lib/catalog/types";
 
 export type CreatePaymentRequest = {
@@ -21,12 +19,17 @@ export type CreatePaymentRequest = {
     zip?: string;
   };
   /**
-   * Next. The total the buyer was looking at, delivery included. Only compared,
+   * The total the buyer was looking at, delivery included. Only compared,
    * never charged: the server's own amount is the only one sent to Hyp.
    */
   expectedTotal?: WholeShekels;
   /** Random id kept until the order is paid, so that several links count as one attempt. */
   attemptId?: string;
+  /**
+   * The marketing box, never ticked in advance. `version` is `CONSENT_VERSION`,
+   * the wording shown. Absent = no.
+   */
+  marketingConsent?: { accepted: boolean; version: ConsentVersion };
 };
 
 export type CreatePaymentReply = {
@@ -41,9 +44,9 @@ export type CreatePaymentReply = {
 export type CreatePaymentError =
   /** 400 */
   | { error: "invalid_request" | "invalid_items" | "invalid_shipping" | "invalid_customer" }
-  /** Next, 409: reload `GET /api/catalog` and show the new total before paying. */
+  /** 409: reload `GET /api/catalog` and show the new total before paying. */
   | { error: "price_changed"; amount: WholeShekels }
-  /** Next, 409: these machines are off sale. */
+  /** 409: these machines are off sale. */
   | { error: "unavailable"; productIds: string[] }
   /** 502 */
   | { error: "payment_unavailable" };

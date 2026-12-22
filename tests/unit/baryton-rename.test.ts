@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import sitemap from "@/app/sitemap";
+import { baseShop, toPublicCatalog } from "@/lib/catalog/base";
 import { parseStoredCart } from "@/lib/cart-storage";
 import { buildOrderDraft } from "@/lib/payment/order";
 import { getProductBySlug, products } from "@/lib/products";
@@ -12,8 +13,9 @@ describe("Platinium renamed to Baryton", () => {
     const id = getProductBySlug("baryton-shabespresso")!.id;
     const result = buildOrderDraft(
       checkout({ items: [{ id, quantity: 1 }], shipping: { method: "pickup", city: "Jerusalem" } }),
+      toPublicCatalog(baseShop()),
     );
-    if (!result.ok) throw new Error(result.error);
+    if (!result.ok) throw new Error(result.problem.error);
     expect(result.draft.total).toBe(1920);
     expect(result.draft.items[0].product.name).toBe("Baryton Shabespresso");
   });
@@ -28,8 +30,9 @@ describe("Platinium renamed to Baryton", () => {
         items: [{ id: line.product.id, quantity: line.quantity }],
         shipping: { method: "pickup", city: "Jerusalem" },
       }),
+      toPublicCatalog(baseShop()),
     );
-    if (!result.ok) throw new Error(result.error);
+    if (!result.ok) throw new Error(result.problem.error);
     expect(result.draft.total).toBe(3840);
   });
 

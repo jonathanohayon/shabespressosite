@@ -36,11 +36,11 @@
     },
     "coffee": {
       "q": "Quel café puis-je utiliser ?",
-      "a": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Baryton est une machine à levier : écrivez-nous si vous avez une question sur le café à utiliser."
+      "a": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Baryton, machine à levier, utilise du café moulu, mouture espresso."
     },
     "shabbat": {
       "q": "Comment l'utiliser pendant Shabbat ?",
-      "a": "La machine est manuelle et fonctionne sans électricité. L'eau chaude se prépare avant Shabbat. Chaque machine a son certificat : Tsomet pour le Baryton, Badatz Ohel Moshe pour Soprano et Tenor."
+      "a": "La machine est manuelle et fonctionne sans électricité. L'eau chaude se prépare avant Shabbat. Les trois machines sont certifiées par le Badatz Ohel Moshe. Le Baryton a aussi l'approbation de Tsomet, avec trois conditions d'utilisation."
     },
     "permitted": {
       "q": "Tel café ou telle capsule sont-ils permis pendant Shabbat ?",
@@ -66,11 +66,13 @@
   "InfoContact": {
     "metaTitle": "Contact | Shabespresso",
     "title": "Contact",
-    "metaDescription": "Contactez Shabespresso par WhatsApp ou par email.",
+    "metaDescription": "Contactez Shabespresso par WhatsApp, par email ou par téléphone.",
     "intro": "Une question sur une machine ou sur une commande ? Écrivez-nous.",
     "emailTitle": "Email",
     "addressTitle": "Adresse",
-    "address": "Shabespresso by Aromesso, Jérusalem"
+    "address": "Shabespresso by Aromesso, Shir LeShlomo 19, Jérusalem",
+    "phoneTitle": "Téléphone",
+    "socialTitle": "Réseaux sociaux"
   },
   "InfoAbout": {
     "metaTitle": "À propos | Shabespresso",
@@ -78,11 +80,30 @@
     "metaDescription": "Shabespresso by Aromesso propose des machines à espresso manuelles, sans électricité ni batterie.",
     "intro": "Shabespresso by Aromesso, à Jérusalem, propose des machines à espresso manuelles, sans électricité ni batterie.",
     "machinesTitle": "Trois machines",
-    "machines": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Baryton est une machine à levier.",
+    "machines": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Baryton, machine à levier, utilise du café moulu, mouture espresso.",
     "shabbatTitle": "Pour Shabbat",
     "shabbat": "Les machines sont manuelles et fonctionnent sans électricité. L'eau chaude se prépare avant Shabbat. Chaque machine a son propre certificat.",
     "serviceTitle": "Livraison et garantie",
     "service": "Nous livrons en Israël en 5 jours environ, et aussi à l'international. Les machines sont garanties 12 mois.",
     "cta": "Voir les machines"
+  },
+  "InfoCertificates": {
+    "metaTitle": "Certificats des machines | Shabespresso",
+    "title": "Certificats des machines",
+    "metaDescription": "Les certificats du Baryton, de la Soprano et du Tenor, avec leurs conditions.",
+    "intro": "Chaque certificat porte sur la machine elle-même, dans les conditions qu'il indique.",
+    "badatzRead": "Le document, en hébreu, précise la manière d'utiliser la machine pendant Shabbat selon les coutumes. Lisez-le en entier.",
+    "open": "Ouvrir le certificat (PDF, en hébreu)"
+  },
+  "PickupPoint": {
+    "title": "Points de retrait",
+    "metaTitle": "Points de retrait | Shabespresso",
+    "metaDescription": "Où retirer votre commande Shabespresso : adresses et horaires.",
+    "intro": "Le retrait est gratuit. Choisissez votre ville dans le panier.",
+    "address": "Adresse",
+    "hours": "Horaires",
+    "contact": "Contact",
+    "phone": "Téléphone",
+    "instructions": "Consignes"
   }
 }

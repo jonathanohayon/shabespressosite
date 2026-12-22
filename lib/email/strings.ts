@@ -19,7 +19,11 @@ export type EmailStrings = {
   total: string;
   shippingTo: string;
   pickupTitle: string;
+  /** Shown while the shop has written no instructions for the city. */
   pickupNote: string;
+  pickupAddress: string;
+  pickupHours: string;
+  pickupContact: string;
   thanks: string;
   signature: string;
   contact: string;
@@ -45,6 +49,9 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     pickupTitle: "Point de retrait",
     pickupNote:
       "Nous vous contacterons pour fixer l’horaire de retrait à {city}.",
+    pickupAddress: "Adresse",
+    pickupHours: "Horaires",
+    pickupContact: "Contact",
     thanks: "Merci de votre confiance.",
     signature: "L’équipe Shabespresso",
     contact: "Une question ? Répondez simplement à cet email.",
@@ -66,6 +73,9 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     shippingTo: "Shipping address",
     pickupTitle: "Pickup location",
     pickupNote: "We will contact you to schedule pickup at {city}.",
+    pickupAddress: "Address",
+    pickupHours: "Opening hours",
+    pickupContact: "Contact",
     thanks: "Thank you for your trust.",
     signature: "The Shabespresso team",
     contact: "A question? Just reply to this email.",
@@ -87,6 +97,9 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     shippingTo: "כתובת למשלוח",
     pickupTitle: "נקודת איסוף",
     pickupNote: "ניצור איתך קשר לתיאום מועד האיסוף ב{city}.",
+    pickupAddress: "כתובת",
+    pickupHours: "שעות פתיחה",
+    pickupContact: "ליצירת קשר",
     thanks: "תודה על האמון.",
     signature: "צוות Shabespresso",
     contact: "שאלה? פשוט השב/י למייל הזה.",

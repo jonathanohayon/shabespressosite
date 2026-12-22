@@ -4,8 +4,9 @@ import fr from "@/messages/fr.json";
 import he from "@/messages/he.json";
 import { createTranslator } from "next-intl";
 import {
-  checkoutAttemptId, confirmPayment, handoverText, toCheckoutRequest,
+  checkoutAttemptId, confirmPayment, handoverText, readRefusal, toCheckoutRequest,
 } from "@/lib/payment/checkout-client";
+import { baseShop, toPublicCatalog } from "@/lib/catalog/base";
 import { buildOrderDraft } from "@/lib/payment/order";
 import { products } from "@/lib/products";
 import { customer } from "./helpers";
@@ -19,6 +20,8 @@ function memoryStorage(): Storage {
   } as Storage;
 }
 
+const catalog = toPublicCatalog(baseShop());
+
 describe("checkout request", () => {
   const items = [{ product: products[0], quantity: 1 }];
 
@@ -30,14 +33,32 @@ describe("checkout request", () => {
       shipping: { method: "home", country: "FR" },
       customer: { ...customer, zip: "1" },
     });
-    expect(buildOrderDraft(home).ok).toBe(true);
+    expect(buildOrderDraft(home, catalog).ok).toBe(true);
     const pickup = toCheckoutRequest("fr", items, { ...customer, country: "IL" }, { method: "pickup", pickupCity: "Ashdod" });
     expect(pickup?.shipping).toEqual({ method: "pickup", city: "Ashdod" });
-    expect(buildOrderDraft(pickup).ok).toBe(true);
+    expect(buildOrderDraft(pickup, catalog).ok).toBe(true);
   });
 
   it("refuses a pickup for a customer abroad", () => {
     expect(toCheckoutRequest("fr", items, { ...customer, country: "FR" }, { method: "pickup", pickupCity: "Ashdod" })).toBeNull();
+  });
+});
+
+describe("refused payment link", () => {
+  it("tells a new price and an off-sale machine apart from the rest", () => {
+    expect(readRefusal(409, { error: "price_changed", amount: 330 })).toEqual({ kind: "price_changed", amount: 330 });
+    expect(readRefusal(409, { error: "unavailable", productIds: ["a"] })).toEqual({
+      kind: "unavailable",
+      productIds: ["a"],
+    });
+    expect(readRefusal(400, { error: "invalid_shipping" })).toEqual({ kind: "invalid" });
+  });
+
+  it("never invents a price from a reply it cannot read", () => {
+    const closed = { kind: "payment_unavailable" };
+    expect(readRefusal(502, { error: "payment_unavailable" })).toEqual(closed);
+    expect(readRefusal(503, null)).toEqual(closed);
+    expect(readRefusal(409, { error: "price_changed" })).toEqual(closed);
   });
 });
 
@@ -111,7 +132,7 @@ describe("success page decision", () => {
     const full = () => confirmPayment(query);
     answer(() => Response.json({ ok: true, pickupCity: "Ashdod" }));
     expect(await full()).toEqual({ screen: "confirmed", pickupCity: "Ashdod" });
-    for (const pickupCity of [null, "Nowhere"]) {
+    for (const pickupCity of [null, 7]) {
       answer(() => Response.json({ ok: true, pickupCity }));
       expect((await full()).pickupCity).toBeUndefined();
     }
@@ -127,13 +148,13 @@ describe("success page decision", () => {
   });
 
   it.each([
-    ["fr", fr, "Retrait sur place à Jérusalem", /^Livraison/],
-    ["en", en, "Pickup in Jerusalem", /^Delivery/],
-    ["he", he, "איסוף עצמי בירושלים", /^משלוח/],
-  ] as const)("says pickup or delivery, as ordered (%s)", (locale, messages, pickup, delivery) => {
+    ["fr", fr, "Jérusalem", "Retrait sur place à Jérusalem", /^Livraison/],
+    ["en", en, "Jerusalem", "Pickup in Jerusalem", /^Delivery/],
+    ["he", he, "ירושלים", "איסוף עצמי בירושלים", /^משלוח/],
+  ] as const)("says pickup or delivery, as ordered (%s)", (locale, messages, city, pickup, delivery) => {
     const t = createTranslator({ locale, messages, namespace: "Success" });
-    expect(handoverText(t, locale, "Jerusalem")).toBe(pickup);
-    expect(handoverText(t, locale)).toMatch(delivery);
+    expect(handoverText(t, city)).toBe(pickup);
+    expect(handoverText(t)).toMatch(delivery);
   });
 
   it("has every text in the three languages", () => {

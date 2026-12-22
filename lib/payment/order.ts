@@ -1,14 +1,16 @@
 /**
  * Turns an untrusted checkout request into a server-priced order.
- * Pure: no network, no environment. Prices come from the catalogue and shipping
- * from `config/shipping.ts`; any price, cost or total in the request is never read.
+ * Pure: no network, no environment. Prices, fees and cities come from the
+ * catalogue. A price in the request is never read; the total the buyer saw is
+ * only compared.
  */
 
 import { LOCALES, type Locale } from "@/config/locales";
-import { PICKUP_CITIES, PICKUP_COST, homeDeliveryCost } from "@/config/shipping";
+import { PICKUP_COST } from "@/config/shipping";
+import type { PublicCatalog } from "@/lib/catalog/types";
 import { findCountry } from "@/lib/countries";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
-import { products } from "@/lib/products";
+import type { CreatePaymentError } from "./checkout-contract";
 
 export type OrderDraft = {
   locale: Locale;
@@ -22,15 +24,9 @@ export type OrderDraft = {
 
 export type Order = OrderDraft & { id: string };
 
-export type CheckoutError =
-  | "invalid_request"
-  | "invalid_items"
-  | "invalid_shipping"
-  | "invalid_customer";
-
 export type DraftResult =
   | { ok: true; draft: OrderDraft }
-  | { ok: false; error: CheckoutError };
+  | { ok: false; problem: Exclude<CreatePaymentError, { error: "payment_unavailable" }> };
 
 export const MAX_QUANTITY = 99;
 
@@ -54,7 +50,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function parseItems(input: unknown): CartLine[] | null {
+function parseItems(input: unknown, products: PublicCatalog["products"]): CartLine[] | null {
   if (!Array.isArray(input) || input.length === 0 || input.length > products.length) {
     return null;
   }
@@ -79,10 +75,11 @@ function parseItems(input: unknown): CartLine[] | null {
 /** Country lives in the shipping choice only; pickup exists in Israel only. */
 function parseShipping(
   input: unknown,
+  { delivery, pickupPoints }: PublicCatalog,
 ): { shipping: ShippingChoice; country: string } | null {
   if (!isRecord(input)) return null;
   if (input.method === "pickup") {
-    const city = PICKUP_CITIES.find((c) => c === input.city);
+    const city = pickupPoints.find((p) => p.id === input.city)?.id;
     if (!city) return null;
     return {
       shipping: { method: "pickup", pickupCity: city, cost: PICKUP_COST },
@@ -94,7 +91,7 @@ function parseShipping(
     const country = findCountry(input.country);
     if (!country) return null;
     return {
-      shipping: { method: "home", cost: homeDeliveryCost(country.code === "IL") },
+      shipping: { method: "home", cost: country.code === "IL" ? delivery.israel : delivery.international },
       country: country.code,
     };
   }
@@ -135,19 +132,27 @@ function parseCustomer(input: unknown, country: string): Customer | null {
   };
 }
 
-export function buildOrderDraft(input: unknown): DraftResult {
-  if (!isRecord(input)) return { ok: false, error: "invalid_request" };
+export function buildOrderDraft(input: unknown, catalog: PublicCatalog): DraftResult {
+  if (!isRecord(input)) return { ok: false, problem: { error: "invalid_request" } };
   const locale = LOCALES.find((l) => l === input.locale);
-  if (!locale) return { ok: false, error: "invalid_request" };
+  if (!locale) return { ok: false, problem: { error: "invalid_request" } };
+  const { expectedTotal } = input;
+  if (expectedTotal !== undefined && typeof expectedTotal !== "number") {
+    return { ok: false, problem: { error: "invalid_request" } };
+  }
 
-  const items = parseItems(input.items);
-  if (!items) return { ok: false, error: "invalid_items" };
+  const items = parseItems(input.items, catalog.products);
+  if (!items) return { ok: false, problem: { error: "invalid_items" } };
 
-  const delivery = parseShipping(input.shipping);
-  if (!delivery) return { ok: false, error: "invalid_shipping" };
+  const delivery = parseShipping(input.shipping, catalog);
+  if (!delivery) return { ok: false, problem: { error: "invalid_shipping" } };
 
   const customer = parseCustomer(input.customer, delivery.country);
-  if (!customer) return { ok: false, error: "invalid_customer" };
+  if (!customer) return { ok: false, problem: { error: "invalid_customer" } };
+
+  const offSale = catalog.products.filter((p) => !p.available).map((p) => p.id);
+  const productIds = items.map(({ product }) => product.id).filter((id) => offSale.includes(id));
+  if (productIds.length) return { ok: false, problem: { error: "unavailable", productIds } };
 
   // Summed in agorot so that a future non-integer price cannot drift.
   const subtotal = items.reduce(
@@ -155,6 +160,9 @@ export function buildOrderDraft(input: unknown): DraftResult {
     0,
   );
   const total = subtotal + toAgorot(delivery.shipping.cost);
+  if (expectedTotal !== undefined && toAgorot(expectedTotal) !== total) {
+    return { ok: false, problem: { error: "price_changed", amount: total / 100 } };
+  }
   return {
     ok: true,
     draft: {

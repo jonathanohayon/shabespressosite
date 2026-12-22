@@ -60,8 +60,11 @@ function cartReducer(state: CartState, action: CartAction): CartState {
   }
 }
 
+/** `available`: false once the shop has taken the machine off sale. */
+export type CartLine = CartItem & { available: boolean };
+
 type CartContextType = {
-  items: CartItem[];
+  items: CartLine[];
   totalItems: number;
   totalPrice: number;
   /** false tant que le panier n'a pas été relu depuis le navigateur */
@@ -104,6 +107,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return {
           product: today ? { ...product, price: today.price, originalPrice: today.originalPrice } : product,
           quantity,
+          available: today?.available ?? true,
         };
       }),
     [state.items, products],

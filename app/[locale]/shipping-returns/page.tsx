@@ -3,6 +3,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { pageMetadata } from "@/lib/seo";
 import { ContactLinks } from "@/components/info/ContactLinks";
 import { InfoPage, InfoSection } from "@/components/info/InfoPage";
+import { PickupLink } from "@/components/pickup/PickupList";
 import { deliveryFacts } from "@/components/info/deliveryFacts";
 
 type Props = { params: Promise<{ locale: string }> };
@@ -24,6 +25,7 @@ export default async function ShippingReturnsPage({ params }: Props) {
       {hasPickup && (
         <InfoSection title={t("pickupTitle")}>
           <p>{t("pickup", facts)}</p>
+          <PickupLink className="inline-flex min-h-11 items-center text-copper underline underline-offset-4" />
         </InfoSection>
       )}
       <InfoSection title={t("homeTitle")}>

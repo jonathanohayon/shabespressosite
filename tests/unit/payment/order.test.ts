@@ -1,19 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { HOME_DELIVERY_COST_IL, HOME_DELIVERY_COST_INTL, PICKUP_CITIES } from "@/config/shipping";
+import { NO_PICKUP_DETAILS, baseShop, toPublicCatalog } from "@/lib/catalog/base";
+import { NO_OVERRIDE } from "@/lib/catalog/pricing";
 import { buildOrderDraft } from "@/lib/payment/order";
 import { products } from "@/lib/products";
 import { checkout, customer } from "./helpers";
 
 const [a, b] = products;
+const catalog = toPublicCatalog(baseShop());
 
 function draft(over: Record<string, unknown> = {}) {
-  const result = buildOrderDraft(checkout(over));
-  if (!result.ok) throw new Error(result.error);
+  const result = buildOrderDraft(checkout(over), catalog);
+  if (!result.ok) throw new Error(result.problem.error);
   return result.draft;
 }
 const errorOf = (input: unknown) => {
-  const result = buildOrderDraft(input);
-  return result.ok ? "accepted" : result.error;
+  const result = buildOrderDraft(input, catalog);
+  return result.ok ? "accepted" : result.problem.error;
 };
 
 describe("server pricing", () => {
@@ -46,12 +49,46 @@ describe("server pricing", () => {
       subtotal: 0.01,
       shippingCost: 0,
     };
-    expect(buildOrderDraft(tampered)).toEqual(buildOrderDraft(checkout()));
+    expect(buildOrderDraft(tampered, catalog)).toEqual(buildOrderDraft(checkout(), catalog));
   });
 
   it("trims customer fields and drops unknown ones", () => {
     const d = draft({ customer: { ...customer, firstName: "  Dana ", admin: true, country: "FR" } });
     expect(d.customer).toEqual({ ...customer, country: "IL" });
+  });
+});
+
+describe("what the admin changed", () => {
+  const NOW = new Date("2026-12-22T12:00:00Z");
+  const shop = baseShop();
+  shop.settings.delivery = { israel: 40, international: 90 };
+  shop.settings.pickupPoints[0].active = false;
+  shop.settings.pickupPoints.push({ id: "Haifa", name: { fr: "Haïfa", en: "Haifa", he: "חיפה" }, active: true, ...NO_PICKUP_DETAILS });
+  shop.overrides.set(a.id, { price: 300, sale: { price: 250, startsOn: null, endsOn: "2026-12-22" }, available: true });
+  shop.overrides.set(b.id, { ...NO_OVERRIDE, available: false });
+  const ask = (over: Record<string, unknown>, at = NOW) => buildOrderDraft(checkout(over), toPublicCatalog(shop, at));
+
+  it("charges the sale until its last day, then the new price, with the new fee", () => {
+    expect(ask({})).toMatchObject({ ok: true, draft: { subtotal: 500, total: 540 } });
+    expect(ask({}, new Date("2026-12-22T22:00:00Z"))).toMatchObject({ ok: true, draft: { subtotal: 600, total: 640 } });
+  });
+
+  it("offers active cities only", () => {
+    expect(ask({ shipping: { method: "pickup", city: "Haifa" } })).toMatchObject({ ok: true });
+    expect(ask({ shipping: { method: "pickup", city: PICKUP_CITIES[0] } })).toEqual({ ok: false, problem: { error: "invalid_shipping" } });
+  });
+
+  it("refuses a machine that is off sale, by name", () => {
+    const items = [{ id: a.id, quantity: 1 }, { id: b.id, quantity: 1 }];
+    expect(ask({ items })).toEqual({ ok: false, problem: { error: "unavailable", productIds: [b.id] } });
+  });
+
+  it("compares the total the buyer saw and never charges it", () => {
+    expect(ask({ expectedTotal: 540 })).toMatchObject({ ok: true, draft: { total: 540 } });
+    for (const expectedTotal of [1, 539, 640, 540.01, NaN]) {
+      expect(ask({ expectedTotal })).toEqual({ ok: false, problem: { error: "price_changed", amount: 540 } });
+    }
+    expect(ask({ expectedTotal: "540" })).toEqual({ ok: false, problem: { error: "invalid_request" } });
   });
 });
 

@@ -40,6 +40,8 @@
     "missing": "To continue, check: {fields}.",
     "missingCity": "Choose a pickup city to continue.",
     "missingMethod": "Choose a delivery method to continue.",
-    "pickupCity": "Pickup city"
+    "pickupCity": "Pickup city",
+    "offSaleLine": "Back soon. Remove this machine to continue.",
+    "offSaleBlock": "To continue, remove the machines that are off sale from your cart."
   }
 }

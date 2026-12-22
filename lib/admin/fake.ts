@@ -9,22 +9,21 @@ import {
   PICKUP_CITIES,
 } from "@/config/shipping";
 import { LOCALES } from "@/config/locales";
-import { pickupCityLabel } from "@/lib/cities";
-import { addDays, shopDate } from "@/lib/catalog/dates";
-import { MAX_PRICE, overrideErrors, toSellable } from "@/lib/catalog/pricing";
+import { shopDate } from "@/lib/catalog/dates";
+import { baseShop } from "@/lib/catalog/base";
+import { overrideErrors } from "@/lib/catalog/pricing";
 import { seedOverride } from "@/lib/catalog/seed";
 import type { ProductOverride } from "@/lib/catalog/types";
 import { products } from "@/lib/products";
 import { previousDays, resolveRange, type Days } from "./range";
+import { changes, settingsErrors, toAdminProduct } from "./rules";
+import { computeStats } from "./stats";
 import type {
   AdminProduct,
   AdminService,
   AuditEntry,
-  Breakdown,
   OrderDetail,
   OrderSummary,
-  SettingsSaveError,
-  ShopSettings,
   Stats,
 } from "./types";
 
@@ -49,6 +48,7 @@ function sampleOrders(now: Date): OrderDetail[] {
       status,
       createdAt,
       paidAt: paid ? createdAt : null,
+      cancelledAt: i === 6 ? createdAt : null,
       customerName: `Test Buyer ${i + 1}`,
       total: subtotal + shippingCost,
       method: pickup ? "pickup" : "home",
@@ -74,133 +74,38 @@ function sampleOrders(now: Date): OrderDetail[] {
 }
 
 function toSummary(order: OrderDetail): OrderSummary {
-  const { id, status, createdAt, paidAt, customerName, total, method, country, locale, invoice, email } = order;
-  return { id, status, createdAt, paidAt, customerName, total, method, country, locale, invoice, email };
+  const { id, status, createdAt, paidAt, cancelledAt, customerName, total, method, country, locale, invoice, email } = order;
+  return { id, status, createdAt, paidAt, cancelledAt, customerName, total, method, country, locale, invoice, email };
 }
 
-function breakdown(orders: OrderDetail[], key: (order: OrderDetail) => string): Breakdown[] {
-  const rows = new Map<string, Breakdown>();
-  for (const order of orders) {
-    const row = rows.get(key(order)) ?? { key: key(order), revenue: 0, orders: 0 };
-    row.revenue += order.total;
-    row.orders += 1;
-    rows.set(row.key, row);
-  }
-  return [...rows.values()].sort((a, b) => b.revenue - a.revenue);
-}
-
-function computeStats(all: OrderDetail[], { from, to }: Days): Stats {
-  const within = (at: string | null) => {
-    if (!at) return false;
-    const day = shopDate(new Date(at));
-    return day >= from && day <= to;
-  };
-  const paid = all.filter((o) => o.status === "paid" && within(o.paidAt));
-  const started = all.filter((o) => within(o.createdAt));
+/** Every made-up order is an attempt of its own. */
+function statsOf(all: OrderDetail[], days: Days): Stats {
+  const dayOf = (at: string) => shopDate(new Date(at));
+  const started = all.map((o) => ({ ...o, day: dayOf(o.createdAt) }))
+    .filter(({ day }) => day >= days.from && day <= days.to);
   const count = (status: string) => started.filter((o) => o.status === status).length;
-  const revenue = paid.reduce((sum, o) => sum + o.total, 0);
-
-  const perDay: Stats["perDay"] = [];
-  for (let date = from; date <= to; date = addDays(date, 1)) {
-    const day = paid.filter((o) => shopDate(new Date(o.paidAt!)) === date);
-    perDay.push({ date, revenue: day.reduce((s, o) => s + o.total, 0), orders: day.length });
-  }
-
-  const byProduct = products
-    .map(({ id, name }) => {
-      const lines = paid.flatMap((o) => o.items).filter((line) => line.productId === id);
-      return {
-        productId: id,
-        name,
-        revenue: lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0),
-        quantity: lines.reduce((s, l) => s + l.quantity, 0),
-      };
-    })
-    .filter((row) => row.quantity > 0)
-    .sort((a, b) => b.revenue - a.revenue);
-
-  return {
-    from,
-    to,
-    revenue,
-    deliveryRevenue: paid.reduce((sum, o) => sum + o.shippingCost, 0),
-    paidOrders: paid.length,
-    averageBasket: paid.length ? Math.round(revenue / paid.length) : null,
-    perDay,
-    byProduct,
-    byMethod: breakdown(paid, (o) => o.method),
-    byLocale: breakdown(paid, (o) => o.locale),
-    byCountry: breakdown(paid, (o) => o.country),
-    funnel: {
-      attempts: started.length,
-      paid: count("paid"),
-      failed: count("failed"),
-      notConfirmed: count("created"),
-      conversion: started.length ? count("paid") / started.length : null,
-    },
-  };
-}
-
-function settingsErrors({ delivery, pickupPoints, orderCopyEmail, banner }: ShopSettings) {
-  const errors: SettingsSaveError[] = [];
-  const isFee = (fee: number) => Number.isInteger(fee) && fee >= 0 && fee <= MAX_PRICE;
-  const complete = (text: ShopSettings["banner"]["text"]) => LOCALES.every((l) => text[l].trim());
-  if (!isFee(delivery.israel) || !isFee(delivery.international)) errors.push("invalid_delivery_fee");
-  const ids = new Set(pickupPoints.map((p) => p.id));
-  if (ids.size !== pickupPoints.length || !pickupPoints.every((p) => p.id && complete(p.name))) {
-    errors.push("invalid_pickup_point");
-  }
-  if (orderCopyEmail !== null && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(orderCopyEmail)) {
-    errors.push("invalid_order_copy_email");
-  }
-  if (banner.enabled && !complete(banner.text)) errors.push("invalid_banner");
-  return errors;
+  return computeStats(
+    all.flatMap((o) => (o.paidAt && !o.cancelledAt ? [{ ...o, day: dayOf(o.paidAt) }] : [])),
+    { paid: count("paid"), failed: count("failed"), notConfirmed: count("created") },
+    days,
+  );
 }
 
 export function createFakeAdminService(clock: () => Date = () => new Date()): AdminService {
   const orders = sampleOrders(clock());
   const overrides = new Map<string, ProductOverride>();
   const audit: AuditEntry[] = [];
-  let settings: ShopSettings = {
-    delivery: { israel: HOME_DELIVERY_COST_IL, international: HOME_DELIVERY_COST_INTL },
-    pickupPoints: PICKUP_CITIES.map((id) => ({
-      id,
-      name: {
-        fr: pickupCityLabel(id, "fr"),
-        en: pickupCityLabel(id, "en"),
-        he: pickupCityLabel(id, "he"),
-      },
-      active: true,
-    })),
-    orderCopyEmail: "shop@example.test",
-    banner: { enabled: false, text: { fr: "", en: "", he: "" } },
-  };
+  let { settings } = baseShop("shop@example.test");
 
   function record<T extends object>(subject: string, before: T, after: T) {
-    for (const field of Object.keys(after) as (keyof T & string)[]) {
-      if (JSON.stringify(before[field]) === JSON.stringify(after[field])) continue;
-      audit.unshift({
-        at: clock().toISOString(),
-        subject,
-        field,
-        oldValue: before[field],
-        newValue: after[field],
-      });
-    }
+    const at = clock().toISOString();
+    for (const change of changes(before, after)) audit.unshift({ at, subject, ...change });
   }
 
   function adminProduct(id: string): AdminProduct | null {
     const base = products.find((p) => p.id === id);
     if (!base) return null;
-    const override = overrides.get(id) ?? seedOverride(id);
-    const { price, regularPrice, originalPrice, sale, available } = toSellable(base, override, clock());
-    return {
-      id,
-      name: base.name,
-      basePrice: base.price,
-      override: structuredClone(override),
-      current: { price, regularPrice, originalPrice, sale, available },
-    };
+    return toAdminProduct(base, structuredClone(overrides.get(id) ?? seedOverride(id)), clock());
   }
 
   return {
@@ -220,7 +125,7 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       return structuredClone(settings);
     },
     async saveSettings(next) {
-      const errors = settingsErrors(next);
+      const errors = settingsErrors(next, settings);
       if (errors.length) return { ok: false, errors };
       record("settings", settings, next);
       settings = structuredClone(next);
@@ -228,7 +133,7 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
     },
     async listOrders({ status, needsAttention, cursor } = {}) {
       const open = (o: OrderDetail) =>
-        [o.invoice, o.email].some((s) => s === "failed" || s === "unknown");
+        !o.cancelledAt && [o.invoice, o.email].some((s) => s === "failed" || s === "unknown");
       const found = orders.filter(
         (o) => (!status || o.status === status) && (!needsAttention || open(o)),
       );
@@ -245,6 +150,7 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       const order = orders.find((o) => o.id === orderId);
       if (!order) return { ok: false, error: "not_found" };
       if (order.status !== "paid") return { ok: false, error: "not_paid" };
+      if (order.cancelledAt) return { ok: false, error: "not_retryable" };
       if (order[what] === "unknown" && confirmedNotSent !== true) {
         return { ok: false, error: "confirmation_required" };
       }
@@ -254,14 +160,24 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       order[what] = "sent";
       return { ok: true, status: "sent" };
     },
+    async setCancelled(orderId, cancelled) {
+      const order = orders.find((o) => o.id === orderId);
+      if (!order) return { ok: false, error: "not_found" };
+      if (order.status !== "paid") return { ok: false, error: "not_paid" };
+      if ((order.cancelledAt !== null) !== cancelled) {
+        record(`order:${orderId}`, { cancelled: !cancelled }, { cancelled });
+        order.cancelledAt = cancelled ? clock().toISOString() : null;
+      }
+      return { ok: true, cancelledAt: order.cancelledAt };
+    },
     async getStats(range) {
       const days = resolveRange(range, clock());
       return days
-        ? { current: computeStats(orders, days), previous: computeStats(orders, previousDays(days)) }
+        ? { current: statsOf(orders, days), previous: statsOf(orders, previousDays(days)) }
         : null;
     },
-    async listAudit() {
-      return structuredClone(audit.slice(0, 100));
+    async listAudit(subject) {
+      return structuredClone(audit.filter((e) => !subject || e.subject === subject).slice(0, 100));
     },
   };
 }

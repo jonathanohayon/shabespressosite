@@ -2,8 +2,11 @@
 
 import { Link } from "@/lib/navigation";
 import { useEffect, useRef, useState } from "react";
+import PickupDetails from "@/components/pickup/PickupDetails";
 import { useCart } from "@/context/CartContext";
-import { useLocale, useTranslations } from "next-intl";
+import { useCatalog } from "@/context/CatalogContext";
+import { pointNamed } from "@/lib/pickup";
+import { useTranslations } from "next-intl";
 import {
   confirmPayment,
   handoverText,
@@ -12,8 +15,8 @@ import {
 
 export default function SuccessPage() {
   const { clearCart } = useCart();
+  const { pickupPoints } = useCatalog();
   const t = useTranslations("Success");
-  const locale = useLocale();
   const [result, setResult] = useState<Confirmation | null>(null);
   const screen = result?.screen ?? null;
   const started = useRef(false);
@@ -57,7 +60,7 @@ export default function SuccessPage() {
         // The usual text promises a confirmation e-mail, so it is not shown with
         // the notice that something could not be sent.
         desc: screen === "confirmed" ? t("desc") : t("followUp"),
-        hint: handoverText(t, locale, result?.pickupCity),
+        hint: handoverText(t, result?.pickupCity),
         href: "/",
         link: t("back"),
       }
@@ -96,6 +99,12 @@ export default function SuccessPage() {
       </h1>
       <p className="text-[#7a5c45] mb-2">{view.desc}</p>
       <p className="text-[#9a7255] text-sm mb-10">{view.hint}</p>
+      {confirmed && (
+        <PickupDetails
+          point={pointNamed(pickupPoints, result?.pickupCity)}
+          className="mx-auto mb-10 max-w-md rounded-xl border border-line bg-surface p-6"
+        />
+      )}
       <Link
         href={view.href}
         className="btn-gold inline-block px-10 py-4 rounded-full text-sm tracking-widest uppercase"

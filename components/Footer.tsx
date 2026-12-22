@@ -1,7 +1,8 @@
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
+import { PickupLink } from "@/components/pickup/PickupList";
 import { Link } from "@/lib/navigation";
-import { CONTACT_EMAIL, WHATSAPP_URL } from "@/components/info/contact";
+import { CONTACT_EMAIL, PHONE, SOCIAL_LINKS, WHATSAPP_URL } from "@/components/info/contact";
 
 const linkClass = "inline-flex min-h-11 items-center text-muted transition-colors hover:text-copper md:min-h-9";
 
@@ -18,6 +19,7 @@ export default async function Footer() {
     { href: "/shipping-returns", label: t("shippingReturns") },
     { href: "/shipping-returns#cancel", label: t("cancelOrder") },
     { href: "/faq", label: tNav("faq") },
+    { href: "/certificates", label: t("certificates") },
     { href: "/contact", label: tNav("contact") },
     { href: "/about", label: t("about") },
   ];
@@ -37,6 +39,7 @@ export default async function Footer() {
               {links.map(({ href, label }) => (
                 <li key={href}><Link href={href} className={linkClass}>{label}</Link></li>
               ))}
+              {links === info && <li className="empty:hidden"><PickupLink className={linkClass} /></li>}
             </ul>
           </nav>
         ))}
@@ -47,6 +50,12 @@ export default async function Footer() {
             <span className="py-2">{t("address")}</span>
             <a href={`mailto:${CONTACT_EMAIL}`} className={linkClass}><bdi>{CONTACT_EMAIL}</bdi></a>
             <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>WhatsApp</a>
+            <a href={PHONE.href} className={linkClass}><bdi dir="ltr">{PHONE.display}</bdi></a>
+            <span className="flex gap-5">
+              {SOCIAL_LINKS.map(({ name, href }) => (
+                <a key={name} href={href} target="_blank" rel="noopener noreferrer" className={linkClass}>{name}</a>
+              ))}
+            </span>
           </address>
         </div>
       </div>

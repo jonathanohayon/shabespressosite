@@ -12,6 +12,10 @@
     "retry": "Réessayer",
     "instalments": "ou {count} paiements de {amount}",
     "card": "Carte bancaire",
-    "toPay": "Total à payer"
+    "toPay": "Total à payer",
+    "priceChanged": "Le prix a changé pendant votre commande. Nouveau total à payer :",
+    "acceptTotal": "Continuer avec ce total",
+    "offSale": "{count, plural, one {{names} n’est plus en vente pour le moment. Rien n’a été débité.} other {{names} ne sont plus en vente pour le moment. Rien n’a été débité.}}",
+    "editCart": "Modifier le panier"
   }
 }

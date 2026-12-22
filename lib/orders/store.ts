@@ -2,10 +2,11 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
-import type { DeliveryStatus, OrderStatus, RetryResult } from "@/lib/admin/types";
+import type { CancelResult, DeliveryStatus, OrderStatus, RetryResult } from "@/lib/admin/types";
 import type { Locale } from "@/config/locales";
 import { query, transaction } from "@/lib/db";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
+import type { Consent } from "@/lib/payment/consent";
 import { toAgorot, type Order } from "@/lib/payment/order";
 import type { SendOutcome } from "./types";
 
@@ -23,11 +24,12 @@ export type StoredOrder = Omit<Order, "customer"> & {
   status: OrderStatus;
   createdAt: Date;
   paidAt: Date | null;
+  cancelledAt: Date | null;
   invoice: DeliveryStatus;
   email: DeliveryStatus;
 };
 
-type Row = {
+export type OrderRow = {
   id: string;
   status: OrderStatus;
   locale: Locale;
@@ -41,6 +43,7 @@ type Row = {
   customer: Customer | null;
   created_at: Date;
   paid_at: Date | null;
+  cancelled_at: Date | null;
   invoice: DeliveryStatus;
   email: DeliveryStatus;
 };
@@ -53,11 +56,11 @@ const current = (what: "invoice" | "email") =>
   `CASE WHEN ${what} = 'pending' AND ${what}_at < now() - interval '5 minutes'
         THEN 'unknown' ELSE ${what} END`;
 
-const COLUMNS = `id, status, locale, method, pickup_city, country, items, subtotal_agorot,
-  shipping_agorot, total_agorot, customer, created_at, paid_at,
+export const ORDER_COLUMNS = `id, status, locale, method, pickup_city, country, items, subtotal_agorot,
+  shipping_agorot, total_agorot, customer, created_at, paid_at, cancelled_at,
   ${current("invoice")} AS invoice, ${current("email")} AS email`;
 
-function toOrder(row: Row): StoredOrder & { country: string } {
+export function toOrder(row: OrderRow): StoredOrder & { country: string } {
   const cost = row.shipping_agorot / 100;
   const shipping: ShippingChoice =
     row.method === "pickup"
@@ -75,17 +78,23 @@ function toOrder(row: Row): StoredOrder & { country: string } {
     customer: row.customer,
     createdAt: row.created_at,
     paidAt: row.paid_at,
+    cancelledAt: row.cancelled_at,
     invoice: row.invoice,
     email: row.email,
   };
 }
 
-export async function createOrder(order: Order, attemptId: string | null): Promise<void> {
+export async function createOrder(
+  order: Order,
+  attemptId: string | null,
+  consent: Consent,
+): Promise<void> {
   const { shipping } = order;
   await query(
     `INSERT INTO orders (id, attempt_id, locale, method, pickup_city, country, items,
-                         subtotal_agorot, shipping_agorot, total_agorot, customer)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+                         subtotal_agorot, shipping_agorot, total_agorot, customer,
+                         marketing_accepted, marketing_version)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
     [
       order.id,
       attemptId ?? order.id,
@@ -98,12 +107,14 @@ export async function createOrder(order: Order, attemptId: string | null): Promi
       toAgorot(shipping.cost),
       toAgorot(order.total),
       JSON.stringify(order.customer),
+      consent.accepted,
+      consent.version,
     ],
   );
 }
 
 export async function findOrder(id: string) {
-  const [row] = await query<Row>(`SELECT ${COLUMNS} FROM orders WHERE id = $1`, [id]);
+  const [row] = await query<OrderRow>(`SELECT ${ORDER_COLUMNS} FROM orders WHERE id = $1`, [id]);
   return row ? toOrder(row) : null;
 }
 
@@ -149,15 +160,15 @@ export async function claimRetry(
   confirmedNotSent: boolean,
 ): Promise<{ ok: true; order: Order } | Extract<RetryResult, { ok: false }>> {
   return transaction(async (client) => {
-    const { rows } = await client.query<Row>(
-      `SELECT ${COLUMNS} FROM orders WHERE id = $1 FOR UPDATE`,
+    const { rows } = await client.query<OrderRow>(
+      `SELECT ${ORDER_COLUMNS} FROM orders WHERE id = $1 FOR UPDATE`,
       [id],
     );
     if (!rows[0]) return { ok: false, error: "not_found" };
     const { customer, ...order } = toOrder(rows[0]);
     if (order.status !== "paid") return { ok: false, error: "not_paid" };
     const status = order[what];
-    if (!customer || (status !== "failed" && status !== "unknown")) {
+    if (!customer || order.cancelledAt || (status !== "failed" && status !== "unknown")) {
       return { ok: false, error: "not_retryable" };
     }
     if (status === "unknown" && !confirmedNotSent) {
@@ -175,11 +186,12 @@ export async function listOrders(filter: {
   after?: string;
   limit: number;
 }) {
-  const rows = await query<Row>(
-    `SELECT ${COLUMNS} FROM orders
+  const rows = await query<OrderRow>(
+    `SELECT ${ORDER_COLUMNS} FROM orders
       WHERE ($1::text IS NULL OR status = $1)
-        AND (NOT $2 OR (${current("invoice")}) IN ('failed', 'unknown')
-                    OR (${current("email")}) IN ('failed', 'unknown'))
+        AND (NOT $2 OR (cancelled_at IS NULL
+                         AND ((${current("invoice")}) IN ('failed', 'unknown')
+                           OR (${current("email")}) IN ('failed', 'unknown'))))
         AND ($3::text IS NULL
              OR (created_at, id) < (SELECT created_at, id FROM orders WHERE id = $3))
       ORDER BY created_at DESC, id DESC
@@ -197,4 +209,32 @@ export async function forgetUnpaidCustomers(): Promise<number> {
       RETURNING id`,
   );
   return rows.length;
+}
+
+/** Marks a paid order as cancelled, or undoes it, with its line in the history. Contacts nobody. */
+export async function setCancelled(
+  id: string,
+  cancelled: boolean,
+): Promise<{ ok: true; cancelledAt: Date | null } | Extract<CancelResult, { ok: false }>> {
+  return transaction(async (client) => {
+    const { rows } = await client.query<Pick<OrderRow, "status" | "cancelled_at">>(
+      "SELECT status, cancelled_at FROM orders WHERE id = $1 FOR UPDATE",
+      [id],
+    );
+    if (!rows[0]) return { ok: false, error: "not_found" };
+    const { status, cancelled_at: before } = rows[0];
+    if (status !== "paid") return { ok: false, error: "not_paid" };
+    if ((before !== null) === cancelled) return { ok: true, cancelledAt: before };
+
+    const { rows: saved } = await client.query<Pick<OrderRow, "cancelled_at">>(
+      "UPDATE orders SET cancelled_at = CASE WHEN $2 THEN now() END WHERE id = $1 RETURNING cancelled_at",
+      [id, cancelled],
+    );
+    await client.query(
+      `INSERT INTO shop_history (subject, field, old_value, new_value)
+       VALUES ($1, 'cancelled', to_jsonb(NOT $2::boolean), to_jsonb($2::boolean))`,
+      [`order:${id}`, cancelled],
+    );
+    return { ok: true, cancelledAt: saved[0].cancelled_at };
+  });
 }

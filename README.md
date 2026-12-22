@@ -13,9 +13,16 @@ Hyp's payment page inside the cart.
 - Payment: Hyp Pay (formerly YaadPay). Invoices: Yeshinvoice. Order e-mails: Resend.
 - Database: Postgres, plain SQL through `pg`. Migrations are in
   `lib/db/migrations.ts` and run by themselves at start.
+- Prices, sales, delivery fees, pickup cities and banner: the values in the code,
+  until the admin saves others (`lib/catalog`). With the database down, pages show
+  the values in the code and checkout is closed.
 - Orders: `lib/orders`. An order is recorded before its payment link is given, and
-  confirmed only by `lib/orders/confirm.ts`. The name, e-mail, phone and address
-  of an unpaid order are deleted after 30 days.
+  confirmed only by `lib/orders/confirm.ts`.
+- A buyer who pays but never comes back to the site leaves an unconfirmed order.
+  `lib/orders/unconfirmed.ts` e-mails the shop a list of them, once a day at most.
+- Two e-mails can follow a purchase: how to use the machine (day 7) and a request for
+  an opinion (day 21). Each is off until switched on in the admin settings; days are in
+  `config/follow-ups.ts`, texts in `lib/email/follow-up-strings.ts`.
 
 ## Run it locally
 
@@ -47,7 +54,8 @@ NEXT_PUBLIC_BASE_URL=http://localhost:3000 npx next build
 | `YESHINVOICE_SECRET_KEY`, `YESHINVOICE_USER_KEY` | Tax invoice | Payment works, no invoice is issued |
 | `RESEND_API_KEY` | Order e-mails | Payment works, no e-mail is sent |
 | `EMAIL_FROM` | Sender of the e-mails | Falls back to Resend's test sender |
-| `ORDER_COPY_EMAIL` | The shop's copy of each order | The shop gets no copy |
+| `ORDER_COPY_EMAIL` | The shop's copy of each order, until an address is saved in the admin settings | The shop gets no copy, and no list of unconfirmed orders |
+| `DELETE_UNPAID_CUSTOMERS` | `on` deletes the customer details of unpaid orders after 30 days | Nothing is deleted. Keep it off while a paid order can look unpaid |
 | `NEXT_PUBLIC_BASE_URL` | Return links after payment, SEO links | Falls back to Railway's own domain |
 | `EMAIL_ASSETS_BASE_URL` | Logo in e-mails | Falls back to the site address |
 | `DATABASE_URL` | Checkout and admin | No payment link is given, admin sign-in is refused; the pages work |
@@ -65,7 +73,8 @@ NEXT_PUBLIC_BASE_URL=http://localhost:3000 npx next build
 3. Set both, with `ADMIN_EMAIL`, on the server.
 
 Signing out, or changing any of the three, ends every open session. Sign-in allows 5 tries per address
-every 15 minutes. `ADMIN_FAKE=1 npm run dev` opens the admin locally with made-up
+every 15 minutes. The address comes from `X-Real-IP`, which Railway always overwrites; check that
+again if the domain ever goes behind Cloudflare's proxy. `ADMIN_FAKE=1 npm run dev` opens the admin locally with made-up
 data, and does nothing in production.
 
 `GET /api/health` answers `{"ok":true,"db":"up"}`, or `"down"`.
