@@ -62,3 +62,16 @@ describe("ASSET_BASE_URL", () => {
     expect(ASSET_BASE_URL).toBe("https://shop.example");
   });
 });
+
+describe("SENDER_IS_TEST", () => {
+  it.each([
+    ["", true], // the fallback
+    ["Shop <onboarding@resend.dev>", true],
+    ["shop@mail.Resend.dev", true],
+    ["Shop <orders@shop.example>", false],
+    ["Resend.dev <orders@shop.example>", false],
+    ["orders@notresend.dev", false],
+  ])("%s: %s", async (EMAIL_FROM, expected) => {
+    expect((await load({ EMAIL_FROM })).SENDER_IS_TEST).toBe(expected);
+  });
+});

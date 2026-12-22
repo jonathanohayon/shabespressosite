@@ -164,6 +164,11 @@ describe("verify: a paid order", () => {
     expect(calls.email.map((e) => e.to).sort()).toEqual([customer.email, SHOP_EMAIL].sort());
     expect(new Set(calls.email.map((e) => e.key)).size).toBe(2);
     for (const { html } of calls.email) expect(html).toContain(order.orderId);
+    // Each side replies to the other.
+    expect(Object.fromEntries(calls.email.map((e) => [e.to, e.replyTo]))).toEqual({
+      [customer.email]: SHOP_EMAIL,
+      [SHOP_EMAIL]: customer.email,
+    });
     expect(JSON.stringify(calls)).not.toMatch(/evil/i);
     expect(logs).toEqual([]);
   });
@@ -266,6 +271,7 @@ describe("verify: a paid order", () => {
     const res = await confirm(redirectFor(order));
     expect(res.body).toMatchObject({ invoice: "sent", email: "sent" });
     expect(calls.email.map((e) => e.to)).toEqual([customer.email]);
+    expect(calls.email[0].replyTo).toBeUndefined();
     expect(logs).toHaveLength(1);
     expect(logs[0]).toContain("no address for the shop copy");
   });

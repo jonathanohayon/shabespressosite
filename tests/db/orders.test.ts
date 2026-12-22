@@ -74,6 +74,15 @@ describe("retry", () => {
     expect(calls.invoice).toEqual([]);
   });
 
+  it("can confirm again once Resend's test sender is replaced", async () => {
+    const message = "You can only send testing emails to your own email address";
+    const id = await paid({ email: () => Response.json({ statusCode: 403, name: "validation_error", message }, { status: 403 }) });
+    expect(await admin.getOrder(id)).toMatchObject({ email: "failed" });
+    expect((await admin.listOrders({ needsAttention: true })).orders.map((o) => o.id)).toEqual([id]);
+    stubProviders();
+    expect(await admin.retry(id, { what: "email" })).toEqual({ ok: true, status: "sent" });
+  });
+
   it("refuses an order that is unknown or not paid", async () => {
     stubProviders();
     const { body: order } = await create();
