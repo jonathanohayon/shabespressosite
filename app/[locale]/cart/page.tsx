@@ -8,8 +8,10 @@ import HypPayIframe from "@/components/HypPayIframe";
 import Price from "@/components/Price";
 import Reassurance from "@/components/Reassurance";
 import CheckoutSteps from "@/components/payment/CheckoutSteps";
+import PaymentClosed from "@/components/payment/PaymentClosed";
 import PaymentMethods from "@/components/payment/PaymentMethods";
 import { pickLocale } from "@/config/locales";
+import { ONLINE_PAYMENT_OPEN } from "@/config/payment";
 import { useCart } from "@/context/CartContext";
 import { useCatalog, useRefreshCatalog } from "@/context/CatalogContext";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
@@ -217,7 +219,7 @@ export default function CartPage() {
     <div className="container-page py-8 md:py-14">
       <h1 className="font-display text-3xl font-bold md:text-4xl">{t("title")}</h1>
 
-      <CheckoutSteps current={step === "pay" ? "pay" : "details"} />
+      {ONLINE_PAYMENT_OPEN && <CheckoutSteps current={step === "pay" ? "pay" : "details"} />}
 
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-10">
         <section aria-label={t("summary")} className="card p-5 lg:order-2 lg:sticky lg:top-24">
@@ -302,7 +304,7 @@ export default function CartPage() {
               <dt className="text-muted">{t("shipping")}</dt>
               <dd>
                 {shippingCost === null ? (
-                  <span className="text-muted">{t("shippingLater")}</span>
+                  <span className="text-muted">{t(ONLINE_PAYMENT_OPEN ? "shippingLater" : "shippingToAgree")}</span>
                 ) : shippingCost === 0 ? (
                   t("free")
                 ) : (
@@ -320,7 +322,12 @@ export default function CartPage() {
         </section>
 
         <div className="card p-5 md:p-8 lg:order-1">
-          {step === "info" && (
+          {!ONLINE_PAYMENT_OPEN && (
+            <PaymentClosed
+              items={items.filter((i) => i.available).map(({ product, quantity }) => ({ name: product.name, quantity }))}
+            />
+          )}
+          {ONLINE_PAYMENT_OPEN && step === "info" && (
             <form onSubmit={submitInfo} noValidate>
               <h2 ref={headingRef} tabIndex={-1} className="font-display text-2xl font-bold outline-none">
                 {t("yourInfo")}
