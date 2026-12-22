@@ -12,28 +12,36 @@ import { sendEmail } from "@/lib/email";
 import { escape } from "@/lib/email/layout";
 import { money } from "@/lib/email/render";
 import type { Customer } from "@/lib/hyp";
+import { forgetAfter } from "./store";
 
 /** Any fixed number no other lock uses, the same in every container. */
 const REPORT_LOCK = 7_422_104;
 
-type Row = { id: string; total_agorot: number; created_at: Date; customer: Customer | null };
+type Row = { id: string; total_agorot: number; created_at: Date; customer: Customer; erased_at: Date };
+
+/** Off unless switched on: an order that looks unpaid may have been paid. */
+export const erasesUnpaidCustomers = () => process.env.DELETE_UNPAID_CUSTOMERS === "on";
 
 const WHEN = new Intl.DateTimeFormat("fr-FR", {
   dateStyle: "medium",
   timeStyle: "short",
   timeZone: "Asia/Jerusalem",
 });
+const DAY = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "Asia/Jerusalem" });
 
 function render(orders: Row[]) {
   const cell = (text: string) =>
     `<td style="padding:8px 12px 8px 0;border-bottom:1px solid #e6ddd3;">${escape(text)}</td>`;
+  const erases = erasesUnpaidCustomers();
+  const headings = ["Commande", "Montant", "Heure", "Acheteur", ...(erases ? ["Coordonnées effacées le"] : [])];
   const rows = orders.map(
-    ({ id, total_agorot, created_at, customer }) =>
+    ({ id, total_agorot, created_at, customer, erased_at }) =>
       `<tr>${[
         id,
         money(total_agorot / 100),
         WHEN.format(created_at),
-        customer ? `${customer.firstName} ${customer.lastName}` : "—",
+        `${customer.firstName} ${customer.lastName}`,
+        ...(erases ? [DAY.format(erased_at)] : []),
       ]
         .map(cell)
         .join("")}</tr>`,
@@ -47,8 +55,10 @@ function render(orders: Row[]) {
 La plupart ont simplement abandonné. Certains ont pu payer puis fermer la page.</p>
 <p>Cherchez chaque numéro de commande dans Hyp. Si le paiement y figure, l’acheteur a payé
 sans recevoir ni facture ni e-mail, et sa commande est à préparer.</p>
-<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
-<tr>${["Commande", "Montant", "Heure", "Acheteur"].map((h) => `<th align="left" style="padding:8px 12px 8px 0;">${h}</th>`).join("")}</tr>
+<p>Dans ce cas, ouvrez la commande dans l’admin, copiez-y le numéro de transaction de Hyp, puis cliquez
+sur « Enregistrer le paiement ». La facture et l’e-mail partent alors, si la case reste cochée.</p>
+${erases ? "<p>Faites-le avant la date d’effacement : ensuite, le site n’a plus les coordonnées de l’acheteur et ne peut plus envoyer sa facture.</p>\n" : ""}<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+<tr>${headings.map((h) => `<th align="left" style="padding:8px 12px 8px 0;">${h}</th>`).join("")}</tr>
 ${rows.join("\n")}
 </table>
 <p>Chaque commande n’est signalée qu’une fois.</p>
@@ -76,10 +86,10 @@ export async function reportUnconfirmed(): Promise<void> {
     if (sentToday) return;
 
     const { rows: orders } = await client.query<Row>(
-      `SELECT id, total_agorot, created_at, customer FROM orders
-        WHERE status = 'created' AND reported_at IS NULL
+      `SELECT id, total_agorot, created_at, customer, ${forgetAfter("now()")} AS erased_at FROM orders
+        WHERE status = 'created' AND reported_at IS NULL AND customer IS NOT NULL
           AND created_at < now() - interval '2 hours'
-          AND created_at > now() - interval '3 days'
+          AND created_at > now() - interval '60 days'
         ORDER BY created_at, id`,
     );
     if (orders.length === 0) return;
@@ -99,5 +109,6 @@ export async function reportUnconfirmed(): Promise<void> {
     await client.query("UPDATE orders SET reported_at = now() WHERE id = ANY($1)", [
       orders.map((order) => order.id),
     ]);
+    console.info("[orders] list of unconfirmed orders sent", { count });
   });
 }

@@ -2,15 +2,15 @@ import "server-only";
 
 import { sendFollowUps } from "./follow-ups";
 import { forgetUnpaidCustomers } from "./store";
-import { reportUnconfirmed } from "./unconfirmed";
+import { erasesUnpaidCustomers, reportUnconfirmed } from "./unconfirmed";
 
 const HOUR_MS = 60 * 60 * 1000;
 
-/** Off unless switched on: an order that looks unpaid may have been paid. */
 async function deleteUnpaidCustomers() {
-  if (process.env.DELETE_UNPAID_CUSTOMERS !== "on") return;
-  const count = await forgetUnpaidCustomers();
+  if (!erasesUnpaidCustomers()) return;
+  const { count, unlisted } = await forgetUnpaidCustomers();
   if (count) console.info("[orders] unpaid customers deleted", { count });
+  if (unlisted) console.error("[orders] unpaid customers deleted after 60 days, never listed to the shop", { unlisted });
 }
 
 /** One job failing never stops the others, nor the shop. */
