@@ -1,0 +1,230 @@
+/**
+ * Contract between the admin screens and the server. Browser-safe: types only.
+ *
+ * Pages under /admin are server components: they call `requireAdmin()` first,
+ * then read through `getAdminService()`. Forms call the routes below with JSON.
+ * Every route answers 401 {error:"unauthorized"} without a valid session,
+ * 403 {error:"forbidden"} on a foreign Origin, 503 {error:"unavailable"} when
+ * the database is down.
+ *
+ *   POST /api/admin/login                 LoginRequest → 204 | LoginError
+ *   POST /api/admin/logout                → 204
+ *   PUT  /api/admin/products/{id}         ProductOverride → SaveResult<AdminProduct>
+ *   PUT  /api/admin/settings              ShopSettings → SaveResult<ShopSettings>
+ *   POST /api/admin/orders/{id}/retry     RetryRequest → RetryResult
+ *
+ * Amounts are whole shekels. Instants are ISO 8601 in UTC (`IsoUtc`); calendar
+ * days are YYYY-MM-DD in Asia/Jerusalem (`ShopDate`).
+ */
+
+import type { OverrideError } from "@/lib/catalog/pricing";
+import type { ShopDate } from "@/lib/catalog/dates";
+import type {
+  DeliveryFees,
+  PickupPoint,
+  ProductOverride,
+  SellableProduct,
+  WholeShekels,
+} from "@/lib/catalog/types";
+import type { Locale } from "@/config/locales";
+import type { Customer } from "@/lib/hyp";
+import type { Localized } from "@/lib/products";
+
+/** Example: "2026-12-22T12:00:00.000Z". */
+export type IsoUtc = string;
+
+/* ---------- sign-in ---------- */
+
+export type LoginRequest = { email: string; password: string };
+
+/** 401, 429, 503. The same 401 for a wrong e-mail and a wrong password. */
+export type LoginError =
+  | { error: "invalid_credentials" }
+  | { error: "too_many_attempts"; retryAfterSeconds: number }
+  | { error: "login_closed" };
+
+export type AdminSession = { expiresAt: IsoUtc };
+
+/* ---------- saving ---------- */
+
+export type SaveResult<T, E extends string = string> =
+  | { ok: true; value: T }
+  | { ok: false; errors: E[] };
+
+/* ---------- products ---------- */
+
+export type AdminProduct = {
+  id: string;
+  name: string;
+  /** From `lib/products.ts`, what `override.price: null` falls back to. */
+  basePrice: WholeShekels;
+  override: ProductOverride;
+  /** What buyers see right now. */
+  current: Pick<SellableProduct, "price" | "regularPrice" | "originalPrice" | "sale" | "available">;
+};
+
+export type ProductSaveError = OverrideError | "unknown_product";
+
+/* ---------- settings ---------- */
+
+export type ShopSettings = {
+  delivery: DeliveryFees;
+  pickupPoints: PickupPoint[];
+  /** Where the shop's copy of each order goes; null = no copy is sent. */
+  orderCopyEmail: string | null;
+  banner: { enabled: boolean; text: Localized<string> };
+};
+
+export type SettingsSaveError =
+  | "invalid_delivery_fee"
+  | "invalid_pickup_point"
+  | "invalid_order_copy_email"
+  /** An enabled banner needs its text in all three languages. */
+  | "invalid_banner";
+
+/* ---------- orders ---------- */
+
+/**
+ * `created` means "a payment link was made and nothing more is known". The buyer
+ * may have left, or paid and closed the tab before returning. Show it as "not
+ * confirmed" ("non confirmé"), never as abandoned or unpaid.
+ */
+export type OrderStatus = "created" | "paid" | "failed";
+
+/**
+ * `failed`: refused for certain, safe to retry.
+ * `unknown`: no answer came back, it may have been sent.
+ */
+export type DeliveryStatus = "not_due" | "pending" | "sent" | "failed" | "unknown";
+
+export type OrderSummary = {
+  id: string;
+  status: OrderStatus;
+  createdAt: IsoUtc;
+  paidAt: IsoUtc | null;
+  customerName: string;
+  /** Delivery included. */
+  total: WholeShekels;
+  method: "pickup" | "home";
+  country: string;
+  locale: Locale;
+  invoice: DeliveryStatus;
+  email: DeliveryStatus;
+};
+
+export type OrderDetail = OrderSummary & {
+  items: { productId: string; name: string; unitPrice: WholeShekels; quantity: number }[];
+  subtotal: WholeShekels;
+  shippingCost: WholeShekels;
+  /** Pickup point id, for a pickup order. */
+  pickupCity: string | null;
+  customer: Customer;
+};
+
+export type OrderQuery = {
+  status?: OrderStatus;
+  /** Only paid orders whose invoice or e-mail is failed or unknown. */
+  needsAttention?: boolean;
+  /** `nextCursor` of the previous page. */
+  cursor?: string;
+};
+
+/** Newest first. */
+export type OrderPage = { orders: OrderSummary[]; nextCursor: string | null };
+
+export type RetryRequest = {
+  what: "invoice" | "email";
+  /**
+   * Required when the status is `unknown`: the admin has looked and found that
+   * nothing was sent. Without it a second tax invoice could be issued. For an
+   * invoice, the question must name Yeshinvoice and the order number.
+   */
+  confirmedNotSent?: boolean;
+};
+
+export type RetryResult =
+  | { ok: true; status: DeliveryStatus }
+  | { ok: false; error: "not_found" | "not_paid" | "not_retryable" | "confirmation_required" };
+
+/* ---------- dashboard ---------- */
+
+export type StatsRange =
+  | { preset: "today" | "7d" | "30d" | "90d" }
+  | { preset: "custom"; from: ShopDate; to: ShopDate };
+
+export type Breakdown = { key: string; revenue: WholeShekels; orders: number };
+
+/**
+ * Revenue, label "confirmé sur ce site": orders whose payment Hyp confirmed to
+ * this site, on the day of payment. It leaves out sales made on the Wix shop and
+ * buyers who paid but closed the tab before coming back.
+ */
+export type Stats = {
+  from: ShopDate;
+  to: ShopDate;
+  /** Delivery included. */
+  revenue: WholeShekels;
+  deliveryRevenue: WholeShekels;
+  paidOrders: number;
+  /** revenue / paidOrders, rounded; null when there is no paid order. */
+  averageBasket: WholeShekels | null;
+  /** Every day of the range, zeros included. */
+  perDay: { date: ShopDate; revenue: WholeShekels; orders: number }[];
+  /** Delivery excluded. */
+  byProduct: { productId: string; name: string; revenue: WholeShekels; quantity: number }[];
+  /** Keys: "pickup", "home". */
+  byMethod: Breakdown[];
+  byLocale: Breakdown[];
+  /** Keys: ISO country codes. */
+  byCountry: Breakdown[];
+  /**
+   * Checkouts started in the range, one per buyer attempt however many payment
+   * links it made. attempts = paid + failed + notConfirmed.
+   *
+   * - paid: ended in a confirmed payment, even on a later day than the range.
+   * - failed: Hyp sent the buyer back with a refusal. Rare: Hyp shows most card
+   *   refusals on its own page and does not tell us.
+   * - notConfirmed, label "non confirmé": all the others.
+   * - conversion: paid / attempts, from 0 to 1; null without attempts.
+   */
+  funnel: {
+    attempts: number;
+    paid: number;
+    failed: number;
+    notConfirmed: number;
+    conversion: number | null;
+  };
+};
+
+/** `previous` has the same number of days and ends the day before `current` starts. */
+export type StatsReport = { current: Stats; previous: Stats };
+
+/* ---------- history ---------- */
+
+export type AuditEntry = {
+  at: IsoUtc;
+  /** "product:<id>" or "settings". */
+  subject: string;
+  field: string;
+  oldValue: unknown;
+  newValue: unknown;
+};
+
+/* ---------- service ---------- */
+
+export interface AdminService {
+  listProducts(): Promise<AdminProduct[]>;
+  saveProduct(
+    id: string,
+    override: ProductOverride,
+  ): Promise<SaveResult<AdminProduct, ProductSaveError>>;
+  getSettings(): Promise<ShopSettings>;
+  saveSettings(settings: ShopSettings): Promise<SaveResult<ShopSettings, SettingsSaveError>>;
+  listOrders(query?: OrderQuery): Promise<OrderPage>;
+  getOrder(id: string): Promise<OrderDetail | null>;
+  retry(orderId: string, request: RetryRequest): Promise<RetryResult>;
+  /** null when the range is not valid. */
+  getStats(range: StatsRange): Promise<StatsReport | null>;
+  /** Newest first, at most 100. */
+  listAudit(): Promise<AuditEntry[]>;
+}
