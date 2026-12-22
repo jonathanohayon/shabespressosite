@@ -1,9 +1,9 @@
-// Le symbole ₪ n'existe pas dans Playfair Display : on le rend en Inter
-// pour éviter le glyphe de substitution, et on formate les milliers.
-export default function Price({ amount }: { amount: number }) {
+// Playfair has no shekel glyph, and Inter keeps it in a separate 85 KB file:
+// the sign alone uses the system font so that file is never downloaded.
+export default function Price({ amount, className = "" }: { amount: number; className?: string }) {
   return (
-    <span className="whitespace-nowrap" dir="ltr">
-      <span className="font-[family-name:var(--font-inter)] font-semibold text-[0.78em] mr-[0.08em]">₪</span>
+    <span className={`whitespace-nowrap font-sans font-semibold tabular-nums ${className}`} dir="ltr">
+      <span className="font-[system-ui]">₪</span>
       {amount.toLocaleString("en-US")}
     </span>
   );

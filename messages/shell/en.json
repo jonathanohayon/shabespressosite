@@ -1,0 +1,29 @@
+{
+  "Metadata": {
+    "title": "Shabespresso | Manual espresso machines",
+    "description": "Manual espresso machines with no electricity and no battery. Delivery in Israel and abroad, 12-month warranty."
+  },
+  "Nav": {
+    "home": "Home",
+    "machines": "Machines",
+    "faq": "FAQ",
+    "contact": "Contact",
+    "cart": "Cart",
+    "cartLabel": "{count, plural, =0 {Cart, empty} one {Cart, # item} other {Cart, # items}}",
+    "mainNav": "Main navigation",
+    "language": "Language",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "whatsapp": "Message us on WhatsApp"
+  },
+  "Footer": {
+    "tagline": "Manual espresso machines, with no electricity and no battery.",
+    "shopTitle": "Shop",
+    "infoTitle": "Information",
+    "contactTitle": "Contact us",
+    "shippingReturns": "Shipping and returns",
+    "about": "About",
+    "address": "Shabespresso by Aromesso, Jerusalem",
+    "copyright": "Shabespresso by Aromesso. All rights reserved."
+  }
+}

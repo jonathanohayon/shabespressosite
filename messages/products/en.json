@@ -1,0 +1,35 @@
+{
+  "ProductDetail": {
+    "back": "All machines",
+    "add": "Add to cart",
+    "addNamed": "Add {name} to cart",
+    "view": "View machine",
+    "viewNamed": "View {name}",
+    "oldPrice": "Original price:",
+    "price": "Price:",
+    "delivery": "Delivery within 5 days in Israel, international shipping available. 12-month warranty.",
+    "features_title": "Key points",
+    "specs_title": "Specifications",
+    "gallery": "Photos of {name}",
+    "imageAlt": "{name}, photo {n}",
+    "previous": "Previous photo",
+    "next": "Next photo",
+    "showImage": "Show photo {n}",
+    "showVideo": "Show the video",
+    "playVideo": "Play the video",
+    "shabbat_title": "Use on Shabbat",
+    "shabbat_manual": "The machine is fully manual and works without electricity.",
+    "shabbat_water": "The hot water is prepared before Shabbat.",
+    "shabbat_rabbi": "For use on Shabbat, follow your rabbi's ruling.",
+    "tsomet_title": "Tsomet halachic approval no. <number></number>, on two conditions",
+    "tsomet_vessel": "Fill the machine from a secondary vessel (kli sheni), not directly from an electrically heated one.",
+    "tsomet_gauge": "Cover the pressure gauge with the cover supplied.",
+    "metaTitle": "{name}: manual espresso machine"
+  },
+  "ProductsPage": {
+    "title": "Our machines",
+    "subtitle": "Three manual espresso machines, no electricity needed.",
+    "metaTitle": "Manual espresso machines | Shabespresso",
+    "metaDescription": "Soprano, Tenor and Platinium: three manual espresso machines that need no electricity. Delivery in Israel and abroad."
+  }
+}

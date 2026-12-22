@@ -1,0 +1,35 @@
+{
+  "ProductDetail": {
+    "back": "Toutes les machines",
+    "add": "Ajouter au panier",
+    "addNamed": "Ajouter {name} au panier",
+    "view": "Voir la machine",
+    "viewNamed": "Voir {name}",
+    "oldPrice": "Prix d'origine :",
+    "price": "Prix :",
+    "delivery": "Livraison sous 5 jours en Israël, expédition internationale possible. Garantie 12 mois.",
+    "features_title": "Points clés",
+    "specs_title": "Caractéristiques",
+    "gallery": "Photos de {name}",
+    "imageAlt": "{name}, photo {n}",
+    "previous": "Photo précédente",
+    "next": "Photo suivante",
+    "showImage": "Afficher la photo {n}",
+    "showVideo": "Afficher la vidéo",
+    "playVideo": "Lire la vidéo",
+    "shabbat_title": "Utilisation le Shabbat",
+    "shabbat_manual": "La machine est entièrement manuelle et fonctionne sans électricité.",
+    "shabbat_water": "L'eau chaude est préparée avant Shabbat.",
+    "shabbat_rabbi": "Pour l'usage pendant Shabbat, suivez l'avis de votre rabbin.",
+    "tsomet_title": "Approbation halachique de Tsomet n° <number></number>, à deux conditions",
+    "tsomet_vessel": "Remplir la machine à partir d'un récipient secondaire (kli sheni), et non directement depuis un récipient chauffé à l'électricité.",
+    "tsomet_gauge": "Couvrir le manomètre avec le cache fourni.",
+    "metaTitle": "{name} : machine à espresso manuelle"
+  },
+  "ProductsPage": {
+    "title": "Nos machines",
+    "subtitle": "Trois machines à espresso manuelles, sans électricité.",
+    "metaTitle": "Machines à espresso manuelles | Shabespresso",
+    "metaDescription": "Soprano, Tenor et Platinium : trois machines à espresso manuelles, sans électricité. Livraison en Israël et à l'international."
+  }
+}

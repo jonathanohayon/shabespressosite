@@ -19,6 +19,9 @@ type CartAction =
   | { type: "CLEAR" }
   | { type: "HYDRATE"; items: CartItem[] };
 
+/** The server refuses more than this per product. */
+export const MAX_QUANTITY = 99;
+
 const STORAGE_KEY = "shabespresso-cart-v1";
 
 // On ne stocke que {id, quantity} : les prix sont toujours relus depuis le catalogue.
@@ -30,7 +33,7 @@ function loadStoredItems(): CartItem[] {
     if (!Array.isArray(parsed)) return [];
     return parsed.flatMap(({ id, quantity }) => {
       const product = products.find((p) => p.id === id);
-      const qty = Math.floor(Number(quantity));
+      const qty = Math.min(Math.floor(Number(quantity)), MAX_QUANTITY);
       return product && qty > 0 ? [{ product, quantity: qty }] : [];
     });
   } catch {
@@ -45,7 +48,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       if (existing) {
         return {
           items: state.items.map((i) =>
-            i.product.id === action.product.id ? { ...i, quantity: i.quantity + 1 } : i
+            i.product.id === action.product.id ? { ...i, quantity: Math.min(i.quantity + 1, MAX_QUANTITY) } : i
           ),
         };
       }
@@ -59,7 +62,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       }
       return {
         items: state.items.map((i) =>
-          i.product.id === action.productId ? { ...i, quantity: action.quantity } : i
+          i.product.id === action.productId ? { ...i, quantity: Math.min(action.quantity, MAX_QUANTITY) } : i
         ),
       };
     case "CLEAR":

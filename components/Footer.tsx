@@ -1,58 +1,56 @@
 import Image from "next/image";
-import { Link } from "@/lib/navigation";
 import { getTranslations } from "next-intl/server";
+import { Link } from "@/lib/navigation";
+import { CONTACT_EMAIL, WHATSAPP_URL } from "@/components/info/contact";
+
+const linkClass = "inline-flex min-h-11 items-center text-muted transition-colors hover:text-copper md:min-h-9";
 
 export default async function Footer() {
   const t = await getTranslations("Footer");
   const tNav = await getTranslations("Nav");
 
+  const shop = [
+    { href: "/", label: tNav("home") },
+    { href: "/products", label: tNav("machines") },
+    { href: "/cart", label: tNav("cart") },
+  ];
+  const info = [
+    { href: "/shipping-returns", label: t("shippingReturns") },
+    { href: "/faq", label: tNav("faq") },
+    { href: "/contact", label: tNav("contact") },
+    { href: "/about", label: t("about") },
+  ];
+
   return (
-    <footer className="bg-[#1c0f08] border-t border-[rgba(196,82,26,0.2)] pt-16 pb-8">
-      <div className="max-w-6xl mx-auto px-6">
+    <footer className="border-t border-line bg-sand">
+      <div className="container-page grid grid-cols-2 gap-x-6 gap-y-10 py-12 md:grid-cols-4 md:py-16">
+        <div className="col-span-2 md:col-span-1">
+          <Image src="/logo.png" alt="Shabespresso" width={1366} height={768} sizes="150px" className="h-14 w-[148px] object-cover" />
+          <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">{t("tagline")}</p>
+        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-12 mb-12">
-          <div>
-            <Image src="/logo.png" alt="Shabespresso" width={160} height={60} className="h-12 w-auto object-contain mb-4" />
-            <p className="text-[#b8906a] text-sm leading-relaxed">{t("tagline")}</p>
-          </div>
-
-          <div>
-            <p className="text-[#c4521a] text-xs tracking-widest uppercase mb-4">{t("navTitle")}</p>
-            <div className="space-y-2">
-              {([
-                [tNav("home"),     "/"],
-                [tNav("machines"), "/products"],
-                [tNav("cart"),     "/cart"],
-              ] as [string, "/"][] ).map(([label, href]) => (
-                <div key={href}>
-                  <Link href={href} className="text-[#b8906a] hover:text-[#e06830] text-sm transition-colors duration-300">
-                    {label}
-                  </Link>
-                </div>
+        {[{ title: t("shopTitle"), links: shop }, { title: t("infoTitle"), links: info }].map(({ title, links }) => (
+          <nav key={title} aria-label={title}>
+            <h2 className="mb-2 font-semibold text-ink">{title}</h2>
+            <ul className="text-sm">
+              {links.map(({ href, label }) => (
+                <li key={href}><Link href={href} className={linkClass}>{label}</Link></li>
               ))}
-            </div>
-          </div>
+            </ul>
+          </nav>
+        ))}
 
-          <div>
-            <p className="text-[#c4521a] text-xs tracking-widest uppercase mb-4">{t("contactTitle")}</p>
-            <div className="space-y-2 text-[#b8906a] text-sm">
-              <p>{t("email")}</p>
-              <p>{t("location")}</p>
-              <div className="pt-2 space-y-1">
-                <p className="text-[#f5e8d0]/40 text-xs">✦ Mahon Technologia VaHalacha Rav Alperin</p>
-                <p className="text-[#f5e8d0]/40 text-xs">✦ Badatz Ohel Moshe</p>
-                <p className="text-[#f5e8d0]/40 text-xs">✦ Tsomet</p>
-              </div>
-            </div>
-          </div>
+        <div className="col-span-2 md:col-span-1">
+          <h2 className="mb-2 font-semibold text-ink">{t("contactTitle")}</h2>
+          <address className="flex flex-col items-start text-sm not-italic text-muted">
+            <span className="py-2">{t("address")}</span>
+            <a href={`mailto:${CONTACT_EMAIL}`} className={linkClass}><bdi>{CONTACT_EMAIL}</bdi></a>
+            <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>WhatsApp</a>
+          </address>
         </div>
-
-        <div className="h-px bg-gradient-to-r from-transparent via-[#c4521a]/20 to-transparent mb-8" />
-
-        <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-[#b8906a] text-xs">
-          <p>© {new Date().getFullYear()} {t("copyright")}</p>
-          <p className="font-[family-name:var(--font-playfair)] text-[#c4521a]/50 italic">{t("tagline_he")}</p>
-        </div>
+      </div>
+      <div className="border-t border-line">
+        <p className="container-page py-5 text-sm text-muted">© {new Date().getFullYear()} {t("copyright")}</p>
       </div>
     </footer>
   );

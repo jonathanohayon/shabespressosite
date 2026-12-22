@@ -1,0 +1,70 @@
+{
+  "Home": {
+    "meta": {
+      "title": "Shabespresso | Machines à espresso manuelles, sans électricité",
+      "description": "Trois machines à espresso manuelles, sans batterie ni électricité : Soprano, Tenor et Platinium. Garantie 12 mois, livraison en Israël et à l’international."
+    },
+    "hero": {
+      "title": "L’espresso de Shabbat, pressé à la main",
+      "text": "De l’eau chaude, du café et la force du bras. Nos machines fonctionnent sans batterie ni électricité.",
+      "cta": "Voir les machines",
+      "imageAlt": "La machine Soprano posée sur une table, avec un espresso dans son verre"
+    },
+    "facts": {
+      "label": "L’essentiel",
+      "power": { "title": "Sans électricité", "text": "Ni prise, ni batterie. La pression vient de la main." },
+      "coffee": { "title": "Capsules et café moulu", "text": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu." },
+      "warranty": { "title": "Garantie 12 mois", "text": "Un an de garantie sur votre machine." }
+    },
+    "steps": {
+      "title": "Comment ça marche pendant Shabbat",
+      "water": { "title": "Préparez l’eau chaude avant Shabbat", "text": "Faites-la chauffer avant l’allumage des bougies et gardez-la au chaud." },
+      "coffee": { "title": "Ajoutez l’eau et le café", "text": "Mettez le café en place, puis versez l’eau chaude dans la machine." },
+      "press": { "title": "Pressez à la main", "text": "L’espresso coule dans la tasse, sans rien allumer." },
+      "rabbi": "Pour l’usage pendant Shabbat, suivez l’avis de votre rabbin."
+    },
+    "machines": {
+      "title": "Trois machines, trois usages",
+      "view": "Découvrir",
+      "oldPrice": "Ancien prix :",
+      "for": {
+        "soprano-shabespresso": "Pour la maison et les voyages. La plus légère, 560 g, pour capsules et café moulu.",
+        "tenor-shabespresso": "Pour ceux qui veulent une portable tout en inox, pour capsules et café moulu.",
+        "platinium-shabespresso": "Pour ceux qui ont une place sur le plan de travail et aiment le geste du levier."
+      }
+    },
+    "certificates": {
+      "title": "Certificats par machine",
+      "platinium": {
+        "title": "Platinium (modèle SB1)",
+        "text": "Approbation halakhique de Tsomet, n° <num>0959-0126-001</num>.",
+        "conditions": "Elle s’accompagne de deux conditions d’utilisation :",
+        "vessel": "Remplir la machine depuis un second récipient (kli sheni), et non directement depuis un appareil chauffé à l’électricité.",
+        "gauge": "Couvrir le manomètre avec le cache fourni."
+      },
+      "portable": { "title": "Soprano et Tenor", "text": "Badatz Ohel Moshe." }
+    },
+    "faq": {
+      "title": "Questions fréquentes",
+      "all": "Toutes les questions",
+      "power": { "q": "Faut-il une prise ou une batterie ?", "a": "Non. Les trois machines sont entièrement manuelles. Il vous faut seulement de l’eau chaude et du café." },
+      "coffee": { "q": "Quel café utiliser ?", "a": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Pour la Platinium, consultez sa fiche." },
+      "shabbat": { "q": "Puis-je m’en servir pendant Shabbat ?", "a": "Les machines fonctionnent sans électricité. La façon de préparer l’eau et le café relève de la halakha : demandez à votre rabbin et suivez son avis." },
+      "choose": { "q": "Quelle machine choisir ?", "a": "Soprano si vous voulez une machine légère à emporter. Tenor si vous préférez une portable tout en inox. Platinium si vous cherchez une machine à levier qui reste sur le plan de travail." },
+      "delivery": { "q": "Quel est le délai de livraison ?", "a": "Environ 5 jours en Israël. Nous livrons aussi à l’international." },
+      "warranty": { "q": "Combien de temps dure la garantie ?", "a": "12 mois. En cas de problème, écrivez-nous." }
+    },
+    "shipping": {
+      "title": "Retrait et livraison",
+      "free": "Gratuit",
+      "pickup": { "title": "Retrait sur place" },
+      "israel": { "title": "À domicile en Israël", "text": "Environ 5 jours" },
+      "abroad": { "title": "À domicile à l’étranger", "text": "Livraison internationale" }
+    },
+    "final": {
+      "title": "Choisissez votre machine",
+      "text": "Comparez Soprano, Tenor et Platinium, puis commandez en ligne.",
+      "cta": "Voir les machines"
+    }
+  }
+}

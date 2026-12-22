@@ -1,0 +1,83 @@
+{
+  "InfoCommon": {
+    "whatsapp": "Écrire sur WhatsApp",
+    "email": "Envoyer un email"
+  },
+  "InfoShipping": {
+    "metaTitle": "Livraison et retours | Shabespresso",
+    "title": "Livraison et retours",
+    "metaDescription": "Retrait gratuit, livraison à domicile en Israël et à l'international, garantie 12 mois.",
+    "intro": "Retrait gratuit ou livraison à domicile, en Israël et à l'international.",
+    "pickupTitle": "Retrait gratuit",
+    "pickup": "Vous pouvez retirer votre commande gratuitement à {cities}. Choisissez la ville dans le panier.",
+    "homeTitle": "Livraison à domicile",
+    "israel": "En Israël",
+    "abroad": "Hors d'Israël",
+    "time": "En Israël, comptez environ 5 jours. Pour un envoi à l'étranger, écrivez-nous pour connaître le délai vers votre pays.",
+    "warrantyTitle": "Garantie",
+    "warranty": "Nos machines sont garanties 12 mois. En cas de problème, écrivez-nous.",
+    "returnsTitle": "Retours",
+    "returns": "Contactez-nous avant de renvoyer un article. Nous vous indiquerons la marche à suivre."
+  },
+  "InfoFaq": {
+    "metaTitle": "Questions fréquentes | Shabespresso",
+    "title": "Questions fréquentes",
+    "metaDescription": "Café, Shabbat, livraison, retrait et garantie : les réponses aux questions fréquentes.",
+    "intro": "L'essentiel sur nos machines, la livraison et la garantie.",
+    "moreTitle": "Une autre question ?",
+    "power": {
+      "q": "Faut-il de l'électricité ?",
+      "a": "Non. Nos machines sont manuelles : elles fonctionnent sans prise électrique et sans batterie."
+    },
+    "coffee": {
+      "q": "Quel café puis-je utiliser ?",
+      "a": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Platinium est une machine à levier : écrivez-nous si vous avez une question sur le café à utiliser."
+    },
+    "shabbat": {
+      "q": "Comment l'utiliser pendant Shabbat ?",
+      "a": "La machine est manuelle et fonctionne sans électricité. L'eau chaude se prépare avant Shabbat. Pour l'usage lui-même, suivez l'avis de votre rabbin."
+    },
+    "permitted": {
+      "q": "Tel café ou telle capsule sont-ils permis pendant Shabbat ?",
+      "a": "Nous ne tranchons pas cette question. Posez-la à votre rabbin."
+    },
+    "delivery": {
+      "q": "Quels sont les délais et les prix de livraison ?",
+      "a": "En Israël, la livraison à domicile prend environ 5 jours et coûte {priceIsrael}. Nous livrons aussi à l'international pour {priceAbroad}."
+    },
+    "pickup": {
+      "q": "Puis-je retirer ma commande ?",
+      "a": "Oui, le retrait est gratuit à {cities}."
+    },
+    "warranty": {
+      "q": "Quelle est la garantie ?",
+      "a": "Nos machines sont garanties 12 mois."
+    },
+    "returns": {
+      "q": "Comment retourner un article ?",
+      "a": "Contactez-nous par email ou WhatsApp avant de renvoyer un article."
+    }
+  },
+  "InfoContact": {
+    "metaTitle": "Contact | Shabespresso",
+    "title": "Contact",
+    "metaDescription": "Contactez Shabespresso par WhatsApp ou par email.",
+    "intro": "Une question sur une machine ou sur une commande ? Écrivez-nous.",
+    "emailTitle": "Email",
+    "addressTitle": "Adresse",
+    "address": "Shabespresso by Aromesso, Jérusalem"
+  },
+  "InfoAbout": {
+    "metaTitle": "À propos | Shabespresso",
+    "title": "À propos",
+    "metaDescription": "Shabespresso by Aromesso propose des machines à espresso manuelles, sans électricité ni batterie.",
+    "intro": "Shabespresso by Aromesso, à Jérusalem, propose des machines à espresso manuelles, sans électricité ni batterie.",
+    "machinesTitle": "Trois machines",
+    "machines": "Soprano et Tenor acceptent les capsules de type Nespresso et le café moulu. Platinium est une machine à levier.",
+    "shabbatTitle": "Pour Shabbat",
+    "shabbat": "Les machines sont manuelles et fonctionnent sans électricité. L'eau chaude se prépare avant Shabbat. Suivez l'avis de votre rabbin.",
+    "serviceTitle": "Livraison et garantie",
+    "service": "Nous livrons en Israël en 5 jours environ, et aussi à l'international. Les machines sont garanties 12 mois.",
+    "cta": "Voir les machines"
+  }
+}

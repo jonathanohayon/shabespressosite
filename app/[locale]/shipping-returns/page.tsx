@@ -1,0 +1,50 @@
+import type { Metadata } from "next";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { pageMetadata } from "@/lib/seo";
+import { ContactLinks } from "@/components/info/ContactLinks";
+import { InfoPage, InfoSection } from "@/components/info/InfoPage";
+import { deliveryFacts } from "@/components/info/deliveryFacts";
+
+type Props = { params: Promise<{ locale: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "InfoShipping" });
+  return pageMetadata({ locale, path: "/shipping-returns", title: t("metaTitle"), description: t("metaDescription") });
+}
+
+export default async function ShippingReturnsPage({ params }: Props) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+  const t = await getTranslations("InfoShipping");
+  const facts = deliveryFacts(locale);
+
+  return (
+    <InfoPage title={t("title")} intro={t("intro")}>
+      <InfoSection title={t("pickupTitle")}>
+        <p>{t("pickup", facts)}</p>
+      </InfoSection>
+      <InfoSection title={t("homeTitle")}>
+        <dl>
+          {[
+            [t("israel"), facts.priceIsrael],
+            [t("abroad"), facts.priceAbroad],
+          ].map(([label, price]) => (
+            <div key={label} className="flex justify-between gap-4 py-1.5 text-ink">
+              <dt>{label}</dt>
+              <dd className="font-semibold"><bdi>{price}</bdi></dd>
+            </div>
+          ))}
+        </dl>
+        <p>{t("time")}</p>
+      </InfoSection>
+      <InfoSection title={t("warrantyTitle")}>
+        <p>{t("warranty")}</p>
+      </InfoSection>
+      <InfoSection title={t("returnsTitle")}>
+        <p>{t("returns")}</p>
+        <ContactLinks />
+      </InfoSection>
+    </InfoPage>
+  );
+}

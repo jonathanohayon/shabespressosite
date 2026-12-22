@@ -1,0 +1,29 @@
+{
+  "Metadata": {
+    "title": "Shabespresso | מכונות אספרסו ידניות",
+    "description": "מכונות אספרסו ידניות, בלי חשמל ובלי סוללה. משלוחים בארץ ולחו״ל, אחריות ל-12 חודשים."
+  },
+  "Nav": {
+    "home": "דף הבית",
+    "machines": "המכונות",
+    "faq": "שאלות נפוצות",
+    "contact": "יצירת קשר",
+    "cart": "סל הקניות",
+    "cartLabel": "{count, plural, =0 {סל הקניות ריק} one {סל הקניות, פריט אחד} other {סל הקניות, # פריטים}}",
+    "mainNav": "ניווט ראשי",
+    "language": "שפה",
+    "openMenu": "פתיחת התפריט",
+    "closeMenu": "סגירת התפריט",
+    "whatsapp": "כתבו לנו בוואטסאפ"
+  },
+  "Footer": {
+    "tagline": "מכונות אספרסו ידניות, בלי חשמל ובלי סוללה.",
+    "shopTitle": "החנות",
+    "infoTitle": "מידע",
+    "contactTitle": "דברו איתנו",
+    "shippingReturns": "משלוחים והחזרות",
+    "about": "אודות",
+    "address": "Shabespresso by Aromesso, ירושלים",
+    "copyright": "Shabespresso by Aromesso. כל הזכויות שמורות."
+  }
+}

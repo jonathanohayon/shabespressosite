@@ -1,0 +1,70 @@
+{
+  "Home": {
+    "meta": {
+      "title": "Shabespresso | Manual espresso machines, no electricity",
+      "description": "Three manual espresso machines with no battery and no electricity: Soprano, Tenor and Platinium. 12-month warranty, delivery in Israel and abroad."
+    },
+    "hero": {
+      "title": "Shabbat espresso, pressed by hand",
+      "text": "Hot water, coffee and a little arm strength. Our machines run without a battery or electricity.",
+      "cta": "See the machines",
+      "imageAlt": "The Soprano machine on a table, with an espresso in its glass"
+    },
+    "facts": {
+      "label": "At a glance",
+      "power": { "title": "No electricity", "text": "No plug, no battery. The pressure comes from your hand." },
+      "coffee": { "title": "Capsules and ground coffee", "text": "Soprano and Tenor take Nespresso-type capsules and ground coffee." },
+      "warranty": { "title": "12-month warranty", "text": "A full year of cover on your machine." }
+    },
+    "steps": {
+      "title": "How it works on Shabbat",
+      "water": { "title": "Prepare the hot water before Shabbat", "text": "Heat it before candle lighting and keep it hot." },
+      "coffee": { "title": "Add the water and coffee", "text": "Put the coffee in place, then pour the hot water into the machine." },
+      "press": { "title": "Press by hand", "text": "The espresso runs into the cup, with nothing to switch on." },
+      "rabbi": "For use on Shabbat, follow your own rabbi’s ruling."
+    },
+    "machines": {
+      "title": "Three machines, three ways to use them",
+      "view": "View",
+      "oldPrice": "Previous price:",
+      "for": {
+        "soprano-shabespresso": "For home and travel. The light one, at 560 g, for capsules and ground coffee.",
+        "tenor-shabespresso": "For anyone who wants a portable machine in all stainless steel, for capsules and ground coffee.",
+        "platinium-shabespresso": "For anyone with room on the counter who enjoys working a lever."
+      }
+    },
+    "certificates": {
+      "title": "Certificates by machine",
+      "platinium": {
+        "title": "Platinium (model SB1)",
+        "text": "Halachic approval from Tsomet, no. <num>0959-0126-001</num>.",
+        "conditions": "It comes with two conditions of use:",
+        "vessel": "Fill the machine from a secondary vessel (kli sheni), not directly from an electrically heated one.",
+        "gauge": "Cover the pressure gauge with the cover supplied."
+      },
+      "portable": { "title": "Soprano and Tenor", "text": "Badatz Ohel Moshe." }
+    },
+    "faq": {
+      "title": "Common questions",
+      "all": "All questions",
+      "power": { "q": "Do I need a socket or a battery?", "a": "No. All three machines are fully manual. You only need hot water and coffee." },
+      "coffee": { "q": "Which coffee can I use?", "a": "Soprano and Tenor take Nespresso-type capsules and ground coffee. For the Platinium, see its product page." },
+      "shabbat": { "q": "Can I use it on Shabbat?", "a": "The machines work without electricity. How you prepare the water and the coffee is a halachic question: ask your rabbi and follow their ruling." },
+      "choose": { "q": "Which machine should I choose?", "a": "Soprano if you want a light machine to take with you. Tenor if you prefer a portable one in all stainless steel. Platinium if you want a lever machine that stays on the counter." },
+      "delivery": { "q": "How long does delivery take?", "a": "About 5 days in Israel. We also deliver abroad." },
+      "warranty": { "q": "How long is the warranty?", "a": "12 months. If something goes wrong, write to us." }
+    },
+    "shipping": {
+      "title": "Pickup and delivery",
+      "free": "Free",
+      "pickup": { "title": "Pickup" },
+      "israel": { "title": "Home delivery in Israel", "text": "About 5 days" },
+      "abroad": { "title": "Home delivery abroad", "text": "International shipping" }
+    },
+    "final": {
+      "title": "Choose your machine",
+      "text": "Compare Soprano, Tenor and Platinium, then order online.",
+      "cta": "See the machines"
+    }
+  }
+}
