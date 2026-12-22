@@ -33,9 +33,7 @@ export type Refusal =
   | { kind: "price_changed"; amount: number }
   | { kind: "unavailable"; productIds: string[] }
   | { kind: "invalid" }
-  | { kind: "payment_unavailable" }
-  /** The shop takes no payment for now: trying again does not help. */
-  | { kind: "checkout_closed" };
+  | { kind: "payment_unavailable" };
 
 /** `body` is null when the reply was not JSON, as from a server that is restarting. */
 export function readRefusal(status: number, body: unknown): Refusal {
@@ -46,7 +44,6 @@ export function readRefusal(status: number, body: unknown): Refusal {
   if (status === 409 && error === "unavailable" && Array.isArray(productIds)) {
     return { kind: "unavailable", productIds: productIds.filter((id) => typeof id === "string") };
   }
-  if (status === 503 && error === "checkout_closed") return { kind: "checkout_closed" };
   return { kind: status === 400 ? "invalid" : "payment_unavailable" };
 }
 

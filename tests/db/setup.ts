@@ -7,7 +7,7 @@ import { closeDatabase } from "@/lib/db";
 // The tests buy things whether or not the real shop is open.
 vi.mock("@/config/payment", async (load) => ({
   ...(await load<typeof import("@/config/payment")>()),
-  CHECKOUT_OPEN: true,
+  ONLINE_PAYMENT_OPEN: true,
 }));
 
 const socket = process.env.TEST_PG_SOCKET;

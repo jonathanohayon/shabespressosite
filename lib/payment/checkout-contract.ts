@@ -50,5 +50,5 @@ export type CreatePaymentError =
   | { error: "unavailable"; productIds: string[] }
   /** 502 */
   | { error: "payment_unavailable" }
-  /** 503: `CHECKOUT_OPEN` in `config/payment.ts` is false. Nothing was recorded. */
+  /** 503: `ONLINE_PAYMENT_OPEN` in `config/payment.ts` is false. Nothing was recorded. */
   | { error: "checkout_closed" };
