@@ -15,7 +15,7 @@ type Props = {
 
 export default function ProductCard({ product, heading: Heading = "h3" }: Props) {
   const t = useTranslations("ProductDetail");
-  const { name, slug, image, price, originalPrice, description } = localizeProduct(product, useLocale());
+  const { name, slug, image, description } = localizeProduct(product, useLocale());
   const href = `/products/${slug}`;
 
   return (
@@ -38,7 +38,7 @@ export default function ProductCard({ product, heading: Heading = "h3" }: Props)
         </Heading>
         <p className="mt-2 mb-5 leading-relaxed text-muted">{description}</p>
         <div className="mt-auto">
-          <ProductPrice price={price} originalPrice={originalPrice} />
+          <ProductPrice slug={slug} />
           <div className="mt-5 flex flex-col gap-3">
             <AddToCartButton slug={slug} />
             <Link href={href} className="btn-secondary" aria-label={t("viewNamed", { name })}>

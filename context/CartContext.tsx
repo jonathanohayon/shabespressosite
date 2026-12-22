@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useReducer, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useReducer, useState, ReactNode } from "react";
+import { useCatalog } from "@/context/CatalogContext";
 import { MAX_QUANTITY, parseStoredCart, type CartItem } from "@/lib/cart-storage";
 import type { Product } from "@/lib/products";
 
@@ -94,13 +95,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [state.items, hydrated]);
 
+  // Priced here rather than when added, so a cart never keeps yesterday's price.
+  const { products } = useCatalog();
+  const items = useMemo(
+    () =>
+      state.items.map(({ product, quantity }) => {
+        const today = products.find((p) => p.id === product.id);
+        return {
+          product: today ? { ...product, price: today.price, originalPrice: today.originalPrice } : product,
+          quantity,
+        };
+      }),
+    [state.items, products],
+  );
+
   const totalItems = state.items.reduce((sum, i) => sum + i.quantity, 0);
-  const totalPrice = state.items.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
+  const totalPrice = items.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
 
   return (
     <CartContext.Provider
       value={{
-        items: state.items,
+        items,
         totalItems,
         totalPrice,
         hydrated,

@@ -64,7 +64,7 @@ export function pageMetadata({
   };
 }
 
-/** No stock, rating or review: the shop has no such data. */
+/** No rating or review, and no stock level: only that a machine is off sale. */
 export function productJsonLd({
   locale,
   slug,
@@ -72,6 +72,7 @@ export function productJsonLd({
   description,
   images,
   price,
+  available = true,
 }: {
   locale: string;
   slug: string;
@@ -79,6 +80,7 @@ export function productJsonLd({
   description: string;
   images: string[];
   price: number;
+  available?: boolean;
 }): object {
   const url = localizedUrl(pickLocale(locale), `/products/${slug}`);
   return {
@@ -89,6 +91,12 @@ export function productJsonLd({
     // Product galleries also hold videos, which are not valid here.
     image: images.filter((src) => !VIDEO_FILE.test(src)).map(assetUrl),
     url,
-    offers: { "@type": "Offer", url, price, priceCurrency: "ILS" },
+    offers: {
+      "@type": "Offer",
+      url,
+      price,
+      priceCurrency: "ILS",
+      ...(available ? {} : { availability: "https://schema.org/OutOfStock" }),
+    },
   };
 }

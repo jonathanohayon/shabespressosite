@@ -1,11 +1,14 @@
-import { HOME_DELIVERY_COST_IL, HOME_DELIVERY_COST_INTL, PICKUP_CITIES } from "@/config/shipping";
-import { pickupCityLabel } from "@/lib/cities";
+import { pickLocale } from "@/config/locales";
+import { getPublicCatalog } from "@/lib/catalog";
 
-/** Values for the info messages, always read from the shipping config. */
-export function deliveryFacts(locale: string) {
+/** Values for the info messages, always read from the shop's settings. */
+export async function deliveryFacts(locale: string) {
+  const { delivery, pickupPoints } = await getPublicCatalog();
+  const names = pickupPoints.map(({ name }) => name[pickLocale(locale)]);
   return {
-    cities: new Intl.ListFormat(locale, { type: "conjunction" }).format(PICKUP_CITIES.map((c) => pickupCityLabel(c, locale))),
-    priceIsrael: `₪${HOME_DELIVERY_COST_IL}`,
-    priceAbroad: `₪${HOME_DELIVERY_COST_INTL}`,
+    hasPickup: names.length > 0,
+    cities: new Intl.ListFormat(locale, { type: "conjunction" }).format(names),
+    priceIsrael: `₪${delivery.israel}`,
+    priceAbroad: `₪${delivery.international}`,
   };
 }

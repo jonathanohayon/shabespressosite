@@ -9,13 +9,19 @@ import { routing } from "@/i18n/routing";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import WhatsAppButton from "@/components/WhatsAppButton";
+import Banner from "@/components/Banner";
 import { CartProvider } from "@/context/CartContext";
+import { CatalogProvider } from "@/context/CatalogContext";
+import { getPublicCatalog } from "@/lib/catalog";
 
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"] });
 const inter    = Inter({ variable: "--font-inter", subsets: ["latin"] });
 // Loaded on demand: only /he references them, so Latin pages do not preload them.
 const frank = Frank_Ruhl_Libre({ variable: "--font-frank", subsets: ["hebrew", "latin"], preload: false });
 const heebo = Heebo({ variable: "--font-heebo", subsets: ["hebrew", "latin"], preload: false });
+
+/** Pages follow the catalogue: a sale starts and ends without a deployment. */
+export const revalidate = 60;
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -39,7 +45,7 @@ export default async function LocaleLayout({
   // Lets every page be prerendered instead of rendered on each request.
   setRequestLocale(locale);
 
-  const messages = await getMessages();
+  const [messages, catalog] = await Promise.all([getMessages(), getPublicCatalog()]);
   const dir = locale === "he" ? "rtl" : "ltr";
 
   return (
@@ -52,12 +58,15 @@ export default async function LocaleLayout({
       </head>
       <body className="min-h-full flex flex-col bg-paper text-ink">
         <NextIntlClientProvider messages={messages}>
-          <CartProvider>
-            <Navbar />
-            <main className="flex-1">{children}</main>
-            <Footer />
-            <WhatsAppButton />
-          </CartProvider>
+          <CatalogProvider catalog={catalog}>
+            <CartProvider>
+              <Banner />
+              <Navbar />
+              <main className="flex-1">{children}</main>
+              <Footer />
+              <WhatsAppButton />
+            </CartProvider>
+          </CatalogProvider>
         </NextIntlClientProvider>
       </body>
     </html>
