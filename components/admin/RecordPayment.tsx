@@ -5,12 +5,14 @@ import { useRef, useState } from "react";
 import type { OrderSummary, RecordPaymentResult } from "@/lib/admin/types";
 import { adminRequest } from "./api";
 import ConfirmDialog from "./ConfirmDialog";
-import { formatMoney } from "./format";
+import { formatInstant, formatMoney } from "./format";
 import { needsAttention } from "./labels";
 
 type Props = {
   /** Without a customer, the details were deleted: nothing can be sent. */
-  order: Pick<OrderSummary, "id" | "total" | "customerName">;
+  order: Pick<OrderSummary, "id" | "createdAt" | "total" | "customerName">;
+  /** As Hyp shows it; the order number is not on its transaction page. */
+  description: string;
 };
 
 /** Hyp's own numbers; the server applies the same rule. */
@@ -25,7 +27,7 @@ const ERRORS: Record<Extract<RecordPaymentResult, { ok: false }>["error"], strin
 };
 
 /** For a buyer who paid at Hyp but never came back to the site. Nobody checks it but the admin. */
-export default function RecordPayment({ order }: Props) {
+export default function RecordPayment({ order, description }: Props) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const repeatRef = useRef<HTMLInputElement>(null);
@@ -95,16 +97,23 @@ export default function RecordPayment({ order }: Props) {
             Le site n’a pas reçu la confirmation. Si Hyp montre un paiement réussi pour cette commande, enregistrez-le ici. Pour
             le rembourser, enregistrez-le d’abord, ou faites-le directement dans Hyp.
           </p>
-          <dl className="mt-4 space-y-1 rounded-lg border border-line p-3 text-sm">
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted">Commande</dt>
-              <dd className="font-semibold">{order.id}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted">Montant à retrouver dans Hyp</dt>
-              <dd className="font-semibold tabular-nums">{amount}</dd>
-            </div>
+          <p className="mt-4 text-sm font-semibold">À retrouver dans Hyp</p>
+          <dl className="mt-1 space-y-1 rounded-lg border border-line p-3 text-sm">
+            {[
+              ["Montant", amount],
+              ["Heure, à peu près", formatInstant(order.createdAt)],
+              ["Description", description],
+            ].map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-4">
+                <dt className="shrink-0 text-muted">{label}</dt>
+                <dd className="text-right font-semibold">{value}</dd>
+              </div>
+            ))}
           </dl>
+          <p id="transaction-help" className="mt-4 text-sm text-muted">
+            Le numéro est en haut de la fiche Hyp, à côté de « <bdi lang="he">מספר עסקה</bdi> » : 9 chiffres environ. Ne prenez pas le
+            long UID sous « <bdi lang="he">נתוני EMV</bdi> ».
+          </p>
           {(
             [
               ["transaction", "Numéro de transaction Hyp", number, setNumber, inputRef],
@@ -126,7 +135,7 @@ export default function RecordPayment({ order }: Props) {
                   setError("");
                 }}
                 aria-invalid={error !== ""}
-                aria-describedby={error ? "transaction-error" : undefined}
+                aria-describedby={error ? "transaction-help transaction-error" : "transaction-help"}
                 className="field mt-1"
               />
             </div>
@@ -159,11 +168,12 @@ export default function RecordPayment({ order }: Props) {
           onConfirm={record}
           onCancel={() => setAsking(false)}
         >
-          <p>Le site ne peut pas vérifier à votre place. Dans Hyp, la transaction <strong>{transactionId}</strong> doit :</p>
+          <p>Commande {order.id}. Le site ne peut pas vérifier à votre place. Dans Hyp, la transaction <strong>{transactionId}</strong> doit :</p>
           <ul className="list-disc space-y-1 ps-5">
             <li>être <strong>réussie</strong> ;</li>
             <li>être de <strong>{amount}</strong> ;</li>
-            <li>porter le numéro de commande <strong>{order.id}</strong>.</li>
+            <li>dater d’environ <strong>{formatInstant(order.createdAt)}</strong> ;</li>
+            <li>porter la description <strong>{description}</strong>.</li>
           </ul>
           <p>
             {sendDocuments
