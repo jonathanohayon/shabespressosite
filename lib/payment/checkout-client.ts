@@ -36,16 +36,21 @@ export type Refusal =
   | { kind: "price_changed"; amount: number }
   | { kind: "unavailable"; productIds: string[] }
   | { kind: "invalid" }
+  /** This attempt was paid already, by any means. */
+  | { kind: "already_paid"; orderId: string }
   | { kind: "payment_unavailable" };
 
 /** `body` is null when the reply was not JSON, as from a server that is restarting. */
 export function readRefusal(status: number, body: unknown): Refusal {
-  const { error, amount, productIds } = (body ?? {}) as Record<string, unknown>;
+  const { error, amount, productIds, orderId } = (body ?? {}) as Record<string, unknown>;
   if (status === 409 && error === "price_changed" && typeof amount === "number") {
     return { kind: "price_changed", amount };
   }
   if (status === 409 && error === "unavailable" && Array.isArray(productIds)) {
     return { kind: "unavailable", productIds: productIds.filter((id) => typeof id === "string") };
+  }
+  if (status === 409 && error === "already_paid" && typeof orderId === "string") {
+    return { kind: "already_paid", orderId };
   }
   return { kind: status === 400 ? "invalid" : "payment_unavailable" };
 }
@@ -83,6 +88,25 @@ export function handoverText(
   return pickupCity ? t("pickup", { city: pickupCity }) : t("delivery");
 }
 
+/** What the server says of a paid order, whatever the means of payment. */
+export function readConfirmation(data: Record<string, unknown>): Confirmation {
+  const failed = [data.invoice, data.email].some((s) => s === "failed" || s === "unknown");
+  return {
+    screen: failed ? "confirmed_follow_up" : "confirmed",
+    pickupCity: typeof data.pickupCity === "string" ? data.pickupCity : undefined,
+    pickupCityId: typeof data.pickupCityId === "string" ? data.pickupCityId : undefined,
+  };
+}
+
+/** The order is paid: the next one is another attempt. */
+export function forgetAttempt(): void {
+  try {
+    window.sessionStorage.removeItem(ATTEMPT_KEY);
+  } catch {
+    // Storage blocked: there was nothing to forget.
+  }
+}
+
 /** Asks the server about the payment; anything but its `ok: true` is not paid. */
 export async function confirmPayment(query: string): Promise<Confirmation> {
   if (!new URLSearchParams(query).get("Order")) return { screen: "nothing_to_confirm" };
@@ -95,17 +119,8 @@ export async function confirmPayment(query: string): Promise<Confirmation> {
     });
     const data = await res.json();
     if (data?.ok === true) {
-      try {
-        window.sessionStorage.removeItem(ATTEMPT_KEY);
-      } catch {
-        // Storage blocked: there was nothing to forget.
-      }
-      const failed = [data.invoice, data.email].some((s) => s === "failed" || s === "unknown");
-      return {
-        screen: failed ? "confirmed_follow_up" : "confirmed",
-        pickupCity: typeof data.pickupCity === "string" ? data.pickupCity : undefined,
-        pickupCityId: typeof data.pickupCityId === "string" ? data.pickupCityId : undefined,
-      };
+      forgetAttempt();
+      return readConfirmation(data);
     }
     return {
       screen: data?.error === "payment_not_completed" ? "not_completed" : "not_confirmed",

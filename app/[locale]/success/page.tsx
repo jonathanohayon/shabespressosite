@@ -12,6 +12,7 @@ import {
   handoverText,
   type Confirmation,
 } from "@/lib/payment/checkout-client";
+import { confirmPayPal } from "@/lib/payment/paypal-client";
 
 export default function SuccessPage() {
   const { clearCart } = useCart();
@@ -31,7 +32,9 @@ export default function SuccessPage() {
     if (started.current) return;
     started.current = true;
     // The raw query string: Hyp's signature depends on order and duplicates.
-    confirmPayment(window.location.search.slice(1)).then(setResult);
+    const query = window.location.search.slice(1);
+    const paypal = new URLSearchParams(query).get("paypal");
+    (paypal ? confirmPayPal(paypal) : confirmPayment(query)).then(setResult);
   }, []);
 
   const confirmed = screen === "confirmed" || screen === "confirmed_follow_up";

@@ -9,6 +9,7 @@
     "showOrder": "Show order",
     "hideOrder": "Hide order",
     "afterPayment": "After you pay, Hyp shows its own confirmation. The shop then checks your order and sends you the invoice and the confirmation by e-mail.",
+    "afterCardPayment": "After a card payment, Hyp shows its own confirmation. The shop then checks your order and sends you the invoice and the confirmation by e-mail.",
     "payOnce": "Do not pay a second time: if in doubt, write to us.",
     "frameSlow": "The payment page is not showing. You have not been charged.",
     "retry": "Try again",
@@ -24,6 +25,26 @@
       "text": "Order on WhatsApp and we will answer you.",
       "button": "Order on WhatsApp",
       "message": "Hello, I would like to order:"
+    },
+    "paypal": {
+      "loading": "Loading PayPal…",
+      "absent": "PayPal is not available right now. You have not been charged. You can pay by card.",
+      "cancelled": "PayPal payment cancelled. You have not been charged.",
+      "declined": "PayPal declined this payment. You have not been charged. Choose another means in PayPal, or pay by card.",
+      "failed": "The PayPal payment did not go through. You have not been charged.",
+      "checking": "We are confirming your PayPal payment. Do not close this page.",
+      "unknownTitle": "Do not pay a second time.",
+      "unknownText": "We did not get a clear answer from PayPal: your payment may have gone through. Check again, or write to us with the number {order}.",
+      "checkAgain": "Check again",
+      "write": "Write to us",
+      "message": "Hello, my PayPal payment is not confirmed. Order: {order}",
+      "paidByCard": "If you have already paid by card, do not pay again: <link>write to us</link>."
+    },
+    "alreadyPaid": {
+      "title": "This order is already paid.",
+      "text": "Order number: {order}. You have not been charged a second time. If you have any question, write to us.",
+      "message": "Hello, I have a question about my order {order}.",
+      "write": "Write to us"
     }
   }
 }
