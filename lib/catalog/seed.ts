@@ -8,11 +8,12 @@ import { NO_OVERRIDE } from "./pricing";
 import type { ProductOverride } from "./types";
 
 const SEED: Record<string, ProductOverride> = {
-  // Baryton: ₪2,400 on sale at ₪1,920, no end date.
+  // Baryton: ₪2,400 on sale at ₪1,920, no end date. Heavier to send abroad.
   "platinium-shabespresso": {
     price: 2400,
     sale: { price: 1920, startsOn: null, endsOn: null },
     available: true,
+    deliveryAbroad: 500,
   },
 };
 

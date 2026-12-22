@@ -64,8 +64,8 @@ export function toPublicCatalog(shop: Shop, now = new Date()): PublicCatalog {
   return {
     currency: "ILS",
     products: sellableProducts(shop, now).map(
-      ({ id, slug, name, price, regularPrice, originalPrice, sale, available }) => ({
-        id, slug, name, price, regularPrice, originalPrice, sale, available,
+      ({ id, slug, name, price, regularPrice, originalPrice, sale, available, deliveryAbroad }) => ({
+        id, slug, name, price, regularPrice, originalPrice, sale, available, deliveryAbroad,
       }),
     ),
     delivery,

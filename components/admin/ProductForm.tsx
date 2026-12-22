@@ -17,6 +17,7 @@ const ERRORS: Record<ProductSaveError, string> = {
   invalid_sale_price: `Le prix promo doit être un nombre entier de 1 à ${MAX_PRICE}.`,
   sale_not_below_price: "Le prix promo doit être plus bas que le prix.",
   invalid_sale_dates: "La fin de la promo doit être le même jour que le début, ou après.",
+  invalid_delivery_abroad: `La livraison à l’étranger doit être un nombre entier de 0 à ${MAX_PRICE}, ou vide.`,
   unknown_product: "Cette machine n’existe plus sur le site.",
 };
 
