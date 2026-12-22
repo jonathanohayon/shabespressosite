@@ -8,11 +8,12 @@ import HypPayIframe from "@/components/HypPayIframe";
 import Price from "@/components/Price";
 import CheckoutSteps from "@/components/payment/CheckoutSteps";
 import PaymentMethods from "@/components/payment/PaymentMethods";
-import { PICKUP_CITIES, homeDeliveryCost, type PickupCity } from "@/config/shipping";
+import { pickLocale } from "@/config/locales";
 import { useCart } from "@/context/CartContext";
+import { useCatalog, useRefreshCatalog } from "@/context/CatalogContext";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
-import { pickupCityLabel } from "@/lib/cities";
 import { Link } from "@/lib/navigation";
+import type { Refusal } from "@/lib/payment/checkout-client";
 
 type Step = "info" | "shipping" | "pay";
 type PayProps = ComponentProps<typeof HypPayIframe>;
@@ -46,6 +47,8 @@ export default function CartPage() {
   const t = useTranslations("Cart");
   const tp = useTranslations("Payment");
   const locale = useLocale();
+  const { delivery, pickupPoints } = useCatalog();
+  const refreshCatalog = useRefreshCatalog();
 
   const [step, setStep] = useState<Step>("info");
   const [info, setInfo] = useState<Info>(EMPTY_INFO);
@@ -53,14 +56,23 @@ export default function CartPage() {
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({});
   const [infoTried, setInfoTried] = useState(false);
   const [method, setMethod] = useState<"pickup" | "home" | null>(null);
-  const [pickupCity, setPickupCity] = useState<PickupCity | "">("");
+  const [pickupCity, setPickupCity] = useState("");
   const [shippingTried, setShippingTried] = useState(false);
   const [quote, setQuote] = useState<Quote>(null);
+  /** What the buyer saw when they chose to pay; a new price needs a new yes. */
+  const [agreedTotal, setAgreedTotal] = useState(0);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [offSaleTried, setOffSaleTried] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
 
   const isIsrael = country === "IL";
+
+  // The cart can be reached long after the first page: prices are read again here.
+  useEffect(() => {
+    void refreshCatalog();
+  }, [refreshCatalog]);
 
   // Move focus to the new step so keyboard and screen-reader users follow it.
   useEffect(() => {
@@ -82,7 +94,7 @@ export default function CartPage() {
   }, [info, isIsrael, t]);
   const invalidFields = Object.keys(errors) as FieldName[];
 
-  const shippingValid = method === "home" || (method === "pickup" && isIsrael && pickupCity !== "");
+  const shippingValid = method === "home" || (method === "pickup" && isIsrael && pickupPoints.some(({ id }) => id === pickupCity));
 
   // Memoised: a new object identity would restart the payment form.
   const customer = useMemo<PayProps["customer"]>(
@@ -119,6 +131,11 @@ export default function CartPage() {
     );
   }
 
+  const hasOffSale = items.some((i) => !i.available);
+  const homeCost = isIsrael ? delivery.israel : delivery.international;
+  const estimatedShipping = method === "home" ? homeCost : method === "pickup" ? 0 : null;
+  const currentTotal = totalPrice + (estimatedShipping ?? 0);
+
   const setField = (name: FieldName, value: string) => setInfo((p) => ({ ...p, [name]: value }));
 
   function changeCountry(code: string) {
@@ -132,6 +149,10 @@ export default function CartPage() {
 
   function submitInfo(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (hasOffSale) {
+      setOffSaleTried(true);
+      return;
+    }
     if (invalidFields.length > 0) {
       setInfoTried(true);
       e.currentTarget.querySelector<HTMLInputElement>(`[name="${invalidFields[0]}"]`)?.focus();
@@ -146,17 +167,36 @@ export default function CartPage() {
       setShippingTried(true);
       return;
     }
+    if (hasOffSale) {
+      setOffSaleTried(true);
+      setStep("info");
+      return;
+    }
     setQuote(null);
+    setRefusal(null);
+    setAgreedTotal(currentTotal);
     setStep("pay");
   }
 
+  function refused(reason: Refusal) {
+    // The page's own figures were out of date.
+    if (reason.kind !== "payment_unavailable") void refreshCatalog();
+    if (reason.kind === "price_changed" || reason.kind === "unavailable") setRefusal(reason);
+  }
+
+  function offSaleNames(reason: Refusal) {
+    const ids = reason.kind === "unavailable" ? reason.productIds : [];
+    const names = items.filter(({ product }) => ids.includes(product.id)).map(({ product }) => product.name);
+    return { count: names.length, names: new Intl.ListFormat(locale, { type: "conjunction" }).format(names) };
+  }
+
   const locked = step !== "info";
-  const estimatedShipping = method === "home" ? homeDeliveryCost(isIsrael) : method === "pickup" ? 0 : null;
   // At the payment step the server's figures replace the local estimate.
   const serverQuote = step === "pay" ? quote : null;
   const subtotal = serverQuote?.subtotal ?? totalPrice;
   const shippingCost = serverQuote?.shippingCost ?? estimatedShipping;
-  const total = serverQuote?.amount ?? totalPrice + (estimatedShipping ?? 0);
+  const total =
+    serverQuote?.amount ?? (step === "pay" && refusal?.kind === "price_changed" ? refusal.amount : currentTotal);
 
   const field = (name: FieldName, autoComplete: string, type = "text") => (
     <Field
@@ -196,7 +236,7 @@ export default function CartPage() {
           )}
           <div id="order-lines" className={step === "pay" ? `${orderOpen ? "mt-5" : "hidden"} lg:mt-0 lg:block` : ""}>
           <ul className="divide-y divide-line">
-            {items.map(({ product, quantity }) => (
+            {items.map(({ product, quantity, available }) => (
               <li key={product.id} className="flex gap-4 py-4 first:pt-0">
                 <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-sand">
                   <Image src={product.image} alt="" fill sizes="80px" className="object-cover" />
@@ -208,6 +248,7 @@ export default function CartPage() {
                     </h2>
                     <Price amount={product.price * quantity} />
                   </div>
+                  {!available && <p className="mt-1 text-sm text-danger">{t("offSaleLine")}</p>}
                   {locked ? (
                     <p className="mt-1 text-sm text-muted">{t("qty", { count: quantity })}</p>
                   ) : (
@@ -304,6 +345,11 @@ export default function CartPage() {
                   })}
                 </p>
               )}
+              {offSaleTried && hasOffSale && (
+                <p role="alert" className="mt-5 text-sm text-danger">
+                  {t("offSaleBlock")}
+                </p>
+              )}
               <button type="submit" className="btn-primary mt-6 w-full">
                 {t("nextShipping")}
                 <Arrow />
@@ -320,12 +366,12 @@ export default function CartPage() {
                   </h2>
                 </legend>
                 <div className="mt-6 space-y-3">
-                  {isIsrael && (
+                  {isIsrael && pickupPoints.length > 0 && (
                     <Choice
                       checked={method === "pickup"}
                       onSelect={() => setMethod("pickup")}
                       title={t("pickup")}
-                      detail={PICKUP_CITIES.map((c) => pickupCityLabel(c, locale)).join(" · ")}
+                      detail={pickupPoints.map(({ name }) => name[pickLocale(locale)]).join(" · ")}
                       price={t("free")}
                     />
                   )}
@@ -337,13 +383,13 @@ export default function CartPage() {
                       <select
                         id="pickup-city"
                         value={pickupCity}
-                        onChange={(e) => setPickupCity(e.target.value as PickupCity | "")}
+                        onChange={(e) => setPickupCity(e.target.value)}
                         className="h-12 w-full rounded-lg border border-line bg-surface px-3 text-base"
                       >
                         <option value="">{t("selectCity")}</option>
-                        {PICKUP_CITIES.map((c) => (
-                          <option key={c} value={c}>
-                            {pickupCityLabel(c, locale)}
+                        {pickupPoints.map(({ id, name }) => (
+                          <option key={id} value={id}>
+                            {name[pickLocale(locale)]}
                           </option>
                         ))}
                       </select>
@@ -354,7 +400,7 @@ export default function CartPage() {
                     onSelect={() => setMethod("home")}
                     title={t("homeDelivery")}
                     detail={isIsrael ? t("inIsrael") : t("outsideIsrael")}
-                    price={<Price amount={homeDeliveryCost(isIsrael)} />}
+                    price={<Price amount={homeCost} />}
                   />
                 </div>
               </fieldset>
@@ -394,8 +440,44 @@ export default function CartPage() {
                 {tp("toPay")}
                 <Price amount={total} className="text-3xl" />
               </p>
-              <PaymentMethods secured className="mb-5" />
-              <HypPayIframe customer={customer} shipping={shipping} onQuote={setQuote} />
+              {refusal ? (
+                <div role="alert" className="rounded-lg border border-line bg-paper p-6 text-center">
+                  {refusal.kind === "price_changed" ? (
+                    <>
+                      <p>{tp("priceChanged")}</p>
+                      <Price amount={refusal.amount} className="mt-2 block text-3xl" />
+                      <button
+                        type="button"
+                        className="btn-primary mt-5"
+                        onClick={() => {
+                          setAgreedTotal(refusal.amount);
+                          setRefusal(null);
+                        }}
+                      >
+                        {tp("acceptTotal")}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <p>{tp("offSale", offSaleNames(refusal))}</p>
+                      <button type="button" className="btn-primary mt-5" onClick={() => setStep("info")}>
+                        {tp("editCart")}
+                      </button>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <PaymentMethods secured className="mb-5" />
+                  <HypPayIframe
+                    customer={customer}
+                    shipping={shipping}
+                    expectedTotal={agreedTotal}
+                    onQuote={setQuote}
+                    onRefused={refused}
+                  />
+                </>
+              )}
             </div>
           )}
         </div>
