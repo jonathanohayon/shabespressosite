@@ -9,6 +9,7 @@ import Price from "@/components/Price";
 import CheckoutSteps from "@/components/payment/CheckoutSteps";
 import PaymentMethods from "@/components/payment/PaymentMethods";
 import { pickLocale } from "@/config/locales";
+import { CONSENT_VERSION, CONSENT_WORDINGS } from "@/config/marketing-consent";
 import { useCart } from "@/context/CartContext";
 import { useCatalog, useRefreshCatalog } from "@/context/CatalogContext";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
@@ -56,6 +57,8 @@ export default function CartPage() {
   const [country, setCountry] = useState("IL");
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({});
   const [infoTried, setInfoTried] = useState(false);
+  /** Never ticked in advance, and never needed to pay. */
+  const [marketing, setMarketing] = useState(false);
   const [method, setMethod] = useState<"pickup" | "home" | null>(null);
   const [pickupCity, setPickupCity] = useState("");
   const [shippingTried, setShippingTried] = useState(false);
@@ -346,6 +349,17 @@ export default function CartPage() {
                   })}
                 </p>
               )}
+              <label className="mt-6 flex cursor-pointer items-start gap-3 py-2 text-sm leading-relaxed text-muted">
+                <input
+                  type="checkbox"
+                  name="marketing"
+                  checked={marketing}
+                  onChange={(e) => setMarketing(e.target.checked)}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-copper"
+                />
+                {/* Not in messages/: the order stores which version was read. */}
+                <span>{CONSENT_WORDINGS[CONSENT_VERSION][pickLocale(locale)]}</span>
+              </label>
               {offSaleTried && hasOffSale && (
                 <p role="alert" className="mt-5 text-sm text-danger">
                   {t("offSaleBlock")}
@@ -478,6 +492,7 @@ export default function CartPage() {
                     customer={customer}
                     shipping={shipping}
                     expectedTotal={agreedTotal}
+                    marketing={marketing}
                     onQuote={setQuote}
                     onRefused={refused}
                   />
