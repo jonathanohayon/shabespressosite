@@ -5,14 +5,14 @@ import { useRef, useState } from "react";
 import type { OrderDetail, RefundResult } from "@/lib/admin/types";
 import { adminRequest } from "./api";
 import ConfirmDialog from "./ConfirmDialog";
-import { formatInstant, formatMoney } from "./format";
+import { formatDollars, formatInstant, formatMoney } from "./format";
 import { PROVIDER, refundedText, refundMessage, unknownRefund } from "./refund-text";
 import RefundOutcome, { ONLY_CANCEL } from "./RefundOutcome";
 
 type Props = {
   order: Pick<
     OrderDetail,
-    "id" | "createdAt" | "total" | "customerName" | "paidWith" | "transactionId" | "invoice" | "refund" | "refundedAt" | "refundHow" | "refundTransactionId"
+    "id" | "createdAt" | "total" | "dollars" | "customerName" | "paidWith" | "transactionId" | "invoice" | "refund" | "refundedAt" | "refundHow" | "refundTransactionId"
   >;
 };
 
@@ -25,7 +25,7 @@ export default function RefundOrder({ order }: Props) {
   /** After an unclear answer the button must not come back, whatever the page still says. */
   const [locked, setLocked] = useState(false);
   const sent = useRef(false);
-  const amount = formatMoney(order.total);
+  const amount = order.dollars ? formatDollars(order.dollars.total) : formatMoney(order.total);
   const paidWith = order.paidWith ?? "hyp";
   const place = PROVIDER[paidWith];
   // "unknown" and "pending" may exist too: the reminder stays.
@@ -37,7 +37,7 @@ export default function RefundOrder({ order }: Props) {
     setBusy(true);
     setResult(null);
     const { status, data } = await adminRequest<RefundResult>(`orders/${encodeURIComponent(order.id)}/refund`, "POST", {
-      amount: order.total,
+      amount: order.dollars?.total ?? order.total,
     });
     const refused = data !== null && "ok" in data && !data.ok && data.error === "refused";
     setLocked(!refused);

@@ -49,7 +49,8 @@ describe("checkout request", () => {
 
 describe("refused payment link", () => {
   it("tells a new price and an off-sale machine apart from the rest", () => {
-    expect(readRefusal(409, { error: "price_changed", amount: 330 })).toEqual({ kind: "price_changed", amount: 330 });
+    expect(readRefusal(409, { error: "price_changed", amount: 330 })).toEqual({ kind: "price_changed", amount: 330, currency: "ILS" });
+    expect(readRefusal(409, { error: "price_changed", amount: 101, currency: "USD" })).toEqual({ kind: "price_changed", amount: 101, currency: "USD" });
     expect(readRefusal(409, { error: "unavailable", productIds: ["a"] })).toEqual({
       kind: "unavailable",
       productIds: ["a"],
