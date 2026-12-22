@@ -1,0 +1,95 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { formatInstant, formatMoney } from "@/components/admin/format";
+import { countryName, LOCALE_NAMES, METHOD_NAMES } from "@/components/admin/labels";
+import { DeliveryBadge, OrderBadge } from "@/components/admin/order-badges";
+import RetryButton from "@/components/admin/RetryButton";
+import { getAdminService, requireAdmin } from "@/lib/admin";
+
+export const metadata: Metadata = { title: "Commande" };
+
+export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdmin();
+  const service = await getAdminService();
+  const { id } = await params;
+  const order = await service.getOrder(decodeURIComponent(id));
+  if (!order) notFound();
+  const { customer } = order;
+  const city = order.pickupCity
+    ? ((await service.getSettings()).pickupPoints.find((p) => p.id === order.pickupCity)?.name.fr ?? order.pickupCity)
+    : null;
+
+  return (
+    <>
+      <Link href="/admin/commandes" className="inline-flex min-h-11 items-center text-sm text-muted underline-offset-4 hover:text-ink hover:underline">
+        ← Toutes les commandes
+      </Link>
+      <h1 className="mt-1 text-2xl font-semibold tracking-tight">Commande {order.id}</h1>
+      <p className="mt-1 text-muted">
+        {formatInstant(order.createdAt)} · <OrderBadge status={order.status} />
+      </p>
+
+      <div className="mt-6 grid items-start gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <section aria-labelledby="items" className="panel p-4 sm:p-6">
+          <h2 id="items" className="font-semibold">Contenu</h2>
+          <ul className="mt-3 divide-y divide-line">
+            {order.items.map((item) => (
+              <li key={item.productId} className="flex justify-between gap-4 py-3">
+                <span>
+                  {item.name}
+                  <span className="block text-sm text-muted">{item.quantity} × {formatMoney(item.unitPrice)}</span>
+                </span>
+                <span className="tabular-nums">{formatMoney(item.unitPrice * item.quantity)}</span>
+              </li>
+            ))}
+          </ul>
+          <dl className="space-y-2 border-t border-line pt-3">
+            {[["Sous-total", order.subtotal], ["Livraison", order.shippingCost]].map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-4 text-muted">
+                <dt>{label}</dt>
+                <dd className="tabular-nums">{formatMoney(Number(value))}</dd>
+              </div>
+            ))}
+            <div className="flex justify-between gap-4 font-semibold">
+              <dt>Total</dt>
+              <dd className="tabular-nums">{formatMoney(order.total)}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <div className="space-y-4">
+          <section aria-labelledby="sent" className="panel p-4 sm:p-6">
+            <h2 id="sent" className="font-semibold">Envois au client</h2>
+            <div className="mt-3 space-y-4">
+              {(["invoice", "email"] as const).map((what) => (
+                <div key={what}>
+                  <p className="mb-2 flex justify-between gap-4">
+                    <span>{what === "invoice" ? "Facture" : "E-mail de confirmation"}</span>
+                    <DeliveryBadge what={what} status={order[what]} />
+                  </p>
+                  <RetryButton orderId={order.id} what={what} status={order[what]} />
+                </div>
+              ))}
+            </div>
+          </section>
+          <section aria-labelledby="customer" className="panel p-4 sm:p-6">
+            <h2 id="customer" className="font-semibold">Client</h2>
+            <address className="mt-3 break-words not-italic">
+              {customer.firstName} {customer.lastName}
+              <br />
+              <a href={`mailto:${customer.email}`} className="underline underline-offset-4">{customer.email}</a>
+              <br />
+              <a href={`tel:${customer.phone.replace(/[^+\d]/g, "")}`} className="underline underline-offset-4">{customer.phone}</a>
+              <br />
+              {customer.address}, {customer.zip} {customer.city}, {countryName(customer.country)}
+            </address>
+            <p className="mt-3 text-sm text-muted">
+              {METHOD_NAMES[order.method]}{city && ` : ${city}`} · Langue : {LOCALE_NAMES[order.locale]}
+            </p>
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}

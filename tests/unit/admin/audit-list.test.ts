@@ -1,0 +1,33 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it } from "vitest";
+import AuditList from "@/components/admin/AuditList";
+import { createFakeAdminService } from "@/lib/admin/fake";
+
+it("describes every kind of change in words", async () => {
+  const service = createFakeAdminService(() => new Date("2026-12-22T10:00:00Z"));
+  await service.saveProduct("soprano-shabespresso", {
+    price: 310,
+    sale: { price: 250, startsOn: "2026-12-25", endsOn: null },
+    available: false,
+  });
+  const settings = await service.getSettings();
+  await service.saveSettings({
+    delivery: { israel: 40, international: 75 },
+    pickupPoints: settings.pickupPoints.map((p, i) => ({ ...p, active: i > 0 })),
+    orderCopyEmail: null,
+    banner: { enabled: true, text: { fr: "Bonjour", en: "Hello", he: "שלום" } },
+  });
+
+  const text = renderToStaticMarkup(createElement(AuditList, { entries: await service.listAudit() }))
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s/g, " ");
+  expect(text).toContain("Soprano Shabespresso, prix : 295 ₪ → 310 ₪");
+  expect(text).toContain("promotion : aucune → 250 ₪ du 25 décembre 2026");
+  expect(text).toContain("disponible : oui → non");
+  expect(text).toContain("Réglages, frais de livraison : Israël 35 ₪, étranger 75 ₪ → Israël 40 ₪, étranger 75 ₪");
+  expect(text).toContain("bandeau : masqué → « Bonjour »");
+  expect(text).toContain("copie des commandes : shop@example.test → aucune");
+  expect(text).toMatch(/villes de retrait : [^→]+, [^→]+, [^→]+ → [^,]+, [^,]+/);
+  expect(text).not.toMatch(/undefined|\[object/);
+});
