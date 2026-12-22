@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
+
 import { AdminUnavailableError, getAdminService, getAdminSession, requireAdmin } from "@/lib/admin";
 import { createFakeAdminService } from "@/lib/admin/fake";
 import { previousDays, resolveRange } from "@/lib/admin/range";

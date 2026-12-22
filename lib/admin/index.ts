@@ -1,10 +1,12 @@
 /**
- * Entry point of the admin area. Contract stage: closed everywhere, except on a
- * developer's machine with ADMIN_FAKE=1, where it serves made-up data.
+ * Entry point of the admin area. Sign-in is real; the data is not there yet. On
+ * a developer's machine, ADMIN_FAKE=1 signs in and serves made-up data.
  */
 import "server-only";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { readSession, SESSION_COOKIE } from "./session";
 import type { AdminService, AdminSession } from "./types";
 
 /** NODE_ENV is fixed at build time, so a production build cannot turn this on. */
@@ -20,8 +22,9 @@ export class AdminUnavailableError extends Error {
 
 /** null = not signed in. */
 export async function getAdminSession(): Promise<AdminSession | null> {
-  if (!fakeEnabled()) return null;
-  return { expiresAt: new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString() };
+  if (fakeEnabled()) return { expiresAt: new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString() };
+  const expiresAt = readSession((await cookies()).get(SESSION_COOKIE)?.value);
+  return expiresAt && { expiresAt: expiresAt.toISOString() };
 }
 
 /** First line of every /admin page except the login page. */
