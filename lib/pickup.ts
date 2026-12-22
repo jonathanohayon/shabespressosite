@@ -18,6 +18,8 @@ export const hasPartialText = (point: PickupPoint): boolean =>
     return filled > 0 && filled < LOCALES.length;
   });
 
-/** For a paid order: the server gives the city's name, in the language of the order. */
-export const pointNamed = (points: PublicPickupPoint[], name?: string) =>
-  name ? points.find((p) => LOCALES.some((l) => p.name[l] === name)) : undefined;
+/**
+ * By id only: a point no longer offered is not in the list, and another one may
+ * have taken its name. No details are better than another point's address.
+ */
+export const pointById = (points: PublicPickupPoint[], id?: string) => points.find((p) => p.id === id);

@@ -130,11 +130,11 @@ describe("success page decision", () => {
 
   it("names the pickup city for a pickup order only", async () => {
     const full = () => confirmPayment(query);
-    answer(() => Response.json({ ok: true, pickupCity: "Ashdod" }));
-    expect(await full()).toEqual({ screen: "confirmed", pickupCity: "Ashdod" });
-    for (const pickupCity of [null, 7]) {
-      answer(() => Response.json({ ok: true, pickupCity }));
-      expect((await full()).pickupCity).toBeUndefined();
+    answer(() => Response.json({ ok: true, pickupCity: "אשדוד", pickupCityId: "Ashdod" }));
+    expect(await full()).toEqual({ screen: "confirmed", pickupCity: "אשדוד", pickupCityId: "Ashdod" });
+    for (const value of [null, 7]) {
+      answer(() => Response.json({ ok: true, pickupCity: value, pickupCityId: value }));
+      expect(await full()).toEqual({ screen: "confirmed", pickupCity: undefined, pickupCityId: undefined });
     }
   });
 
