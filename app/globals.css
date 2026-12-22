@@ -1,145 +1,78 @@
 @import "tailwindcss";
 
+/* Design tokens. One copper accent, solid ink, warm paper. No gradient text. */
 :root {
-  --bg:          #ffffff;
-  --surface:     #ffffff;
-  --surface-2:   #faf7f4;
-  --copper:      #c4521a;
-  --copper-light:#e06830;
+  --paper: #fbf8f4;
+  --surface: #ffffff;
+  --sand: #f3ece3;
+  --ink: #1c0f08;
+  --muted: #6b5040;
+  --copper: #b04615;
   --copper-dark: #8a3510;
-  --gold:        #b8920a;
-  --gold-light:  #d4aa30;
-  --gold-dark:   #7a6008;
-  --mahogany:    #6b3520;
-  --text:        #1c0f08;
-  --muted:       #7a5c45;
-  --border:      rgba(196, 82, 26, 0.12);
+  --line: #e6dace;
+  --danger: #b3261e;
 }
 
-* { box-sizing: border-box; }
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sand: var(--sand);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-copper: var(--copper);
+  --color-copper-dark: var(--copper-dark);
+  --color-line: var(--line);
+  --color-danger: var(--danger);
+  --font-display: var(--font-playfair), Georgia, serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+}
 
 html { scroll-behavior: smooth; }
 
 body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-inter), sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-inter), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Copper-gold gradient text */
-.gold-text {
-  background: linear-gradient(135deg, #d4aa30 0%, #f5e8d0 50%, #c4521a 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+/* Hebrew gets real Hebrew typefaces, never a Latin fallback. */
+html[lang="he"] body { font-family: var(--font-heebo), system-ui, sans-serif; }
+html[lang="he"] .font-display { font-family: var(--font-frank), Georgia, serif; }
+/* Letter-spacing breaks Hebrew words apart. */
+html[lang="he"] * { letter-spacing: normal !important; }
+
+:focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
+
+@layer components {
+  .container-page { width: 100%; max-width: 72rem; margin-inline: auto; padding-inline: 1.25rem; }
+  .section { padding-block: 4rem; }
+  @media (min-width: 768px) {
+    .container-page { padding-inline: 2rem; }
+    .section { padding-block: 6rem; }
+  }
+
+  .btn-primary, .btn-secondary, .btn-gold {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    min-height: 3rem; padding: 0.75rem 1.75rem; border-radius: 0.5rem;
+    font-weight: 600; font-size: 1rem; line-height: 1.25; text-align: center;
+    border: 1px solid var(--copper); cursor: pointer;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+  }
+  /* .btn-gold and .card-luxury are legacy names still used by the success page. */
+  .btn-primary, .btn-gold { background: var(--copper); color: #fff; }
+  .btn-primary:hover, .btn-gold:hover { background: var(--copper-dark); border-color: var(--copper-dark); }
+  .btn-secondary { background: transparent; color: var(--ink); border-color: var(--line); }
+  .btn-secondary:hover { border-color: var(--ink); }
+  .btn-primary:disabled { background: var(--sand); border-color: var(--line); color: var(--muted); cursor: not-allowed; }
+
+  .card, .card-luxury { background: var(--surface); border: 1px solid var(--line); border-radius: 0.75rem; }
+
+  /* Directional arrows: wrap in .flip-rtl to mirror them in Hebrew. */
+  [dir="rtl"] .flip-rtl { transform: scaleX(-1); }
 }
 
-/* Shimmer animation */
-@keyframes shimmer {
-  0% { background-position: -200% center; }
-  100% { background-position: 200% center; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
-
-.shimmer {
-  background: linear-gradient(90deg, #c4521a 0%, #d98a1e 30%, #dba520 50%, #d98a1e 70%, #c4521a 100%);
-  background-size: 250% auto;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  animation: shimmer 3.5s linear infinite;
-}
-
-/* Particle float */
-@keyframes float {
-  0%, 100% { transform: translateY(0px) rotate(0deg); opacity: 0; }
-  10% { opacity: 1; }
-  90% { opacity: 0.6; }
-  100% { transform: translateY(-120px) rotate(15deg); opacity: 0; }
-}
-
-/* Copper glow */
-@keyframes glow-pulse {
-  0%, 100% { box-shadow: 0 0 20px rgba(196, 82, 26, 0.4); }
-  50% { box-shadow: 0 0 50px rgba(196, 82, 26, 0.7), 0 0 100px rgba(212, 170, 48, 0.2); }
-}
-
-/* Scan line */
-@keyframes scan {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
-}
-
-/* Noise texture overlay */
-.noise::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
-  pointer-events: none;
-  z-index: 0;
-}
-
-/* Custom scrollbar */
-::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { background: #f5ede0; }
-::-webkit-scrollbar-thumb { background: #c4521a; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #e06830; }
-
-/* Button shine */
-@keyframes btn-shine {
-  0% { left: -100%; }
-  100% { left: 200%; }
-}
-
-.btn-gold {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(135deg, #c4521a, #8a3510);
-  color: #f5e8d0;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  transition: all 0.3s ease;
-  border: 1px solid rgba(212, 170, 48, 0.3);
-}
-
-.btn-gold::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 60%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(245,232,208,0.25), transparent);
-  transform: skewX(-20deg);
-  animation: btn-shine 2.5s ease-in-out infinite;
-}
-
-.btn-gold:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 30px rgba(196, 82, 26, 0.5), 0 0 20px rgba(212, 170, 48, 0.2);
-  background: linear-gradient(135deg, #d4621a, #c4521a);
-}
-
-/* Card copper border */
-.card-luxury {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-}
-
-.card-luxury:hover {
-  border-color: rgba(196, 82, 26, 0.4);
-  box-shadow: 0 12px 40px rgba(196, 82, 26, 0.12), 0 2px 8px rgba(0,0,0,0.06);
-}
-
-/* Horizontal copper-gold line */
-.gold-line {
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--copper), var(--gold), transparent);
-}
-
-/* Custom scrollbar — copper */
-::-webkit-scrollbar-thumb { background: var(--copper-dark); }
-::-webkit-scrollbar-thumb:hover { background: var(--copper); }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import { Playfair_Display, Inter } from "next/font/google";
+import { Playfair_Display, Inter, Frank_Ruhl_Libre, Heebo } from "next/font/google";
 import "../globals.css";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
@@ -13,6 +13,9 @@ import { CartProvider } from "@/context/CartContext";
 
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"] });
 const inter    = Inter({ variable: "--font-inter", subsets: ["latin"] });
+// Loaded on demand: only /he references them, so Latin pages do not preload them.
+const frank = Frank_Ruhl_Libre({ variable: "--font-frank", subsets: ["hebrew", "latin"], preload: false });
+const heebo = Heebo({ variable: "--font-heebo", subsets: ["hebrew", "latin"], preload: false });
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -38,14 +41,14 @@ export default async function LocaleLayout({
   const dir = locale === "he" ? "rtl" : "ltr";
 
   return (
-    <html lang={locale} dir={dir} className={`${playfair.variable} ${inter.variable} h-full`}>
+    <html lang={locale} dir={dir} className={`${playfair.variable} ${inter.variable} ${frank.variable} ${heebo.variable} h-full`}>
       <head>
         <Script
           src="https://pps.creditguard.co.il/plugins/applePayOnIframe.js"
           strategy="beforeInteractive"
         />
       </head>
-      <body className="min-h-full flex flex-col bg-white text-[#1c0f08]">
+      <body className="min-h-full flex flex-col bg-paper text-ink">
         <NextIntlClientProvider messages={messages}>
           <CartProvider>
             <Navbar />
