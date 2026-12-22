@@ -21,6 +21,8 @@ it("describes every kind of change in words", async () => {
     reviewEmail: false,
   });
 
+  await service.setCancelled("SBFAKE0000", true);
+
   const text = renderToStaticMarkup(createElement(AuditList, { entries: await service.listAudit() }))
     .replace(/<[^>]+>/g, "")
     .replace(/\s/g, " ");
@@ -29,6 +31,7 @@ it("describes every kind of change in words", async () => {
   expect(text).toContain("disponible : oui → non");
   expect(text).toContain("Réglages, frais de livraison : Israël 35 ₪, étranger 75 ₪ → Israël 40 ₪, étranger 75 ₪");
   expect(text).toContain("bandeau : masqué → « Bonjour »");
+  expect(text).toContain("Commande SBFAKE0000, annulée : non → oui");
   expect(text).toContain("e-mail de conseils : désactivé → activé");
   expect(text).toContain("copie des commandes : shop@example.test → aucune");
   expect(text).toMatch(/villes de retrait : [^→]+, [^→]+, [^→]+ → [^,]+, [^,]+/);

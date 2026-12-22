@@ -3,6 +3,7 @@ import { GET, POST } from "@/app/api/unsubscribe/route";
 import type { ShopSettings } from "@/lib/admin/types";
 import { loadShop, saveSettings } from "@/lib/catalog/store";
 import { query } from "@/lib/db";
+import { setCancelled } from "@/lib/orders/store";
 import { runHourlyJobs } from "@/lib/orders/hourly";
 import { isSendingTime } from "@/lib/orders/follow-ups";
 import {
@@ -75,6 +76,15 @@ it("sends each e-mail once, 7 and 21 days after the payment", async () => {
     });
   }
   expect(await run()).toEqual([]);
+});
+
+it("is not sent for a cancelled order, unless restored", async () => {
+  await switchOn({ tipsEmail: true });
+  const id = await paid("8 days");
+  await setCancelled(id, true);
+  expect(await run()).toEqual([]);
+  await setCancelled(id, false);
+  expect(await run()).toHaveLength(1);
 });
 
 it("is sent once by several containers", async () => {

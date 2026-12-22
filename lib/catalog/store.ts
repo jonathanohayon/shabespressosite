@@ -72,12 +72,13 @@ export const saveSettings = (next: ShopSettings): Promise<SettingsSaveError[]> =
     errors: settingsErrors(next, settings),
   }));
 
-export async function listHistory(limit: number): Promise<AuditEntry[]> {
+export async function listHistory(limit: number, subject?: string): Promise<AuditEntry[]> {
   const rows = await query<{
     at: Date; subject: string; field: string; old_value: unknown; new_value: unknown;
   }>(
-    "SELECT at, subject, field, old_value, new_value FROM shop_history ORDER BY id DESC LIMIT $1",
-    [limit],
+    `SELECT at, subject, field, old_value, new_value FROM shop_history
+      WHERE $2::text IS NULL OR subject = $2 ORDER BY id DESC LIMIT $1`,
+    [limit, subject ?? null],
   );
   return rows.map(({ at, subject, field, old_value, new_value }) => ({
     at: at.toISOString(),

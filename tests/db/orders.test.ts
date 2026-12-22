@@ -8,6 +8,7 @@ vi.mock("@/lib/admin/session", async (load) => ({
   readSession: () => (session.open ? { openedAt: Date.now(), expiresAt: Date.now() + 1000 } : null),
 }));
 
+import { POST as cancelRoute } from "@/app/api/admin/orders/[id]/cancel/route";
 import { POST as retryRoute } from "@/app/api/admin/orders/[id]/retry/route";
 import { adminService as admin } from "@/lib/admin/service";
 import { lastSignOut, signOutEverywhere } from "@/lib/admin/sign-out";
@@ -22,6 +23,7 @@ beforeEach(async () => {
   useFakeEnv();
   captureLogs();
   await query("DELETE FROM orders");
+  await query("DELETE FROM admin_sign_out");
 });
 
 async function paid(over: Parameters<typeof stubProviders>[0] = {}) {
@@ -175,4 +177,65 @@ it("remembers the last sign-out", async () => {
   await signOutEverywhere(2_000_000_000_000);
   await signOutEverywhere(1_000);
   expect(await lastSignOut()).toBe(2_000_000_000_000);
+});
+
+describe("a cancelled order", () => {
+  const revenue = async () => (await admin.getStats({ preset: "today" }))!.current;
+
+  it("leaves revenue but stays paid and visible, and can be restored", async () => {
+    const id = await paid({ invoice: refused });
+    await paid();
+    const before = await revenue();
+    const calls = stubProviders();
+
+    const first = await admin.setCancelled(id, true);
+    expect(first).toEqual({ ok: true, cancelledAt: expect.any(String) });
+    expect(await admin.setCancelled(id, true)).toEqual(first); // twice is harmless
+    expect(await admin.getOrder(id)).toMatchObject({ status: "paid", cancelledAt: expect.any(String), invoice: "failed" });
+    expect((await admin.listOrders({ status: "paid" })).orders.map((o) => o.id)).toContain(id);
+    expect((await admin.listOrders({ needsAttention: true })).orders).toEqual([]);
+    expect(await admin.retry(id, { what: "invoice" })).toEqual({ ok: false, error: "not_retryable" });
+    expect(await revenue()).toMatchObject({ revenue: before.revenue / 2, paidOrders: 1, funnel: { paid: 2 } });
+
+    expect(await admin.setCancelled(id, false)).toEqual({ ok: true, cancelledAt: null });
+    expect(await revenue()).toEqual(before);
+    expect((await admin.listOrders({ needsAttention: true })).orders.map((o) => o.id)).toEqual([id]);
+    // Hyp, Yeshinvoice and the buyer hear nothing.
+    expect(calls).toEqual({ sign: [], verify: [], invoice: [], email: [] });
+
+    const history = await admin.listAudit(`order:${id}`);
+    expect(history.map(({ field, oldValue, newValue }) => [field, oldValue, newValue])).toEqual([
+      ["cancelled", true, false],
+      ["cancelled", false, true],
+    ]);
+  });
+
+  it("is recorded once when two clicks arrive together", async () => {
+    const id = await paid();
+    await Promise.all([admin.setCancelled(id, true), admin.setCancelled(id, true)]);
+    expect(await admin.listAudit(`order:${id}`)).toHaveLength(1);
+  });
+
+  it("goes through the route, for a signed-in admin only", async () => {
+    const id = await paid();
+    const { body: unpaid } = await create();
+    const send = async (order: string, body: unknown, origin = "https://shop.test") => {
+      const req = new NextRequest("https://shop.test/x", {
+        method: "POST",
+        headers: { origin, host: "shop.test" },
+        body: JSON.stringify(body),
+      });
+      const res = await cancelRoute(req, { params: Promise.resolve({ id: order }) });
+      return [res.status, await res.json()];
+    };
+    session.open = false;
+    expect((await send(id, { cancelled: true }))[0]).toBe(401);
+    session.open = true;
+    expect((await send(id, { cancelled: true }, "https://evil.test"))[0]).toBe(403);
+    for (const body of [null, {}, { cancelled: "true" }]) expect((await send(id, body))[0]).toBe(400);
+    expect(await send("nope", { cancelled: true })).toEqual([404, { ok: false, error: "not_found" }]);
+    expect(await send(unpaid.orderId, { cancelled: true })).toEqual([409, { ok: false, error: "not_paid" }]);
+    expect(await admin.getOrder(id)).toMatchObject({ cancelledAt: null });
+    expect(await send(id, { cancelled: true })).toEqual([200, { ok: true, cancelledAt: expect.any(String) }]);
+  });
 });
