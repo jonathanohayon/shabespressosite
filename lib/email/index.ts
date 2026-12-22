@@ -2,6 +2,7 @@
 
 import { Resend } from "resend";
 import { EMAIL_FROM } from "@/config/brand";
+import type { PickupPoint } from "@/lib/catalog/types";
 import type { SendOutcome } from "@/lib/orders/types";
 import type { Order } from "@/lib/payment/order";
 import { renderOrderEmail } from "./render";
@@ -12,8 +13,9 @@ export async function sendOrderEmail(
   order: Order,
   to: string,
   audience: "customer" | "shop",
+  pickupPoint: PickupPoint | null,
 ): Promise<SendOutcome> {
-  const { subject, html } = renderOrderEmail({ ...order, orderId: order.id });
+  const { subject, html } = renderOrderEmail({ ...order, orderId: order.id, pickupPoint });
   return sendEmail({ to, subject, html }, `order/${audience}/${order.id}`);
 }
 

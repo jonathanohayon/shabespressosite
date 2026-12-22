@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SaveResult, SettingsSaveError, ShopSettings } from "@/lib/admin/types";
+import { NO_PICKUP_DETAILS } from "@/lib/catalog/base";
 import type { PickupPoint } from "@/lib/catalog/types";
 import { adminRequest, saveFailure } from "./api";
 import Switch from "./Switch";
@@ -49,10 +50,10 @@ export default function SettingsForm({ settings }: { settings: ShopSettings }) {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const taken = new Set(cities.filter((c) => !c.added).map((c) => c.id));
-    const pickupPoints = cities.map(({ id, name, active, added }) => {
-      const finalId = added ? newId(name.en, taken) : id;
+    const pickupPoints = cities.map(({ added, ...city }) => {
+      const finalId = added ? newId(city.name.en, taken) : city.id;
       taken.add(finalId);
-      return { id: finalId, name, active };
+      return { ...city, id: finalId };
     });
     const next: ShopSettings = {
       delivery: { israel: toNumber(israel), international: toNumber(international) },
@@ -128,7 +129,7 @@ export default function SettingsForm({ settings }: { settings: ShopSettings }) {
           onClick={() =>
             setCities((list) => [
               ...list,
-              { key: crypto.randomUUID(), id: "", name: { fr: "", en: "", he: "" }, active: true, added: true },
+              { key: crypto.randomUUID(), id: "", name: { fr: "", en: "", he: "" }, active: true, ...NO_PICKUP_DETAILS, added: true },
             ])
           }
         >

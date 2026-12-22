@@ -40,6 +40,14 @@ export type PickupPoint = {
   id: string;
   name: Localized<string>;
   active: boolean;
+  /** In all three languages, or "" in all three = not filled in: hide the line. */
+  address: Localized<string>;
+  /** Free text, line breaks allowed. */
+  hours: Localized<string>;
+  instructions: Localized<string>;
+  /** "" = not filled in. */
+  phone: string;
+  contact: string;
 };
 
 export type DeliveryFees = { israel: WholeShekels; international: WholeShekels };

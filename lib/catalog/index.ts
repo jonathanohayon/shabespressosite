@@ -9,7 +9,7 @@ import { cache } from "react";
 import type { Locale } from "@/config/locales";
 import { baseShop, sellableProducts, toPublicCatalog, type Shop } from "./base";
 import { loadShop } from "./store";
-import type { PublicCatalog, SellableProduct } from "./types";
+import type { PickupPoint, PublicCatalog, SellableProduct } from "./types";
 
 /** Once per page render, however many components ask. */
 const shopForPages = cache(async (): Promise<Shop> => {
@@ -53,8 +53,13 @@ export async function getOrderCopyEmail(): Promise<string | null> {
   return (await loadShop()).settings.orderCopyEmail;
 }
 
-/** The buyer's name for a pickup city, even one no longer offered. Never throws. */
-export async function pickupCityName(id: string, locale: Locale): Promise<string> {
+/** Where an order is picked up, even if the city is no longer offered. Never throws. */
+export async function getPickupPoint(id: string): Promise<PickupPoint | null> {
   const { settings } = await shopForPages();
-  return settings.pickupPoints.find((p) => p.id === id)?.name[locale] || id;
+  return settings.pickupPoints.find((p) => p.id === id) ?? null;
+}
+
+/** The city's name in the buyer's language. Never throws. */
+export async function pickupCityName(id: string, locale: Locale): Promise<string> {
+  return (await getPickupPoint(id))?.name[locale] || id;
 }

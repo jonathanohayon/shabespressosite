@@ -15,6 +15,20 @@ import type { ProductOverride, PublicCatalog, SellableProduct } from "./types";
 /** Everything the admin can change. A product missing from `overrides` was never changed. */
 export type Shop = { overrides: Map<string, ProductOverride>; settings: ShopSettings };
 
+const EMPTY = { fr: "", en: "", he: "" };
+
+/**
+ * Never fill these in here: they name real people, and this repository is
+ * public. They are typed in the admin settings.
+ */
+export const NO_PICKUP_DETAILS = {
+  address: EMPTY,
+  hours: EMPTY,
+  instructions: EMPTY,
+  phone: "",
+  contact: "",
+};
+
 export function baseShop(orderCopyEmail: string | null = null): Shop {
   return {
     overrides: new Map(),
@@ -28,9 +42,10 @@ export function baseShop(orderCopyEmail: string | null = null): Shop {
           he: pickupCityLabel(id, "he"),
         },
         active: true,
+        ...structuredClone(NO_PICKUP_DETAILS),
       })),
       orderCopyEmail,
-      banner: { enabled: false, text: { fr: "", en: "", he: "" } },
+      banner: { enabled: false, text: { ...EMPTY } },
     },
   };
 }
@@ -52,7 +67,11 @@ export function toPublicCatalog(shop: Shop, now = new Date()): PublicCatalog {
       }),
     ),
     delivery,
-    pickupPoints: pickupPoints.filter((p) => p.active).map(({ id, name }) => ({ id, name })),
+    pickupPoints: pickupPoints
+      .filter((p) => p.active)
+      .map(({ id, name, address, hours, instructions, phone, contact }) => ({
+        id, name, address, hours, instructions, phone, contact,
+      })),
     banner: banner.enabled ? banner.text : null,
   };
 }
