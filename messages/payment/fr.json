@@ -8,6 +8,7 @@
     "stepDone": "Étape terminée",
     "showOrder": "Voir la commande",
     "hideOrder": "Masquer la commande",
+    "afterPayment": "Après le paiement, Hyp affiche sa propre confirmation. Votre commande est ensuite vérifiée par la boutique, qui vous envoie la facture et la confirmation par e-mail.",
     "frameSlow": "La page de paiement ne s’affiche pas. Rien n’a été débité.",
     "retry": "Réessayer",
     "instalments": "ou {count} paiements de {amount}",

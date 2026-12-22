@@ -1,7 +1,14 @@
 import { useTranslations } from "next-intl";
 import { ONLINE_PAYMENT_OPEN } from "@/config/payment";
-import { PAYMENT_METHODS } from "@/config/payment-methods";
-import { GOOGLE_PAY_PATH } from "./marks";
+import { PAYMENT_METHODS, type PaymentMethodId } from "@/config/payment-methods";
+import { APPLE_PAY_PATH, GOOGLE_PAY_PATH, PAYPAL_PATH } from "./marks";
+
+/** The card has a drawing of its own; bit is a word until its owner's mark is here. */
+const MARKS: Record<Exclude<PaymentMethodId, "card" | "bit">, { name: string; path: string; className: string }> = {
+  googlepay: { name: "Google Pay", path: GOOGLE_PAY_PATH, className: "h-9 w-9" },
+  applepay: { name: "Apple Pay", path: APPLE_PAY_PATH, className: "h-9 w-9" },
+  paypal: { name: "PayPal", path: PAYPAL_PATH, className: "h-6 w-6" },
+};
 
 type Props = {
   /** Also names Hyp, for the payment step. */
@@ -28,9 +35,11 @@ export default function PaymentMethods({ secured, className = "" }: Props) {
                 </svg>
                 {t("card")}
               </>
+            ) : id === "bit" ? (
+              "bit"
             ) : (
-              <svg role="img" aria-label="Google Pay" viewBox="0 0 24 24" fill="currentColor" className="h-9 w-9">
-                <path d={GOOGLE_PAY_PATH} />
+              <svg role="img" aria-label={MARKS[id].name} viewBox="0 0 24 24" fill="currentColor" className={MARKS[id].className}>
+                <path d={MARKS[id].path} />
               </svg>
             )}
           </li>
