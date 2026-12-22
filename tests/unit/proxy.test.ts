@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
-import { proxy } from "@/proxy";
+import { config, proxy } from "@/proxy";
 
 /** What Next hands over behind a TLS proxy that sends no x-forwarded-port. */
 const PROXIED = {
@@ -106,4 +106,10 @@ describe("locale redirect without a TLS proxy", () => {
     );
     expect(res.headers.get("location")).toBe("https://localhost:3000/fr");
   });
+});
+
+it("leaves the address without a language to the pages that find it themselves", () => {
+  const [matcher] = config.matcher.map((source) => new RegExp(`^${source}$`));
+  for (const path of ["/success", "/admin", "/admin/login", "/api/catalog"]) expect(matcher.test(path)).toBe(false);
+  for (const path of ["/", "/cart", "/fr/success", "/successful", "/administration"]) expect(matcher.test(path)).toBe(true);
 });

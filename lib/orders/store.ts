@@ -162,10 +162,18 @@ export async function findOrder(id: string) {
   return row ? toOrder(row) : null;
 }
 
+export async function findLocale(id: string): Promise<Locale | null> {
+  const [row] = await query<{ locale: Locale }>("SELECT locale FROM orders WHERE id = $1", [id]);
+  return row?.locale ?? null;
+}
+
 /** A payment as its provider numbers it: Hyp's transaction, PayPal's capture. */
 export type Payment = { with: PaidWith; id: string };
 
-/** "second": the order was already paid, by another payment, and both are kept. */
+/**
+ * "second": the order was already paid, by another payment, and both are kept. A
+ * third one has no place on the order: the history keeps its number.
+ */
 export type Claim = "claimed" | "already" | "second" | "used";
 
 /**
@@ -228,7 +236,15 @@ export async function claimPaid(
           [id, payment.with, payment.id, byHand],
         );
         await history(client, "paidTwice", payment.with);
+        return "second";
       }
+      // Typed by hand, it is refused. Confirmed by Hyp or PayPal, it is real.
+      if (byHand) return "already";
+      const { rowCount: known } = await client.query(
+        "SELECT 1 FROM shop_history WHERE subject = $1 AND field = 'extraPayment' AND new_value = $2::jsonb",
+        [`order:${id}`, JSON.stringify(payment.id)],
+      );
+      if (!known) await history(client, "extraPayment", payment.id);
       return "second";
     });
   } catch (error) {
