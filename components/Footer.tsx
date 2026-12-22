@@ -14,6 +14,7 @@ export default async function Footer() {
     { href: "/", label: tNav("home") },
     { href: "/products", label: tNav("machines") },
     { href: "/cart", label: tNav("cart") },
+    { href: "/hotels", label: t("hotels") },
   ];
   const info = [
     { href: "/shipping-returns", label: t("shippingReturns") },

@@ -7,6 +7,7 @@ const PATHS = [
   "",
   "/products",
   ...products.map((p) => `/products/${p.slug}`),
+  "/hotels",
   "/shipping-returns",
   "/faq",
   "/certificates",

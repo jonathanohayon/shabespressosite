@@ -3,6 +3,19 @@
     "whatsapp": "Message us on WhatsApp",
     "email": "Send an email"
   },
+  "InfoHotels": {
+    "metaTitle": "Hotels | Shabespresso",
+    "title": "Espresso at the hotel on Shabbat",
+    "metaDescription": "Manual espresso machines, with no electricity, for hotels that serve coffee on Shabbat.",
+    "intro": "In kosher hotels, the quality of the coffee on Shabbat often disappoints guests.",
+    "problemTitle": "What guests experience",
+    "problem": "During the week, they order an espresso at the bar. On Shabbat, the electric machines are not used, and what is left is mostly instant coffee or filter coffee kept warm.",
+    "machineTitle": "What we offer",
+    "machine": "Our machines press espresso by hand, with no electricity and no battery. The hot water is prepared before Shabbat.",
+    "certificates": "See the certificates of each machine",
+    "contactTitle": "Let's talk about your hotel",
+    "contact": "Write to us on WhatsApp or by email, with the name of your hotel and your question."
+  },
   "InfoShipping": {
     "metaTitle": "Shipping and returns | Shabespresso",
     "title": "Shipping and returns",
