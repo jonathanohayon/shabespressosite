@@ -6,6 +6,7 @@ import { createTranslator } from "next-intl";
 import {
   checkoutAttemptId, confirmPayment, handoverText, readRefusal, toCheckoutRequest,
 } from "@/lib/payment/checkout-client";
+import { CONSENT_VERSION } from "@/config/marketing-consent";
 import { baseShop, toPublicCatalog } from "@/lib/catalog/base";
 import { buildOrderDraft } from "@/lib/payment/order";
 import { products } from "@/lib/products";
@@ -26,21 +27,23 @@ describe("checkout request", () => {
   const items = [{ product: products[0], quantity: 1 }];
 
   it("carries choices only, in the form the server accepts", () => {
-    const home = toCheckoutRequest("he", items, { ...customer, country: "FR", zip: "1" }, { method: "home" });
+    const home = toCheckoutRequest("he", items, { ...customer, country: "FR", zip: "1" }, { method: "home" }, false);
     expect(home).toEqual({
       locale: "he",
       items: [{ id: products[0].id, quantity: 1 }],
       shipping: { method: "home", country: "FR" },
       customer: { ...customer, zip: "1" },
+      marketingConsent: { accepted: false, version: CONSENT_VERSION },
     });
     expect(buildOrderDraft(home, catalog).ok).toBe(true);
-    const pickup = toCheckoutRequest("fr", items, { ...customer, country: "IL" }, { method: "pickup", pickupCity: "Ashdod" });
+    const pickup = toCheckoutRequest("fr", items, { ...customer, country: "IL" }, { method: "pickup", pickupCity: "Ashdod" }, true);
+    expect(pickup?.marketingConsent).toEqual({ accepted: true, version: CONSENT_VERSION });
     expect(pickup?.shipping).toEqual({ method: "pickup", city: "Ashdod" });
     expect(buildOrderDraft(pickup, catalog).ok).toBe(true);
   });
 
   it("refuses a pickup for a customer abroad", () => {
-    expect(toCheckoutRequest("fr", items, { ...customer, country: "FR" }, { method: "pickup", pickupCity: "Ashdod" })).toBeNull();
+    expect(toCheckoutRequest("fr", items, { ...customer, country: "FR" }, { method: "pickup", pickupCity: "Ashdod" }, false)).toBeNull();
   });
 });
 

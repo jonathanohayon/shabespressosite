@@ -1,5 +1,6 @@
 /** Browser side of the checkout: request shape, and what the success page shows. */
 
+import { CONSENT_VERSION } from "@/config/marketing-consent";
 import type { Customer } from "@/lib/hyp";
 
 export type CheckoutShipping =
@@ -12,6 +13,7 @@ export function toCheckoutRequest(
   items: { product: { id: string }; quantity: number }[],
   customer: Customer,
   shipping: CheckoutShipping,
+  marketing: boolean,
 ) {
   const { country, firstName, lastName, email, phone, address, city, zip } = customer;
   // The request has no country for a pickup, so this cannot be left to the server.
@@ -24,6 +26,7 @@ export function toCheckoutRequest(
         ? { method: "pickup" as const, city: shipping.pickupCity }
         : { method: "home" as const, country },
     customer: { firstName, lastName, email, phone, address, city, ...(zip ? { zip } : {}) },
+    marketingConsent: { accepted: marketing, version: CONSENT_VERSION },
   };
 }
 
