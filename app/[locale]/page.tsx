@@ -6,6 +6,7 @@ import Faq from "@/components/home/Faq";
 import FinalCta from "@/components/home/FinalCta";
 import Hero from "@/components/home/Hero";
 import Machines from "@/components/home/Machines";
+import Reviews from "@/components/home/Reviews";
 import Shipping from "@/components/home/Shipping";
 import Steps from "@/components/home/Steps";
 import { pageMetadata } from "@/lib/seo";
@@ -26,6 +27,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       <Facts />
       <Steps />
       <Machines />
+      <Reviews />
       <Certificates />
       <Faq />
       <Shipping />
