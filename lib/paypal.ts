@@ -13,7 +13,13 @@ const TIMEOUT_MS = 20_000;
 const HOSTS = { live: "https://api-m.paypal.com", sandbox: "https://api-m.sandbox.paypal.com" } as const;
 const CURRENCY = "ILS";
 
-/** null = PayPal is not offered: one of the four variables is missing. */
+/** Railway sets several variables with this prefix on everything it runs. */
+const onRailway = () => Object.keys(process.env).some((name) => name.startsWith("RAILWAY_"));
+
+/**
+ * null = PayPal is not offered: one of the four variables is missing, or it is the
+ * sandbox on the real site, where play money would buy a machine and a tax invoice.
+ */
 function config() {
   const {
     PAYPAL_CLIENT_ID: clientId,
@@ -22,6 +28,7 @@ function config() {
     PAYPAL_ENV: env,
   } = process.env;
   if (!clientId || !secret || !webhookId || (env !== "live" && env !== "sandbox")) return null;
+  if (env === "sandbox" && onRailway()) return null;
   return { clientId, secret, webhookId, base: process.env.PAYPAL_API_URL || HOSTS[env] };
 }
 

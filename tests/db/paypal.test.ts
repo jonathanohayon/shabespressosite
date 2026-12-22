@@ -143,6 +143,13 @@ describe("opening a PayPal payment", () => {
       expect(await open()).toEqual({ status: 502, body: { error: "payment_unavailable" } });
       vi.stubEnv(name, KEYS[name as keyof typeof KEYS]);
     }
+    // Play money must never buy anything on the real site.
+    vi.stubEnv("RAILWAY_PUBLIC_DOMAIN", "shop.example.test");
+    expect((await (await getCatalog()).json()).paypalClientId).toBeNull();
+    expect(await open()).toEqual({ status: 502, body: { error: "payment_unavailable" } });
+    expect(await capture("FAKEORDER0001")).toEqual({ status: 402, body: { ok: false, error: "not_completed" } });
+    vi.stubEnv("PAYPAL_ENV", "live");
+    expect((await (await getCatalog()).json()).paypalClientId).toBe("fake-paypal-id");
     vi.stubEnv("PAYPAL_ENV", "production");
     expect((await (await getCatalog()).json()).paypalClientId).toBeNull();
   });
