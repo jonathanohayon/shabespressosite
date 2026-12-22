@@ -10,6 +10,7 @@ it("describes every kind of change in words", async () => {
     price: 310,
     sale: { price: 250, startsOn: "2026-12-25", endsOn: null },
     available: false,
+    deliveryAbroad: null,
   });
   const settings = await service.getSettings();
   await service.saveSettings({
