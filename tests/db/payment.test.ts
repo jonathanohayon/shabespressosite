@@ -239,7 +239,7 @@ describe("verify: a paid order", () => {
   it("is still recorded when its customer was already deleted", async () => {
     const calls = stubProviders();
     const { body: order } = await create();
-    await query("UPDATE orders SET created_at = now() - interval '31 days' WHERE id = $1", [order.orderId]);
+    await query("UPDATE orders SET created_at = now() - interval '61 days' WHERE id = $1", [order.orderId]);
     await forgetUnpaidCustomers();
     expect((await confirm(redirectFor(order))).body).toMatchObject({ ok: true, invoice: "failed", email: "failed" });
     expect(await statusOf(order.orderId)).toBe("paid");

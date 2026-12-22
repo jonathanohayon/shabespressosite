@@ -258,14 +258,27 @@ export async function listOrders(filter: {
   return rows.map(toOrder);
 }
 
-/** Forgets who did not pay within 30 days; the row stays for the statistics. */
-export async function forgetUnpaidCustomers(): Promise<number> {
-  const rows = await query(
+/**
+ * When an unpaid order loses its customer, in SQL: after 30 days, but not before
+ * the shop has had 7 days to look for it in Hyp, and after 60 days in any case.
+ */
+export const forgetAfter = (reportedAt: string) =>
+  `LEAST(GREATEST(created_at + interval '30 days', ${reportedAt} + interval '7 days'), created_at + interval '60 days')`;
+
+/**
+ * Forgets who did not pay; the row stays for the statistics. A payment that Hyp
+ * refused is never listed, so it waits for no list. `unlisted`: the shop was never
+ * told about these, and one of them may have been paid.
+ */
+export async function forgetUnpaidCustomers(): Promise<{ count: number; unlisted: number }> {
+  const rows = await query<{ unlisted: boolean }>(
     `UPDATE orders SET customer = NULL
-      WHERE status <> 'paid' AND customer IS NOT NULL AND created_at < now() - interval '30 days'
-      RETURNING id`,
+      WHERE status <> 'paid' AND customer IS NOT NULL
+        AND now() > CASE WHEN status = 'failed' THEN created_at + interval '30 days'
+                         ELSE ${forgetAfter("COALESCE(reported_at, 'infinity')")} END
+      RETURNING status = 'created' AND reported_at IS NULL AS unlisted`,
   );
-  return rows.length;
+  return { count: rows.length, unlisted: rows.filter((row) => row.unlisted).length };
 }
 
 /** Marks a paid order as cancelled, or undoes it, with its line in the history. Contacts nobody. */
