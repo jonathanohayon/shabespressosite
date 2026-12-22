@@ -13,6 +13,8 @@ type Props = {
   order: Pick<OrderSummary, "id" | "createdAt" | "total" | "customerName">;
   /** As Hyp shows it; the order number is not on its transaction page. */
   description: string;
+  /** The order is paid already: a card payment is then the second one, and nothing is sent. */
+  paidWithPayPal: boolean;
 };
 
 /** Hyp's own numbers; the server applies the same rule. */
@@ -27,13 +29,13 @@ const ERRORS: Record<Extract<RecordPaymentResult, { ok: false }>["error"], strin
 };
 
 /** For a buyer who paid at Hyp but never came back to the site. Nobody checks it but the admin. */
-export default function RecordPayment({ order, description }: Props) {
+export default function RecordPayment({ order, description, paidWithPayPal }: Props) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const repeatRef = useRef<HTMLInputElement>(null);
   const [number, setNumber] = useState("");
   const [repeat, setRepeat] = useState("");
-  const [sendDocuments, setSendDocuments] = useState(order.customerName !== null);
+  const [sendDocuments, setSendDocuments] = useState(order.customerName !== null && !paidWithPayPal);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -76,7 +78,9 @@ export default function RecordPayment({ order, description }: Props) {
     else {
       const failed = [data.invoice, data.email].some(needsAttention);
       setDone(
-        failed
+        data.paidTwice
+          ? "Paiement enregistré : cette commande a été payée deux fois."
+          : failed
           ? "Paiement enregistré, mais un envoi au client n’a pas abouti. Rechargez la page et regardez « Envois au client »."
           : sendDocuments
             ? "Paiement enregistré. La facture et l’e-mail sont partis."
@@ -86,16 +90,16 @@ export default function RecordPayment({ order, description }: Props) {
     router.refresh();
   }
 
-  return (
-    <section aria-labelledby="record" className="panel p-4 sm:p-6">
-      <h2 id="record" className="font-semibold">Le client a payé ?</h2>
+  const form = (
+    <>
       {done ? (
         <p role="status" className="mt-3 text-sm">{done}</p>
       ) : (
         <form onSubmit={ask} noValidate className="mt-3">
           <p className="text-sm text-muted">
-            Le site n’a pas reçu la confirmation. Si Hyp montre un paiement réussi pour cette commande, enregistrez-le ici. Pour
-            le rembourser, enregistrez-le d’abord, ou faites-le directement dans Hyp.
+            {paidWithPayPal
+              ? "Si Hyp montre aussi un paiement réussi pour cette commande, enregistrez-le ici : elle sera notée « payée deux fois », avec les deux numéros."
+              : "Le site n’a pas reçu la confirmation. Si Hyp montre un paiement réussi pour cette commande, enregistrez-le ici. Pour le rembourser, enregistrez-le d’abord, ou faites-le directement dans Hyp."}
           </p>
           <p className="mt-4 text-sm font-semibold">À retrouver dans Hyp</p>
           <dl className="mt-1 space-y-1 rounded-lg border border-line p-3 text-sm">
@@ -141,7 +145,9 @@ export default function RecordPayment({ order, description }: Props) {
             </div>
           ))}
           <p id="transaction-error" role="alert" className="mt-2 text-sm text-danger empty:hidden">{error}</p>
-          {order.customerName === null ? (
+          {paidWithPayPal ? (
+            <p className="mt-4 text-sm text-muted">Rien ne sera envoyé au client.</p>
+          ) : order.customerName === null ? (
             <p className="mt-4 text-sm text-muted">Sans facture ni e-mail : les coordonnées du client ont été supprimées.</p>
           ) : (
             <label className="mt-4 flex cursor-pointer items-start gap-3 py-1 text-sm">
@@ -176,13 +182,27 @@ export default function RecordPayment({ order, description }: Props) {
             <li>décrire la même machine et la même livraison : <strong>{description}</strong>, à peu près.</li>
           </ul>
           <p>
-            {sendDocuments
+            {paidWithPayPal
+              ? "La commande sera notée « payée deux fois ». Rien n’est envoyé au client et rien n’est remboursé."
+              : sendDocuments
               ? `La facture et l’e-mail de confirmation partent aussitôt${order.customerName ? ` à ${order.customerName}` : ""}.`
               : "Aucune facture ne sera créée et le client ne recevra aucun e-mail."}{" "}
             <strong>Vous ne pourrez pas revenir en arrière ici.</strong>
           </p>
         </ConfirmDialog>
       )}
+    </>
+  );
+  // Rare on an order that PayPal has paid: folded, so that the page stays short.
+  return paidWithPayPal ? (
+    <details className="panel p-4 sm:p-6">
+      <summary className="cursor-pointer font-semibold">Le client a aussi payé par carte ?</summary>
+      {form}
+    </details>
+  ) : (
+    <section aria-labelledby="record" className="panel p-4 sm:p-6">
+      <h2 id="record" className="font-semibold">Le client a payé ?</h2>
+      {form}
     </section>
   );
 }
