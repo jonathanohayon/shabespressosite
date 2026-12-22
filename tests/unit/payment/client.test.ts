@@ -4,7 +4,7 @@ import fr from "@/messages/fr.json";
 import he from "@/messages/he.json";
 import { createTranslator } from "next-intl";
 import {
-  checkoutAttemptId, confirmPayment, handoverText, toCheckoutRequest,
+  checkoutAttemptId, confirmPayment, handoverText, readRefusal, toCheckoutRequest,
 } from "@/lib/payment/checkout-client";
 import { baseShop, toPublicCatalog } from "@/lib/catalog/base";
 import { buildOrderDraft } from "@/lib/payment/order";
@@ -41,6 +41,24 @@ describe("checkout request", () => {
 
   it("refuses a pickup for a customer abroad", () => {
     expect(toCheckoutRequest("fr", items, { ...customer, country: "FR" }, { method: "pickup", pickupCity: "Ashdod" })).toBeNull();
+  });
+});
+
+describe("refused payment link", () => {
+  it("tells a new price and an off-sale machine apart from the rest", () => {
+    expect(readRefusal(409, { error: "price_changed", amount: 330 })).toEqual({ kind: "price_changed", amount: 330 });
+    expect(readRefusal(409, { error: "unavailable", productIds: ["a"] })).toEqual({
+      kind: "unavailable",
+      productIds: ["a"],
+    });
+    expect(readRefusal(400, { error: "invalid_shipping" })).toEqual({ kind: "invalid" });
+  });
+
+  it("never invents a price from a reply it cannot read", () => {
+    const closed = { kind: "payment_unavailable" };
+    expect(readRefusal(502, { error: "payment_unavailable" })).toEqual(closed);
+    expect(readRefusal(503, null)).toEqual(closed);
+    expect(readRefusal(409, { error: "price_changed" })).toEqual(closed);
   });
 });
 

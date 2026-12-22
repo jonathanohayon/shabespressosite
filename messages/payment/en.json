@@ -12,6 +12,10 @@
     "retry": "Try again",
     "instalments": "or {count} payments of {amount}",
     "card": "Credit card",
-    "toPay": "Total to pay"
+    "toPay": "Total to pay",
+    "priceChanged": "The price changed while you were ordering. New total to pay:",
+    "acceptTotal": "Continue with this total",
+    "offSale": "{count, plural, one {{names} is off sale for now. Nothing was charged.} other {{names} are off sale for now. Nothing was charged.}}",
+    "editCart": "Edit cart"
   }
 }

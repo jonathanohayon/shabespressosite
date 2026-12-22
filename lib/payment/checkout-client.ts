@@ -27,6 +27,26 @@ export function toCheckoutRequest(
   };
 }
 
+/** Why the server gave no payment link, as far as the buyer is concerned. */
+export type Refusal =
+  /** `amount`: what the order costs now. */
+  | { kind: "price_changed"; amount: number }
+  | { kind: "unavailable"; productIds: string[] }
+  | { kind: "invalid" }
+  | { kind: "payment_unavailable" };
+
+/** `body` is null when the reply was not JSON, as from a server that is restarting. */
+export function readRefusal(status: number, body: unknown): Refusal {
+  const { error, amount, productIds } = (body ?? {}) as Record<string, unknown>;
+  if (status === 409 && error === "price_changed" && typeof amount === "number") {
+    return { kind: "price_changed", amount };
+  }
+  if (status === 409 && error === "unavailable" && Array.isArray(productIds)) {
+    return { kind: "unavailable", productIds: productIds.filter((id) => typeof id === "string") };
+  }
+  return { kind: status === 400 ? "invalid" : "payment_unavailable" };
+}
+
 const ATTEMPT_KEY = "shabespresso:checkout-attempt";
 
 /** The same id for every payment link of this tab until an order is paid. */
