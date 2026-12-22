@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import NextLink from "next/link";
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, usePathname } from "@/lib/navigation";
@@ -67,6 +68,15 @@ export default function Navbar() {
               </Link>
             ))}
           </nav>
+
+          {/* For the shop's owner. Not the localised Link: the admin has no language. */}
+          <NextLink href="/admin" prefetch={false} rel="nofollow" onClick={close} aria-label={t("admin")} title={t("admin")}
+            className="inline-flex size-11 items-center justify-center text-ink transition-colors hover:text-copper md:-me-6">
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
+            </svg>
+          </NextLink>
 
           <Link href="/cart" onClick={close} aria-label={t("cartLabel", { count: totalItems })}
             className="relative inline-flex size-11 items-center justify-center text-ink transition-colors hover:text-copper">

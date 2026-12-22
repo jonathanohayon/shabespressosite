@@ -10,6 +10,7 @@
     "contact": "Contact",
     "cart": "Cart",
     "cartLabel": "{count, plural, =0 {Cart, empty} one {Cart, # item} other {Cart, # items}}",
+    "admin": "Admin login",
     "mainNav": "Main navigation",
     "language": "Language",
     "openMenu": "Open menu",
