@@ -3,10 +3,12 @@ import { Link } from "@/lib/navigation";
 
 /** Only promises the shop already makes elsewhere; each leads to its terms. */
 const POINTS = [
+  { key: "warranty", href: "/shipping-returns#warranty", icon: "M12 3l8 3v6c0 4.5-3.4 7.8-8 9-4.6-1.2-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5" },
+  { key: "pickup", href: "/pickup-points", icon: "M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5" },
+  { key: "payment", icon: "M5.5 10.5h13v10h-13zM8 10.5V7a4 4 0 0 1 8 0v3.5M12 14.5v2" },
+  { key: "certificates", href: "/certificates", icon: "M6 3h12v18H6zM9 7.5h6M9 11h6M9.5 16l1.8 1.8 3.2-3.3" },
   { key: "delivery", href: "/shipping-returns#delivery", icon: "M2.5 6.5h12v10h-12zM14.5 10h4l3 3.5v3h-7M6.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4" },
   { key: "returns", href: "/shipping-returns#cancel", icon: "M4 9h11a5 5 0 0 1 0 10H8M4 9l4-4M4 9l4 4" },
-  { key: "warranty", href: "/shipping-returns#warranty", icon: "M12 3l8 3v6c0 4.5-3.4 7.8-8 9-4.6-1.2-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5" },
-  { key: "payment", icon: "M5.5 10.5h13v10h-13zM8 10.5V7a4 4 0 0 1 8 0v3.5M12 14.5v2" },
 ] as const;
 
 type Props = {
