@@ -11,7 +11,7 @@ import { POST as createRoute } from "@/app/api/paypal/create-order/route";
 import { adminService } from "@/lib/admin/service";
 import { query, transaction } from "@/lib/db";
 import { checkOpenPayPal } from "@/lib/orders/paypal";
-import { beginCapture } from "@/lib/orders/store";
+import { beginCapture, savePayPalId } from "@/lib/orders/store";
 import { captureLogs, checkout, confirm, create, customer, redirectFor, useFakeEnv } from "../unit/payment/helpers";
 import { KEYS, stubPayPal } from "./paypal-stub";
 
@@ -271,21 +271,18 @@ it("replaces a payment or captures it, never both, at the same moment", async ()
 });
 
 it("does not replace a payment whose capture starts at that very moment", async () => {
-  await setRate(33_330);
-  const attemptId = newAttempt();
-  const first = await open(attemptId, american);
-  await setRate(30_000);
-  let reopened!: ReturnType<typeof reopen>;
-  // What `beginCapture` does, stopped halfway until the other request waits for it.
+  const { orderId, paypalOrderId } = await open(newAttempt());
+  let replaced!: Promise<unknown>;
+  // What `beginCapture` does, stopped halfway until the replacement waits for it.
   await transaction(async (client) => {
-    await client.query("SELECT 1 FROM orders WHERE id = $1 FOR UPDATE", [first.orderId]);
-    reopened = reopen(attemptId);
+    await client.query("SELECT 1 FROM orders WHERE id = $1 FOR UPDATE", [orderId]);
+    replaced = savePayPalId(orderId, paypalOrderId, "NEWERPAYPAL", null).catch((error: Error) => error.message);
     await vi.waitFor(async () => {
       const waiting = await query("SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'");
       expect(waiting).toHaveLength(1);
     }, 5_000);
-    await client.query("INSERT INTO paypal_captures (order_id, paypal_order_id) VALUES ($1, $2)", [first.orderId, first.paypalOrderId]);
+    await client.query("INSERT INTO paypal_captures (order_id, paypal_order_id) VALUES ($1, $2)", [orderId, paypalOrderId]);
   });
-  expect(await reopened).toEqual({ status: 502, body: { error: "payment_unavailable" } });
-  expect(await query("SELECT paypal_order_id FROM orders WHERE id = $1", [first.orderId])).toEqual([{ paypal_order_id: first.paypalOrderId }]);
+  expect(await replaced).toContain("not clear yet");
+  expect(await query("SELECT paypal_order_id FROM orders WHERE id = $1", [orderId])).toEqual([{ paypal_order_id: paypalOrderId }]);
 });
