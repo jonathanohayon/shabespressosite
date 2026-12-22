@@ -82,6 +82,9 @@ export default function HeroSection() {
         />
       </div>
 
+      {/* Fondu bas : raccord avec la section suivante */}
+      <div className="absolute bottom-0 left-0 right-0 h-48 pointer-events-none bg-gradient-to-t from-white via-white/95 via-35% to-transparent" />
+
       {/* Ligne cuivrée en haut */}
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c4521a]/40 to-transparent" />
 
@@ -90,10 +93,20 @@ export default function HeroSection() {
         style={{ opacity: contentOpacity, y: contentY }}
         className="relative z-10 text-center px-4 max-w-5xl mx-auto"
       >
+        {/* Voile clair derrière le texte pour la lisibilité */}
+        <div
+          aria-hidden
+          className="md:hidden absolute -inset-x-8 -inset-y-10 -z-10 pointer-events-none bg-white/80 blur-2xl"
+        />
+        <div
+          aria-hidden
+          className="hidden md:block absolute -inset-x-6 -inset-y-12 -z-10 pointer-events-none"
+          style={{ background: "radial-gradient(ellipse at center, rgba(255,255,255,0.86) 0%, rgba(255,255,255,0.7) 45%, rgba(255,255,255,0) 72%)" }}
+        />
         <motion.p
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.3 }}
+          transition={{ duration: 0.4, delay: 0.05 }}
           className="text-[#c4521a] text-sm tracking-[0.35em] uppercase mb-8 flex items-center justify-center gap-4"
         >
           <span className="inline-block w-12 h-px bg-gradient-to-r from-transparent to-[#c4521a]/60" />
@@ -105,9 +118,9 @@ export default function HeroSection() {
           {words.map((word, i) => (
             <motion.span
               key={i}
-              initial={{ opacity: 0, y: 60, filter: "blur(10px)" }}
-              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-              transition={{ duration: 0.9, delay: 0.5 + i * 0.15, ease: [0.25, 0.46, 0.45, 0.94] }}
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.15 + i * 0.08, ease: [0.25, 0.46, 0.45, 0.94] }}
               className={`inline-block mr-[0.3em] drop-shadow-sm ${i % 2 === 0 ? "text-[#1c0f08]" : "shimmer"}`}
             >
               {word}
@@ -118,8 +131,8 @@ export default function HeroSection() {
         <motion.p
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 1.2 }}
-          className="text-[#c8a882] text-base sm:text-lg max-w-lg mx-auto mb-8 sm:mb-12 leading-relaxed px-2"
+          transition={{ duration: 0.4, delay: 0.45 }}
+          className="text-[#4a2f1f] text-base sm:text-lg max-w-lg mx-auto mb-8 sm:mb-12 leading-relaxed px-2"
         >
           {t("subtitle")}
         </motion.p>
@@ -127,13 +140,13 @@ export default function HeroSection() {
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.6, delay: 1.5 }}
+          transition={{ duration: 0.4, delay: 0.55 }}
           className="flex flex-col sm:flex-row gap-4 justify-center items-center"
         >
           <Link href="/products" className="btn-gold px-10 py-4 rounded-full text-sm tracking-widest uppercase shadow-lg">
             {t("ctaPrimary")}
           </Link>
-          <Link href="/#features" className="text-[#c4521a] text-sm tracking-widest uppercase border border-[#c4521a]/30 px-10 py-4 rounded-full hover:border-[#c4521a]/60 hover:bg-[#c4521a]/5 transition-all duration-300">
+          <Link href="/#features" className="text-[#c4521a] text-sm tracking-widest uppercase border border-[#c4521a]/50 bg-white/70 backdrop-blur-sm px-10 py-4 rounded-full hover:border-[#c4521a]/80 hover:bg-white transition-all duration-300">
             {t("ctaSecondary")}
           </Link>
         </motion.div>
@@ -141,7 +154,7 @@ export default function HeroSection() {
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 1.8 }}
+          transition={{ duration: 0.4, delay: 0.65 }}
           className="mt-10 sm:mt-20 grid grid-cols-3 gap-4 sm:gap-8 max-w-lg mx-auto"
         >
           {[
@@ -150,8 +163,8 @@ export default function HeroSection() {
             { value: t("stat3Value"), label: t("stat3Label") },
           ].map(({ value, label }) => (
             <div key={label} className="text-center">
-              <p className="shimmer font-[family-name:var(--font-playfair)] text-xl sm:text-2xl font-bold">{value}</p>
-              <p className="text-[#9a7255] text-[10px] sm:text-xs mt-1 tracking-wide">{label}</p>
+              <p className="text-[#c4521a] font-[family-name:var(--font-playfair)] text-xl sm:text-2xl font-bold">{value}</p>
+              <p className="text-[#5a3d2b] text-[10px] sm:text-xs mt-1 tracking-wide">{label}</p>
             </div>
           ))}
         </motion.div>

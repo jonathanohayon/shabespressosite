@@ -43,7 +43,7 @@ body {
 }
 
 .shimmer {
-  background: linear-gradient(90deg, #c4521a 0%, #e8c84a 30%, #f5e8d0 50%, #d4aa30 70%, #c4521a 100%);
+  background: linear-gradient(90deg, #c4521a 0%, #d98a1e 30%, #dba520 50%, #d98a1e 70%, #c4521a 100%);
   background-size: 250% auto;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;

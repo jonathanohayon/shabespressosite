@@ -7,6 +7,7 @@ import { useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Product } from "@/lib/products";
 import { useCart } from "@/context/CartContext";
+import Price from "@/components/Price";
 
 export default function ProductCard({ product, index = 0 }: { product: Product; index?: number }) {
   const { addItem } = useCart();
@@ -40,10 +41,10 @@ export default function ProductCard({ product, index = 0 }: { product: Product; 
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 60 }}
+      initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration: 0.7, delay: index * 0.15, ease: [0.25, 0.46, 0.45, 0.94] }}
+      viewport={{ once: true, margin: "-40px" }}
+      transition={{ duration: 0.4, delay: index * 0.08, ease: [0.25, 0.46, 0.45, 0.94] }}
       style={{ perspective: 1000 }}
     >
       <motion.div
@@ -91,9 +92,9 @@ export default function ProductCard({ product, index = 0 }: { product: Product; 
           {/* Price + CTA */}
           <div className="flex items-center justify-between">
             <div className="flex items-baseline gap-2">
-              <span className="shimmer font-[family-name:var(--font-playfair)] text-2xl font-bold">₪{product.price}</span>
+              <span className="shimmer font-[family-name:var(--font-playfair)] text-2xl font-bold"><Price amount={product.price} /></span>
               {product.originalPrice > product.price && (
-                <span className="text-[#9a7255] text-sm line-through">₪{product.originalPrice}</span>
+                <span className="text-[#9a7255] text-sm line-through"><Price amount={product.originalPrice} /></span>
               )}
             </div>
 
