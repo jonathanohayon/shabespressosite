@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import en from "@/messages/en.json";
 import fr from "@/messages/fr.json";
 import he from "@/messages/he.json";
-import { confirmPayment, toCheckoutRequest } from "@/lib/payment/checkout-client";
+import { createTranslator } from "next-intl";
+import { confirmPayment, handoverText, toCheckoutRequest } from "@/lib/payment/checkout-client";
 import { loadOrderToken, saveOrderToken } from "@/lib/payment/order-storage";
 import { buildOrderDraft } from "@/lib/payment/order";
 import { products } from "@/lib/products";
@@ -60,7 +61,7 @@ describe("success page decision", () => {
       sent.push(JSON.parse(String(init.body)));
       return reply();
     });
-  const ask = (q = query) => confirmPayment(q, () => storage);
+  const ask = async (q = query) => (await confirmPayment(q, () => storage)).screen;
 
   beforeEach(() => {
     storage = memoryStorage();
@@ -72,7 +73,7 @@ describe("success page decision", () => {
     answer(() => Response.json({ ok: true }));
     expect(await ask("")).toBe("nothing_to_confirm");
     expect(await ask("Order=other")).toBe("nothing_to_confirm");
-    expect(await confirmPayment(query, () => { throw new Error("blocked"); })).toBe("nothing_to_confirm");
+    expect(await confirmPayment(query, () => { throw new Error("blocked"); })).toEqual({ screen: "nothing_to_confirm" });
     expect(sent).toEqual([]);
   });
 
@@ -93,6 +94,16 @@ describe("success page decision", () => {
     expect(await ask()).toBe("confirmed_follow_up");
   });
 
+  it("names the pickup city for a pickup order only", async () => {
+    const full = () => confirmPayment(query, () => storage);
+    answer(() => Response.json({ ok: true, pickupCity: "Ashdod" }));
+    expect(await full()).toEqual({ screen: "confirmed", pickupCity: "Ashdod" });
+    for (const pickupCity of [null, "Nowhere"]) {
+      answer(() => Response.json({ ok: true, pickupCity }));
+      expect((await full()).pickupCity).toBeUndefined();
+    }
+  });
+
   it("separates an unfinished payment from an unknown one", async () => {
     answer(() => Response.json({ ok: false, error: "payment_not_completed" }, { status: 402 }));
     expect(await ask()).toBe("not_completed");
@@ -100,6 +111,16 @@ describe("success page decision", () => {
     expect(await ask()).toBe("not_confirmed");
     answer(() => { throw new Error("offline"); });
     expect(await ask()).toBe("not_confirmed");
+  });
+
+  it.each([
+    ["fr", fr, "Retrait sur place à Jérusalem", /^Livraison/],
+    ["en", en, "Pickup in Jerusalem", /^Delivery/],
+    ["he", he, "איסוף עצמי בירושלים", /^משלוח/],
+  ] as const)("says pickup or delivery, as ordered (%s)", (locale, messages, pickup, delivery) => {
+    const t = createTranslator({ locale, messages, namespace: "Success" });
+    expect(handoverText(t, locale, "Jerusalem")).toBe(pickup);
+    expect(handoverText(t, locale)).toMatch(delivery);
   });
 
   it("has every text in the three languages", () => {

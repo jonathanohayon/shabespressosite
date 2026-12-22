@@ -24,8 +24,14 @@ export async function POST(req: Request) {
   try {
     const result = await getPaidOrder(orderToken, query);
     if (!result.ok) return refuse(result.error);
+    const { id, shipping } = result.order;
     const sent = await fulfilOnce(result.order);
-    return NextResponse.json({ ok: true, orderId: result.order.id, ...sent });
+    return NextResponse.json({
+      ok: true,
+      orderId: id,
+      pickupCity: shipping.method === "pickup" ? shipping.pickupCity : null,
+      ...sent,
+    });
   } catch {
     console.error("[hyp] verify crashed (is HYP_KEY set?)");
     return refuse("verification_unavailable");

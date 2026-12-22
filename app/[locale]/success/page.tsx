@@ -3,13 +3,19 @@
 import { Link } from "@/lib/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/context/CartContext";
-import { useTranslations } from "next-intl";
-import { confirmPayment, type SuccessScreen } from "@/lib/payment/checkout-client";
+import { useLocale, useTranslations } from "next-intl";
+import {
+  confirmPayment,
+  handoverText,
+  type Confirmation,
+} from "@/lib/payment/checkout-client";
 
 export default function SuccessPage() {
   const { clearCart } = useCart();
   const t = useTranslations("Success");
-  const [screen, setScreen] = useState<SuccessScreen | null>(null);
+  const locale = useLocale();
+  const [result, setResult] = useState<Confirmation | null>(null);
+  const screen = result?.screen ?? null;
   const started = useRef(false);
   const cleared = useRef(false);
 
@@ -23,7 +29,7 @@ export default function SuccessPage() {
     started.current = true;
     // The raw query string: Hyp's signature depends on order and duplicates.
     confirmPayment(window.location.search.slice(1), () => window.localStorage).then(
-      setScreen,
+      setResult,
     );
   }, []);
 
@@ -53,7 +59,7 @@ export default function SuccessPage() {
         // The usual text promises a confirmation e-mail, so it is not shown with
         // the notice that something could not be sent.
         desc: screen === "confirmed" ? t("desc") : t("followUp"),
-        hint: t("delivery"),
+        hint: handoverText(t, locale, result?.pickupCity),
         href: "/",
         link: t("back"),
       }
