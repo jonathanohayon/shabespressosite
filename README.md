@@ -61,7 +61,7 @@ NEXT_PUBLIC_BASE_URL=http://localhost:3000 npx next build
 | `EMAIL_ASSETS_BASE_URL` | Logo in e-mails | Falls back to the site address |
 | `DATABASE_URL` | Checkout and admin | No payment link is given, admin sign-in is refused; the pages work |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_KEY` | Admin sign-in | Sign-in is closed, the shop works |
-| `HYP_API_URL`, `YESHINVOICE_API_URL` | Pointing tests at a mock | The real services are used |
+| `HYP_API_URL`, `YESHINVOICE_API_URL`, `YESHINVOICE_DOCUMENT_API_URL` | Pointing tests at a mock | The real services are used |
 
 `HYP_PASSP` is the terminal's API password, not the password of the Hyp website.
 `NEXT_PUBLIC_BASE_URL` is read at build time: redeploy after changing it.

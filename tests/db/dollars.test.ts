@@ -94,11 +94,11 @@ describe("an order in dollars", () => {
     }
   });
 
-  it("shows dollars in the e-mails, makes no invoice in shekels, and counts shekels in the dashboard", async () => {
+  it("shows dollars in the e-mails, makes the invoice in dollars, and counts shekels in the dashboard", async () => {
     const { orderId, amount } = await pay();
     const kept = await detail(orderId);
-    expect(kept).toMatchObject({ status: "paid", paidWith: "paypal", email: "sent", invoice: "failed" });
-    expect(paypal.invoice).toHaveLength(0);
+    expect(kept).toMatchObject({ status: "paid", paidWith: "paypal", email: "sent", invoice: "sent" });
+    expect(paypal.invoice).toMatchObject([{ CurrencyID: 29, payments: [{ Price: amount }] }]);
     expect(paypal.email).toHaveLength(2);
     for (const { html } of paypal.email) {
       expect(html).toContain(`>$${amount}<`);

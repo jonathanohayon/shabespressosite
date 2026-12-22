@@ -25,7 +25,7 @@ export const HYP_RETURNS_BUYERS: boolean = false;
 
 /**
  * true = buyers in the United States may pay in dollars with PayPal. It waits for
- * an invoice in dollars: until then `sendInvoice` refuses these orders.
+ * PayPal itself, and for a first invoice in dollars checked in Yeshinvoice's sandbox.
  */
 export const DOLLARS_OPEN: boolean = false;
 
@@ -60,6 +60,26 @@ export const YESHINVOICE_CURRENCY_ID = {
 export const YESHINVOICE_BASE_URL =
   process.env.YESHINVOICE_API_URL ||
   "https://api.yeshinvoice.co.il/api/v1/wcOrder";
+
+/**
+ * The documented API, used for invoices in dollars: `wcOrder` takes no rate of ours.
+ * Its numbers are not those of `wcOrder`.
+ * https://user.yeshinvoice.co.il/api/doc
+ */
+export const YESHINVOICE_DOCUMENT_URL =
+  process.env.YESHINVOICE_DOCUMENT_API_URL ||
+  "https://api.yeshinvoice.co.il/api/v1.1/createDocument";
+
+export const YESHINVOICE_DOCUMENT = {
+  usd: 29,
+  /** Only Hebrew and English are documented. */
+  langId: { fr: 139, en: 139, he: 359 },
+  taxInvoiceReceipt: 9,
+  closed: 2,
+  /** The default is 4, "without VAT". */
+  vatIncluded: 2,
+  paidWithPayPal: 5,
+} as const;
 
 /** Default invoice configuration when emitting a tax-invoice/receipt. */
 export const INVOICE_DEFAULTS = {

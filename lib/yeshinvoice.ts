@@ -3,13 +3,19 @@
  * after a paid order. Endpoint, magic IDs and per-locale lang map live in
  * `config/payment.ts` + `config/locales.ts`.
  *
- * Endpoint: POST `YESHINVOICE_BASE_URL` (defaults to /api/v1/wcOrder)
- * Auth: SecretKey + UserKey in body.
+ * In shekels: POST `YESHINVOICE_BASE_URL` (defaults to /api/v1/wcOrder), keys in the body.
+ * In dollars: POST `YESHINVOICE_DOCUMENT_URL`, keys in the Authorization header.
  */
 
 import { BRAND } from "@/config/brand";
 import { YESHINVOICE_LANG_ID } from "@/config/locales";
-import { INVOICE_DEFAULTS, YESHINVOICE_BASE_URL } from "@/config/payment";
+import {
+  INVOICE_DEFAULTS,
+  YESHINVOICE_BASE_URL,
+  YESHINVOICE_DOCUMENT,
+  YESHINVOICE_DOCUMENT_URL,
+} from "@/config/payment";
+import type { DollarAmounts } from "@/lib/exchange-rate";
 import type { SendOutcome } from "@/lib/orders/types";
 import { dollarsOf, type Order } from "@/lib/payment/order";
 
@@ -74,17 +80,56 @@ function buildOrderDetails(order: Order) {
   };
 }
 
+/** "yyyy-MM-dd HH:mm" in Israel. */
+const invoiceDate = (now: Date) =>
+  new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Jerusalem" }).format(now);
+
+/** In dollars, at the rate kept with the order, so that the invoice says what the buyer paid. */
+function dollarDocument(order: Order, dollars: DollarAmounts, now: Date) {
+  const { usd, langId, taxInvoiceReceipt, closed, vatIncluded, paidWithPayPal } = YESHINVOICE_DOCUMENT;
+  const { customer: c } = order;
+  const date = invoiceDate(now);
+  const item = (Name: string, Sku: string, Quantity: number, Price: number) => ({
+    Name, Sku, Quantity, Price, vatType: vatIncluded, CurrencyId: usd, Rate: dollars.rate,
+  });
+  return {
+    Title: BRAND.name,
+    DocumentType: taxInvoiceReceipt,
+    statusID: closed,
+    CurrencyID: usd,
+    ExchangeRate: dollars.rate,
+    LangID: langId[order.locale],
+    DateCreated: date,
+    MaxDate: date,
+    RoundPriceAuto: false,
+    SendEmail: true,
+    SendSMS: false,
+    OrderNumber: order.id,
+    // Yeshinvoice refuses a second document with the same key: at most 20 characters.
+    DocumentUniqueKey: order.id,
+    Customer: {
+      Name: `${c.firstName} ${c.lastName}`,
+      EmailAddress: c.email,
+      Phone: c.phone,
+      Address: c.address,
+      City: c.city,
+      ZipCode: c.zip ?? "",
+      CountryCode: c.country,
+    },
+    items: [
+      ...order.items.map(({ product, quantity }) => item(product.name, product.id, quantity, dollars.unitPrices[product.id])),
+      ...(dollars.shippingCost > 0 ? [item(SHIPPING_LABEL[order.locale], "shipping", 1, dollars.shippingCost)] : []),
+    ],
+    payments: [{ TypeID: paidWithPayPal, Price: dollars.total, DueDate: date.slice(0, 10) }],
+  };
+}
+
 /**
  * "failed" only when Yeshinvoice says no, so that no document exists. A throw, a
  * timeout or an unreadable reply is "unknown": a second try could then issue a
  * second tax invoice.
  */
 export async function sendInvoice(order: Order): Promise<SendOutcome> {
-  if (dollarsOf(order)) {
-    // An invoice in shekels would not be what the buyer paid.
-    console.error("[yeshinvoice] no invoice in dollars yet, make it by hand", { orderId: order.id });
-    return "failed";
-  }
   const SecretKey = process.env.YESHINVOICE_SECRET_KEY;
   const UserKey = process.env.YESHINVOICE_USER_KEY;
   if (!SecretKey || !UserKey) {
@@ -92,7 +137,13 @@ export async function sendInvoice(order: Order): Promise<SendOutcome> {
     return "failed";
   }
 
-  const body = {
+  const dollars = dollarsOf(order);
+  if (dollars) {
+    return post(YESHINVOICE_DOCUMENT_URL, dollarDocument(order, dollars, new Date()), {
+      Authorization: JSON.stringify({ secret: SecretKey, userkey: UserKey }),
+    });
+  }
+  return post(YESHINVOICE_BASE_URL, {
     SecretKey,
     UserKey,
     InvoiceTitle: BRAND.name,
@@ -106,11 +157,13 @@ export async function sendInvoice(order: Order): Promise<SendOutcome> {
     Products: buildProducts(order),
     Coupons: [],
     Businesses: [],
-  };
+  });
+}
 
-  const res = await fetch(YESHINVOICE_BASE_URL, {
+async function post(url: string, body: object, headers: Record<string, string> = {}): Promise<SendOutcome> {
+  const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
