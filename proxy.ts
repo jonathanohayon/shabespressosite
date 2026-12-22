@@ -20,7 +20,7 @@ function withPublicPort(request: NextRequest): NextRequest {
   return new NextRequest(request, { headers });
 }
 
-export default function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   return handleLocale(withPublicPort(request));
 }
 

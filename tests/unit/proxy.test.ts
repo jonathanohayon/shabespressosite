@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
-import middleware from "@/middleware";
+import { proxy } from "@/proxy";
 
 /** What Next hands over behind a TLS proxy that sends no x-forwarded-port. */
 const PROXIED = {
@@ -21,7 +21,7 @@ function run(
   headers: Record<string, string>,
   { port = 8080, method = "GET" } = {},
 ) {
-  return middleware(
+  return proxy(
     new NextRequest(`http://localhost:${port}${path}`, { method, headers }),
   );
 }
