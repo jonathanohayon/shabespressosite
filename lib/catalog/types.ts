@@ -19,6 +19,11 @@ export type ProductOverride = {
   price: WholeShekels | null;
   sale: Sale | null;
   available: boolean;
+  /**
+   * For one machine sent outside Israel. null = the general fee of the settings;
+   * 0 = free. The rule is `homeDeliveryFee` in `pricing.ts`.
+   */
+  deliveryAbroad: WholeShekels | null;
 };
 
 /**
@@ -33,6 +38,7 @@ export type SellableProduct = Product & {
   sale: Sale | null;
   /** false = shown but not sellable; the server refuses it at checkout. */
   available: boolean;
+  deliveryAbroad: ProductOverride["deliveryAbroad"];
 };
 
 export type PickupPoint = {
@@ -57,7 +63,7 @@ export type PublicCatalog = {
   currency: "ILS";
   products: Pick<
     SellableProduct,
-    "id" | "slug" | "name" | "price" | "regularPrice" | "originalPrice" | "sale" | "available"
+    "id" | "slug" | "name" | "price" | "regularPrice" | "originalPrice" | "sale" | "available" | "deliveryAbroad"
   >[];
   delivery: DeliveryFees;
   /** Active points only. */

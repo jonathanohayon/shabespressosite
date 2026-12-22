@@ -37,7 +37,11 @@
       "unknownText": "Nous n’avons pas reçu de réponse claire de PayPal : votre paiement est peut-être passé. Vérifiez à nouveau, ou écrivez-nous avec le numéro {order}.",
       "checkAgain": "Vérifier à nouveau",
       "write": "Nous écrire",
-      "message": "Bonjour, mon paiement PayPal n’est pas confirmé. Commande : {order}"
+      "message": "Bonjour, mon paiement PayPal n’est pas confirmé. Commande : {order}",
+      "paidByCard": "Si vous avez déjà payé par carte, ne payez pas une deuxième fois : <link>écrivez-nous</link>.",
+      "alreadyPaidTitle": "Cette commande est déjà payée.",
+      "alreadyPaidText": "Numéro de commande : {order}. PayPal n’a rien débité. Pour toute question, écrivez-nous.",
+      "alreadyPaidMessage": "Bonjour, j’ai une question sur ma commande {order}."
     }
   }
 }

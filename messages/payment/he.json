@@ -37,7 +37,11 @@
       "unknownText": "לא קיבלנו תשובה ברורה מ-PayPal, וייתכן שהתשלום עבר. בדקו שוב, או כתבו לנו עם המספר {order}.",
       "checkAgain": "בדיקה נוספת",
       "write": "כתבו לנו",
-      "message": "שלום, התשלום שלי ב-PayPal לא אושר. הזמנה: {order}"
+      "message": "שלום, התשלום שלי ב-PayPal לא אושר. הזמנה: {order}",
+      "paidByCard": "אם כבר שילמתם בכרטיס, אל תשלמו פעם שנייה: <link>כתבו לנו</link>.",
+      "alreadyPaidTitle": "ההזמנה הזאת כבר שולמה.",
+      "alreadyPaidText": "מספר הזמנה: {order}. לא חויבתם ב-PayPal. לכל שאלה, כתבו לנו.",
+      "alreadyPaidMessage": "שלום, יש לי שאלה על ההזמנה {order}."
     }
   }
 }

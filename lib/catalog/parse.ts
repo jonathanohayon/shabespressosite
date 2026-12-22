@@ -23,7 +23,11 @@ function localized(value: unknown): Localized<string> {
   return { fr: text(names.fr), en: text(names.en), he: text(names.he) };
 }
 
-export function parseOverride(input: unknown): ProductOverride | null {
+/** `deliveryAbroad`: used when the value was saved, or sent by a page opened, before the field existed. */
+export function parseOverride(
+  input: unknown,
+  deliveryAbroad: ProductOverride["deliveryAbroad"],
+): ProductOverride | null {
   if (!isRecord(input) || typeof input.available !== "boolean") return null;
   const { price, sale, available } = input;
   if (sale !== null && !isRecord(sale)) return null;
@@ -35,6 +39,12 @@ export function parseOverride(input: unknown): ProductOverride | null {
       endsOn: day(sale.endsOn),
     },
     available,
+    deliveryAbroad:
+      input.deliveryAbroad === undefined
+        ? deliveryAbroad
+        : input.deliveryAbroad === null
+          ? null
+          : number(input.deliveryAbroad),
   };
 }
 

@@ -9,6 +9,7 @@ import type { Product } from "@/lib/products";
 import { baseShop, overrideOf, type Shop } from "./base";
 import { parseOverride, parseSettings } from "./parse";
 import { overrideErrors, type OverrideError } from "./pricing";
+import { seedOverride } from "./seed";
 import type { ProductOverride } from "./types";
 
 /** Any fixed number, the same in every container. Saves happen one at a time. */
@@ -27,8 +28,9 @@ export async function loadShop(client?: PoolClient): Promise<Shop> {
     if (key === SETTINGS) {
       shop.settings = parseSettings(value) ?? shop.settings;
     } else {
-      const override = parseOverride(value);
-      if (override) shop.overrides.set(key.slice(productKey("").length), override);
+      const id = key.slice(productKey("").length);
+      const override = parseOverride(value, seedOverride(id).deliveryAbroad);
+      if (override) shop.overrides.set(id, override);
     }
   }
   return shop;

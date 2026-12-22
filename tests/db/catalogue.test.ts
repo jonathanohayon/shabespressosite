@@ -91,7 +91,7 @@ describe("prices", () => {
   });
 
   it("gives the form back exactly what it saved, and does not log a save without a change", async () => {
-    const override = { price: 300, sale: { price: 250, startsOn: "2026-12-01", endsOn: "2027-01-31" }, available: false };
+    const override = { price: 300, sale: { price: 250, startsOn: "2026-12-01", endsOn: "2027-01-31" }, available: false, deliveryAbroad: null };
     await saveProduct(soprano.id, override);
     const [product] = await admin.listProducts();
     // The form compares JSON text, so the key order counts.
@@ -105,6 +105,8 @@ describe("prices", () => {
     ["a price of 0", { ...NO_OVERRIDE, price: 0 }, 400, ["invalid_price"]],
     ["a price as text", { ...NO_OVERRIDE, price: "300" }, 400, ["invalid_price"]],
     ["agorot", { ...NO_OVERRIDE, price: 299.9 }, 400, ["invalid_price"]],
+    ["a negative delivery fee", { ...NO_OVERRIDE, deliveryAbroad: -1 }, 400, ["invalid_delivery_abroad"]],
+    ["a delivery fee as text", { ...NO_OVERRIDE, deliveryAbroad: "" }, 400, ["invalid_delivery_abroad"]],
     ["no price", { sale: null, available: true }, 400, ["invalid_price"]],
     ["a sale above the price", { ...NO_OVERRIDE, sale: { ...sale, price: 295 } }, 400, ["sale_not_below_price"]],
     ["an empty sale price", { ...NO_OVERRIDE, sale: { ...sale, price: null } }, 400, ["invalid_sale_price"]],
@@ -114,6 +116,25 @@ describe("prices", () => {
     expect(await saveProduct(soprano.id, body)).toEqual({ status, body: { ok: false, errors } });
     expect(await admin.listAudit()).toEqual([]);
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("keeps the delivery fee abroad of a machine until the owner changes it", async () => {
+    const baryton = products[2];
+    const fee = async () => (await shown()).products[2].deliveryAbroad;
+    const before = { price: 2000, sale: null, available: true };
+    expect(await fee()).toBe(500);
+    // Saved before the field existed.
+    await query("INSERT INTO shop_values VALUES ($1, $2)", [`product:${baryton.id}`, JSON.stringify(before)]);
+    expect(await fee()).toBe(500);
+    for (const deliveryAbroad of [650, null, 0]) {
+      expect((await saveProduct(baryton.id, { ...before, deliveryAbroad })).status).toBe(200);
+      expect(await fee()).toBe(deliveryAbroad);
+      // A page opened before the update does not send it.
+      expect((await saveProduct(baryton.id, { ...before, price: 2100 })).status).toBe(200);
+      expect(await fee()).toBe(deliveryAbroad);
+    }
+    const fields = (await admin.listAudit()).filter((line) => line.field === "deliveryAbroad");
+    expect(fields.map((line) => [line.oldValue, line.newValue])).toEqual([[null, 0], [650, null], [500, 650]]);
   });
 
   it("refuses an unknown machine, another shape, and anyone signed out", async () => {

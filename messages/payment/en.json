@@ -37,7 +37,11 @@
       "unknownText": "We did not get a clear answer from PayPal: your payment may have gone through. Check again, or write to us with the number {order}.",
       "checkAgain": "Check again",
       "write": "Write to us",
-      "message": "Hello, my PayPal payment is not confirmed. Order: {order}"
+      "message": "Hello, my PayPal payment is not confirmed. Order: {order}",
+      "paidByCard": "If you have already paid by card, do not pay again: <link>write to us</link>.",
+      "alreadyPaidTitle": "This order is already paid.",
+      "alreadyPaidText": "Order number: {order}. PayPal has not charged you. If you have any question, write to us.",
+      "alreadyPaidMessage": "Hello, I have a question about my order {order}."
     }
   }
 }

@@ -7,10 +7,12 @@ import { readJson } from "@/lib/payment/read-json";
 type Context = { params: Promise<{ id: string }> };
 
 export const PUT = adminRoute<Context>(async (req, { params }) => {
-  const override = parseOverride(await readJson(req, 2_000));
-  if (!override) return adminJson({ error: "invalid_request" }, 400);
+  const { id } = await params;
   const admin = await getAdminService();
-  const result = await admin.saveProduct((await params).id, override);
+  const saved = (await admin.listProducts()).find((product) => product.id === id);
+  const override = parseOverride(await readJson(req, 2_000), saved?.override.deliveryAbroad ?? null);
+  if (!override) return adminJson({ error: "invalid_request" }, 400);
+  const result = await admin.saveProduct(id, override);
   if (!result.ok) return adminJson(result, result.errors.includes("unknown_product") ? 404 : 400);
   refreshShopPages();
   return adminJson(result);

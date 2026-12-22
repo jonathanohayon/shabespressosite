@@ -21,6 +21,23 @@ describe("creating a PayPal order", () => {
   });
 });
 
+describe("an order already paid", () => {
+  it("is named, and the next purchase is a new attempt", async () => {
+    const removeItem = vi.fn();
+    vi.stubGlobal("window", { sessionStorage: { removeItem } });
+    answer(() => Response.json({ error: "already_paid", orderId: "SB1" }, { status: 409 }));
+    expect(await createPayPalOrder({})).toEqual({ paid: "SB1" });
+    answer(() => Response.json({ ok: false, error: "already_paid", orderId: "SB1" }, { status: 409 }));
+    expect(await capturePayPal("PP1")).toEqual({ state: "already_paid", orderId: "SB1" });
+    expect(removeItem).toHaveBeenCalledTimes(2);
+  });
+
+  it("is not assumed without its number", async () => {
+    answer(() => Response.json({ ok: false, error: "already_paid" }, { status: 409 }));
+    expect(await capturePayPal("PP1")).toEqual({ state: "unknown" });
+  });
+});
+
 describe("capturing a PayPal payment", () => {
   it("is paid only on the server's ok", async () => {
     answer(() => Response.json({ ok: true, invoice: "sent", email: "failed", pickupCity: "Netanya" }));
