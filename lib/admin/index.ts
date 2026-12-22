@@ -28,13 +28,13 @@ export async function requireAdmin(): Promise<AdminSession> {
   return (await getAdminSession()) ?? redirect("/admin/login");
 }
 
-let fake: Promise<AdminService> | undefined;
+/** On globalThis: in development, pages and API routes each load their own copy of this file. */
+const shared = globalThis as { fakeAdmin?: Promise<AdminService> };
 
 /** Its methods throw when the database is down. */
 export async function getAdminService(): Promise<AdminService> {
   if (process.env.NODE_ENV !== "production" && fakeEnabled()) {
-    fake ??= import("./fake").then((m) => m.createFakeAdminService());
-    return fake;
+    return (shared.fakeAdmin ??= import("./fake").then((m) => m.createFakeAdminService()));
   }
   return adminService;
 }
