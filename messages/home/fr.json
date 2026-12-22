@@ -20,8 +20,7 @@
       "title": "Comment ça marche pendant Shabbat",
       "water": { "title": "Préparez l’eau chaude avant Shabbat", "text": "Faites-la chauffer avant l’allumage des bougies et gardez-la au chaud." },
       "coffee": { "title": "Ajoutez l’eau et le café", "text": "Mettez le café en place, puis versez l’eau chaude dans la machine." },
-      "press": { "title": "Pressez à la main", "text": "L’espresso coule dans la tasse, sans rien allumer." },
-      "rabbi": "Pour l’usage pendant Shabbat, suivez l’avis de votre rabbin."
+      "press": { "title": "Pressez à la main", "text": "L’espresso coule dans la tasse, sans rien allumer." }
     },
     "machines": {
       "title": "Trois machines, trois usages",
