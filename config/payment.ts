@@ -7,6 +7,12 @@
 
 import type { Locale } from "@/config/locales";
 
+/**
+ * false = the shop takes orders on WhatsApp: no personal details asked, no
+ * payment page, no payment methods shown. true reopens everything.
+ */
+export const ONLINE_PAYMENT_OPEN: boolean = false;
+
 /** Hyp `tmp` template ID. Currently uses the short form (no address fields,
  *  installments + explicit ApplePay). Switch in one place if Hyp adds new
  *  templates on the masof. */

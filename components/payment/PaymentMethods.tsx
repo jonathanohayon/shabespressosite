@@ -1,4 +1,5 @@
 import { useTranslations } from "next-intl";
+import { ONLINE_PAYMENT_OPEN } from "@/config/payment";
 import { PAYMENT_METHODS } from "@/config/payment-methods";
 import { GOOGLE_PAY_PATH } from "./marks";
 
@@ -11,7 +12,7 @@ type Props = {
 /** Quiet row of the accepted payment methods. */
 export default function PaymentMethods({ secured, className = "" }: Props) {
   const t = useTranslations("Payment");
-  if (PAYMENT_METHODS.length === 0) return null;
+  if (!ONLINE_PAYMENT_OPEN || PAYMENT_METHODS.length === 0) return null;
 
   return (
     <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 text-muted ${className}`}>
