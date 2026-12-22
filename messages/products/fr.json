@@ -1,5 +1,6 @@
 {
   "ProductDetail": {
+    "deliveryAbroad": "Livraison à l'étranger : {price} par machine.",
     "back": "Toutes les machines",
     "add": "Ajouter au panier",
     "addNamed": "Ajouter {name} au panier",

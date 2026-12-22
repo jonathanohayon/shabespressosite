@@ -78,7 +78,7 @@
       "free": "Gratuit",
       "pickup": { "title": "Retrait sur place" },
       "israel": { "title": "À domicile en Israël", "text": "Environ 5 jours" },
-      "abroad": { "title": "À domicile à l’étranger", "text": "Livraison internationale" }
+      "abroad": { "title": "À domicile à l’étranger", "text": "Livraison internationale", "own": "{name} : {price} par machine" }
     },
     "final": {
       "title": "Choisissez votre machine",

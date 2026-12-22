@@ -5,7 +5,7 @@ import { PICKUP_COST } from "@/config/shipping";
 import { getPublicCatalog } from "@/lib/catalog";
 
 export default async function Shipping() {
-  const [t, locale, { delivery, pickupPoints }] = await Promise.all([
+  const [t, locale, { delivery, pickupPoints, products }] = await Promise.all([
     getTranslations("Home.shipping"),
     getLocale(),
     getPublicCatalog(),
@@ -13,6 +13,8 @@ export default async function Shipping() {
   const cities = new Intl.ListFormat(locale, { type: "disjunction" }).format(
     pickupPoints.map(({ name }) => name[pickLocale(locale)]),
   );
+
+  const ownFees = products.filter(({ deliveryAbroad }) => deliveryAbroad !== null);
 
   const options = [
     ...(cities ? [{ key: "pickup", text: cities, cost: PICKUP_COST } as const] : []),
@@ -30,6 +32,12 @@ export default async function Shipping() {
               <div>
                 <h3 className="font-semibold text-ink">{t(`${key}.title`)}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-muted">{text}</p>
+                {key === "abroad" &&
+                  ownFees.map(({ id, name, deliveryAbroad }) => (
+                    <p key={id} className="mt-1 text-sm leading-relaxed text-muted">
+                      {t("abroad.own", { name, price: `₪${deliveryAbroad}` })}
+                    </p>
+                  ))}
               </div>
               <p className="font-semibold text-ink md:mt-3 md:text-xl">
                 {cost === 0 ? t("free") : <Price amount={cost} />}
