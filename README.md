@@ -1,36 +1,57 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Shabespresso
 
-## Getting Started
+Online shop for the Shabespresso manual coffee machines, in French, English and
+Hebrew. Customers pick a machine, choose pickup or home delivery, and pay on
+Hyp's payment page inside the cart.
 
-First, run the development server:
+## How it is built
+
+- Next.js 16 (App Router) with next-intl. Read `AGENTS.md` before writing code:
+  this Next version differs from older ones.
+- Products and prices: `lib/products.ts`. Pickup cities and delivery prices:
+  `config/shipping.ts`. The server computes every amount from these two files.
+- Payment: Hyp Pay (formerly YaadPay). Invoices: Yeshinvoice. Order e-mails: Resend.
+- There is no database yet: an order exists only in Hyp, Yeshinvoice and the
+  e-mails.
+
+## Run it locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+npm run dev        # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The pages work without any variable. Payment needs the variables below, in a
+`.env.local` file, which git ignores.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+> **Warning:** there is no sandbox mode in this code. With real keys, a local
+> checkout takes a real payment and issues a real tax invoice.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Checks
 
-## Learn More
+```bash
+npm test            # unit tests; any network attempt fails the test
+npx tsc --noEmit
+NEXT_PUBLIC_BASE_URL=http://localhost:3000 npx next build
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Environment variables
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Name | Needed for | If missing |
+|---|---|---|
+| `HYP_TERMINAL`, `HYP_PASSP`, `HYP_KEY` | Payment | Checkout fails |
+| `YESHINVOICE_SECRET_KEY`, `YESHINVOICE_USER_KEY` | Tax invoice | Payment works, no invoice is issued |
+| `RESEND_API_KEY` | Order e-mails | Payment works, no e-mail is sent |
+| `EMAIL_FROM` | Sender of the e-mails | Falls back to Resend's test sender |
+| `ORDER_COPY_EMAIL` | The shop's copy of each order | The shop gets no copy |
+| `NEXT_PUBLIC_BASE_URL` | Return links after payment, SEO links | Falls back to Railway's own domain |
+| `EMAIL_ASSETS_BASE_URL` | Logo in e-mails | Falls back to the site address |
+| `HYP_API_URL`, `YESHINVOICE_API_URL` | Pointing tests at a mock | The real services are used |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`HYP_PASSP` is the terminal's API password, not the password of the Hyp website.
+`NEXT_PUBLIC_BASE_URL` is read at build time: redeploy after changing it.
 
-## Deploy on Vercel
+## Deployment
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Railway builds and deploys the `main` branch automatically. Every merge to
+`main` goes live, so open a pull request first.
