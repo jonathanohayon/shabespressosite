@@ -30,6 +30,8 @@ type Props = {
   expectedTotal: number;
   /** The marketing box, as the buyer left it. */
   marketing: boolean;
+  /** The promo code in `expectedTotal`, or null. */
+  coupon: string | null;
   /** The order cannot be paid as it stands: the parent says why and what to do. */
   onRefused: (refusal: Refusal) => void;
 };
@@ -39,7 +41,7 @@ type Outcome = { request: string } & (
   | { error: "payInvalid" | "payUnavailable" }
 );
 
-export default function HypPayIframe({ customer, shipping, expectedTotal, marketing, onQuote, onRefused }: Props) {
+export default function HypPayIframe({ customer, shipping, expectedTotal, marketing, coupon, onQuote, onRefused }: Props) {
   const { items } = useCart();
   const locale = useLocale();
   const t = useTranslations("Success");
@@ -56,7 +58,7 @@ export default function HypPayIframe({ customer, shipping, expectedTotal, market
   // A string, so a parent that rebuilds equal objects on every render does not
   // start a new payment. "" = nothing that can be sold.
   const checkout = items.length
-    ? toCheckoutRequest(locale, items, customer, shipping, marketing)
+    ? toCheckoutRequest(locale, items, customer, shipping, marketing, coupon)
     : null;
   const request = checkout ? JSON.stringify({ ...checkout, expectedTotal }) : "";
   const current = outcome?.request === request ? outcome : null;
