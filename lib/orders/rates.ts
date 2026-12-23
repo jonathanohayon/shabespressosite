@@ -17,15 +17,26 @@ type Row = { currency: ForeignCurrency; rate: number; published_at: Date; jumped
 
 const fromRow = (row: Row): ExchangeRate => ({ tenThousandths: row.rate, publishedAt: row.published_at });
 
-/** null = no price in that currency now: closed, or no rate to trust. Throws when the database is down. */
-export async function getRates(now = new Date()): Promise<Rates> {
+/** To show prices, open or closed to payment. null = no rate to trust. Throws when the database is down. */
+export async function getDisplayRates(now = new Date()): Promise<Rates> {
   const rates: Rates = { USD: null, EUR: null };
-  if (!FOREIGN_CURRENCIES.some((currency) => FOREIGN_OPEN[currency])) return rates;
   for (const row of await query<Row>("SELECT currency, rate, published_at, jumped FROM exchange_rates")) {
     const rate = fromRow(row);
-    if (FOREIGN_OPEN[row.currency] && !row.jumped && isFresh(rate, now)) rates[row.currency] = rate;
+    if (!row.jumped && isFresh(rate, now)) rates[row.currency] = rate;
   }
   return rates;
+}
+
+/** What may be charged, out of the rates shown: a closed currency has none. */
+export const payableRates = (shown: Rates): Rates => ({
+  USD: FOREIGN_OPEN.USD ? shown.USD : null,
+  EUR: FOREIGN_OPEN.EUR ? shown.EUR : null,
+});
+
+/** To charge. null = closed, or no rate to trust. Throws when the database is down. */
+export async function getRates(now = new Date()): Promise<Rates> {
+  if (!FOREIGN_CURRENCIES.some((currency) => FOREIGN_OPEN[currency])) return { USD: null, EUR: null };
+  return payableRates(await getDisplayRates(now));
 }
 
 async function fetchRate(currency: ForeignCurrency, now: Date): Promise<ExchangeRate | null> {

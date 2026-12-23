@@ -25,7 +25,7 @@ export const ONLINE_PAYMENT_OPEN: boolean = true;
 export const HYP_RETURNS_BUYERS: boolean = false;
 
 /**
- * true = buyers whose delivery country uses this money may pay in it with PayPal.
+ * true = a buyer abroad who chose this money pays in it with PayPal. Prices are shown in it either way.
  * Each waits for PayPal itself, and for a first invoice in that money checked in
  * Yeshinvoice's sandbox.
  */

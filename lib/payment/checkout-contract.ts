@@ -24,7 +24,7 @@ export type CreatePaymentRequest = {
    * never charged: the server's own amount is the only one sent to Hyp.
    */
   expectedTotal?: number;
-  /** The currency of `expectedTotal`. Not "ILS": PayPal only, and the money of the delivery country. Absent = "ILS". */
+  /** The currency of `expectedTotal`. Not "ILS": PayPal only, a delivery abroad, and a money with a rate in `rates`. Absent = "ILS". */
   currency?: Currency;
   /** Random id kept until the order is paid, so that several links count as one attempt. */
   attemptId?: string;

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { currencyOf, currencySymbol } from "@/config/currencies";
+import { currencyOf, currencySymbol, payableAbroad } from "@/config/currencies";
 import { COUNTRIES } from "@/lib/countries";
 
 it("gives each delivery country its money, and shekels to all others", () => {
@@ -11,4 +11,9 @@ it("gives each delivery country its money, and shekels to all others", () => {
   ]);
   expect(["IL", "GB", "CH", "NC", "PF", ""].map(currencyOf)).toEqual(Array(6).fill("ILS"));
   expect((["ILS", "USD", "EUR"] as const).map(currencySymbol)).toEqual(["₪", "$", "€"]);
+});
+
+it("charges shekels in Israel, and lets buyers everywhere else choose", () => {
+  expect(COUNTRIES.filter(({ code }) => !payableAbroad(code)).map(({ code }) => code)).toEqual(["IL"]);
+  expect(payableAbroad("")).toBe(false);
 });

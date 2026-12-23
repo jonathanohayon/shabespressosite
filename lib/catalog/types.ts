@@ -74,8 +74,13 @@ export type PublicCatalog = {
   /** PayPal's public id of the shop. Missing or null = PayPal is not offered. */
   paypalClientId?: string | null;
   /**
-   * Shekels for one dollar or euro, in ten-thousandths, for `inForeign` in `lib/exchange-rate.ts`.
-   * Missing or null = no price in that money now.
+   * To show prices only, whatever may be paid. Shekels for one dollar or euro, in ten-thousandths,
+   * for `inForeign` in `lib/exchange-rate.ts`. Missing or null = show shekels.
+   */
+  displayRates?: Record<ForeignCurrency, { tenThousandths: number } | null>;
+  /**
+   * What PayPal may charge now, at the same rate as `displayRates`. Missing or null = shekels only.
+   * `payableAbroad` in `config/currencies.ts` says for which deliveries.
    */
   rates?: Record<ForeignCurrency, { tenThousandths: number } | null>;
 };

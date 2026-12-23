@@ -11,7 +11,7 @@ import { homeDeliveryFee } from "@/lib/catalog/pricing";
 import type { PublicCatalog } from "@/lib/catalog/types";
 import { findCountry } from "@/lib/countries";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
-import { currencyOf } from "@/config/currencies";
+import { payableAbroad } from "@/config/currencies";
 import { inForeign, type ForeignAmounts, type Rates } from "@/lib/exchange-rate";
 import type { CreatePaymentError } from "./checkout-contract";
 
@@ -145,8 +145,8 @@ function parseCustomer(input: unknown, country: string): Customer | null {
 }
 
 /**
- * `rates`: null = no price in that money now. A buyer who saw one is then shown the
- * shekels. The delivery country decides the money, whatever the page asked for.
+ * `rates`: null = that money cannot be charged now. A buyer who asked for it is then
+ * shown the shekels, and so is one whose delivery is in Israel. It is never charged unasked.
  */
 export function buildOrderDraft(input: unknown, catalog: PublicCatalog, rates: Rates = { USD: null, EUR: null }): DraftResult {
   if (!isRecord(input)) return { ok: false, problem: { error: "invalid_request" } };
@@ -177,18 +177,17 @@ export function buildOrderDraft(input: unknown, catalog: PublicCatalog, rates: R
     0,
   );
   const total = subtotal + toAgorot(delivery.shipping.cost);
-  const local = currencyOf(delivery.country);
-  const rate = local === "ILS" ? null : rates[local];
+  const rate = currency !== "ILS" && payableAbroad(delivery.country) ? rates[currency] : null;
   const foreign: ForeignAmounts | null =
-    currency !== "ILS" && local !== "ILS" && rate
+    currency !== "ILS" && rate
       ? {
-          currency: local,
+          currency,
           ...inForeign(items.map(({ product, quantity }) => ({ ...product, quantity })), delivery.shipping.cost, rate),
           rate: rate.tenThousandths / 10_000,
           rateDate: rate.publishedAt.toISOString(),
         }
       : null;
-  if (foreign && (currency !== foreign.currency || (expectedTotal !== undefined && expectedTotal !== foreign.total))) {
+  if (foreign && expectedTotal !== undefined && expectedTotal !== foreign.total) {
     return { ok: false, problem: { error: "price_changed", amount: foreign.total, currency: foreign.currency } };
   }
   if (!foreign && (currency !== "ILS" || (expectedTotal !== undefined && toAgorot(expectedTotal) !== total))) {

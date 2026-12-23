@@ -130,9 +130,10 @@ describe("an order in dollars", () => {
 describe("dollars are not given", () => {
   const shekels = { status: 409, body: { error: "price_changed", amount: expect.any(Number) } };
 
-  it("without a rate, while closed, by card or in a country without them", async () => {
-    expect(await order({ shipping: { method: "home", country: "IL" } })).toEqual(shekels);
-    expect(await order({ shipping: { method: "home", country: "GB" }, currency: "EUR" })).toEqual(shekels);
+  it("without a rate, while closed, by card or for a delivery in Israel", async () => {
+    for (const shipping of [{ method: "home", country: "IL" }, { method: "pickup", city: "Jerusalem" }]) {
+      for (const currency of ["USD", "EUR"]) expect(await order({ shipping, currency })).toEqual(shekels);
+    }
     expect(await create(american({ currency: "USD" }))).toEqual(shekels);
     await query("DELETE FROM exchange_rates");
     expect(await order()).toEqual(shekels);
@@ -156,15 +157,56 @@ describe("dollars are not given", () => {
     });
   });
 
-  it("in the catalogue, unless PayPal and the rate are there", async () => {
-    const rates = async () => (await (await getCatalog()).json()).rates;
-    const euro = { tenThousandths: 35_651 };
-    expect(await rates()).toEqual({ USD: { tenThousandths: 33_330 }, EUR: euro });
+  it("in the catalogue, unless PayPal and the rate are there; prices are shown in them all the same", async () => {
+    const catalog = async () => {
+      const { rates, displayRates } = await (await getCatalog()).json();
+      return { rates, displayRates };
+    };
+    const [dollar, euro] = [{ tenThousandths: 33_330 }, { tenThousandths: 35_651 }];
+    const displayRates = { USD: dollar, EUR: euro };
+    const none = { USD: null, EUR: null };
+    expect(await catalog()).toEqual({ rates: displayRates, displayRates });
     vi.stubEnv("PAYPAL_CLIENT_ID", "");
-    expect(await rates()).toEqual({ USD: null, EUR: null });
+    expect(await catalog()).toEqual({ rates: none, displayRates });
     vi.stubEnv("PAYPAL_CLIENT_ID", KEYS.PAYPAL_CLIENT_ID);
     open.USD = false;
-    expect(await rates()).toEqual({ USD: null, EUR: euro });
+    expect(await catalog()).toEqual({ rates: { USD: null, EUR: euro }, displayRates });
+    open.EUR = false;
+    expect(await catalog()).toEqual({ rates: none, displayRates });
+    await query("UPDATE exchange_rates SET jumped = true WHERE currency = 'USD'");
+    await query("UPDATE exchange_rates SET published_at = now() - interval '8 days' WHERE currency = 'EUR'");
+    expect(await catalog()).toEqual({ rates: none, displayRates: none });
+  });
+});
+
+describe("while dollars and euros are closed, as on the live shop", () => {
+  beforeEach(() => void Object.assign(open, { USD: false, EUR: false }));
+
+  it("a page from before the choice of currency orders in shekels, in Israel and abroad", async () => {
+    for (const shipping of [{ method: "home", country: "FR" }, { method: "home", country: "US" }, { method: "home", country: "IL" }]) {
+      const request = american({ shipping, attemptId: newAttempt() });
+      expect(request).not.toHaveProperty("currency");
+      const { status, body } = await answer(await createRoute(post(request)));
+      expect(status).toBe(200);
+      const kept = await detail(body.orderId);
+      expect(kept.foreign).toBeNull();
+      expect(body).toMatchObject({ currency: "ILS", amount: kept.total, subtotal: kept.subtotal, shippingCost: kept.shippingCost });
+      expect(paypal.orders.get(body.paypalOrderId)!.unit.amount).toMatchObject({ currency_code: "ILS", value: kept.total.toFixed(2) });
+      // The total it had on screen is still the one compared.
+      expect((await order({ ...request, currency: undefined, expectedTotal: kept.total })).status).toBe(200);
+      expect((await create({ ...request, attemptId: newAttempt(), expectedTotal: kept.total })).body).toMatchObject({
+        currency: "ILS", amount: kept.total,
+      });
+    }
+  });
+
+  it("a chosen currency is refused with the total in shekels, and nothing is opened", async () => {
+    const { body } = await order({ currency: "ILS" });
+    paypal.orders.clear();
+    for (const currency of ["USD", "EUR"]) {
+      expect(await order({ currency, expectedTotal: 1 })).toEqual({ status: 409, body: { error: "price_changed", amount: body.amount } });
+    }
+    expect(paypal.orders.size).toBe(0);
   });
 });
 
@@ -290,28 +332,44 @@ describe("euros", () => {
   });
 });
 
-describe("the delivery country decides the money", () => {
-  it("so the wrong one is refused with the right amount", async () => {
-    const euros = (await french()).body.amount;
+describe("the buyer decides the money, whatever the country abroad", () => {
+  it("and pays the server's amount in it", async () => {
+    for (const country of ["FR", "US", "GB"]) {
+      for (const [currency, rate] of [["USD", 3.333], ["EUR", 3.5651]] as const) {
+        const { status, body } = await order({ currency, shipping: { method: "home", country }, attemptId: newAttempt() });
+        const kept = await detail(body.orderId);
+        const amount = 2 * Math.ceil(kept.items[0].unitPrice / rate) + Math.ceil(kept.shippingCost / rate);
+        expect({ status, currency: body.currency, amount: body.amount }).toEqual({ status: 200, currency, amount });
+        expect(paypal.orders.get(body.paypalOrderId)!.unit.amount).toMatchObject({ currency_code: currency, value: amount.toFixed(2) });
+      }
+    }
+  });
+
+  it("a total seen in the other money is refused with the right amount", async () => {
     const dollars = (await order()).body.amount;
+    const euros = (await order({ currency: "EUR" })).body.amount;
+    expect(euros).not.toBe(dollars);
     paypal.orders.clear();
-    expect(await french({ currency: "USD", expectedTotal: euros })).toEqual({
+    expect(await order({ currency: "EUR", expectedTotal: dollars })).toEqual({
       status: 409, body: { error: "price_changed", amount: euros, currency: "EUR" },
-    });
-    expect(await order({ currency: "EUR" })).toEqual({
-      status: 409, body: { error: "price_changed", amount: dollars, currency: "USD" },
     });
     expect(paypal.orders.size).toBe(0);
   });
 
+  it("never gives one open currency for the other, closed", async () => {
+    open.EUR = false;
+    expect(await order({ currency: "EUR" })).toEqual({ status: 409, body: { error: "price_changed", amount: expect.any(Number) } });
+    expect(paypal.orders.size).toBe(0);
+  });
+
   it("and the same numbers in another money are another payment", async () => {
-    // At one rate for both, only the currency tells $ from €. Same country kept on purpose.
+    // At one rate for both, only the currency tells $ from €.
     await setRate(33_330, "EUR");
     const attemptId = newAttempt();
-    const { body } = await order({ attemptId });
-    const amounts = (await detail(body.orderId)).foreign;
-    await query("UPDATE orders SET foreign_amounts = $2 WHERE id = $1", [body.orderId, JSON.stringify({ ...amounts, currency: "EUR" })]);
-    expect((await order({ attemptId })).body.paypalOrderId).not.toBe(body.paypalOrderId);
+    const dollars = (await order({ attemptId })).body;
+    const euros = (await order({ attemptId, currency: "EUR" })).body;
+    expect(euros).toMatchObject({ orderId: dollars.orderId, amount: dollars.amount, currency: "EUR" });
+    expect(euros.paypalOrderId).not.toBe(dollars.paypalOrderId);
   });
 
   it("and a buyer who moves from the United States to France gets a payment in euros", async () => {
