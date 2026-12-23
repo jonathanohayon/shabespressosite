@@ -1,14 +1,16 @@
 import { useTranslations } from "next-intl";
 import { ONLINE_PAYMENT_OPEN } from "@/config/payment";
 import { PAYMENT_METHODS, type PaymentMethodId } from "@/config/payment-methods";
-import { APPLE_PAY_PATH, GOOGLE_PAY_PATH } from "./marks";
+import ApplePayItem from "./ApplePayItem";
+import { GOOGLE_PAY_PATH } from "./marks";
 import PayPalItem from "./PayPalItem";
 
 /** The card has a drawing of its own; bit is a word until its owner's mark is here. */
-const MARKS: Record<Exclude<PaymentMethodId, "card" | "bit">, { name: string; path: string; className: string }> = {
+const MARKS: Record<Exclude<PaymentMethodId, "card" | "bit" | "applepay">, { name: string; path: string; className: string }> = {
   googlepay: { name: "Google Pay", path: GOOGLE_PAY_PATH, className: "h-9 w-9" },
-  applepay: { name: "Apple Pay", path: APPLE_PAY_PATH, className: "h-9 w-9" },
 };
+
+const ITEM = "flex items-center gap-2 text-sm";
 
 type Props = {
   /** Names Hyp, for its part of the payment step: PayPal has its own there. */
@@ -25,8 +27,8 @@ export default function PaymentMethods({ secured, className = "" }: Props) {
     <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 text-muted ${className}`}>
       <p className={secured ? "text-sm" : "sr-only"}>{t(secured ? "securedBy" : "methods")}</p>
       <ul aria-label={t("methods")} className="flex flex-wrap items-center gap-4">
-        {PAYMENT_METHODS.map((id) => (
-          <li key={id} className="flex items-center gap-2 text-sm">
+        {PAYMENT_METHODS.map((id) => id === "applepay" ? <ApplePayItem key={id} className={ITEM} /> : (
+          <li key={id} className={ITEM}>
             {id === "card" ? (
               <>
                 <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
@@ -44,7 +46,7 @@ export default function PaymentMethods({ secured, className = "" }: Props) {
             )}
           </li>
         ))}
-        {!secured && <PayPalItem className="flex items-center gap-2 text-sm" />}
+        {!secured && <PayPalItem className={ITEM} />}
       </ul>
     </div>
   );
