@@ -12,12 +12,14 @@ import {
   handoverText,
   type Confirmation,
 } from "@/lib/payment/checkout-client";
+import { confirmFree } from "@/lib/payment/free-client";
 import { confirmPayPal } from "@/lib/payment/paypal-client";
 
 export default function SuccessPage() {
   const { clearCart } = useCart();
   const { pickupPoints } = useCatalog();
   const t = useTranslations("Success");
+  const [free, setFree] = useState(false);
   const [result, setResult] = useState<Confirmation | null>(null);
   const screen = result?.screen ?? null;
   const started = useRef(false);
@@ -33,8 +35,13 @@ export default function SuccessPage() {
     started.current = true;
     // The raw query string: Hyp's signature depends on order and duplicates.
     const query = window.location.search.slice(1);
-    const paypal = new URLSearchParams(query).get("paypal");
-    (paypal ? confirmPayPal(paypal) : confirmPayment(query)).then(setResult);
+    const params = new URLSearchParams(query);
+    const paypal = params.get("paypal");
+    const freeOrder = params.get("free");
+    (paypal ? confirmPayPal(paypal) : freeOrder ? confirmFree(freeOrder) : confirmPayment(query)).then((answer) => {
+      setFree(freeOrder !== null);
+      setResult(answer);
+    });
   }, []);
 
   const confirmed = screen === "confirmed" || screen === "confirmed_follow_up";
@@ -80,8 +87,9 @@ export default function SuccessPage() {
         ? {
             icon: "❌",
             title: t("notConfirmedTitle"),
-            desc: t("notConfirmedDesc"),
-            hint: t("notConfirmedHint"),
+            // Nothing was to pay for a free order: no word about the card.
+            desc: t(free ? "notConfirmedFree" : "notConfirmedDesc"),
+            hint: free ? "" : t("notConfirmedHint"),
             href: "/cart",
             link: t("backToCart"),
           }

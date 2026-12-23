@@ -1,7 +1,7 @@
 /** Calls an admin route. Status 0 = no answer; an expired session goes back to sign-in. */
 export async function adminRequest<T>(
   path: string,
-  method: "POST" | "PUT",
+  method: "POST" | "PUT" | "DELETE",
   body?: unknown,
 ): Promise<{ status: number; data: T | null }> {
   try {
