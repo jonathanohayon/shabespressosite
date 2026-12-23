@@ -15,16 +15,18 @@ const ITEM = "flex items-center gap-2 text-sm";
 type Props = {
   /** Names Hyp, for its part of the payment step: PayPal has its own there. */
   secured?: boolean;
+  /** On the night background. */
+  onDark?: boolean;
   className?: string;
 };
 
 /** Quiet row of the accepted payment methods. */
-export default function PaymentMethods({ secured, className = "" }: Props) {
+export default function PaymentMethods({ secured, onDark, className = "" }: Props) {
   const t = useTranslations("Payment");
   if (!ONLINE_PAYMENT_OPEN || PAYMENT_METHODS.length === 0) return null;
 
   return (
-    <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 text-muted ${className}`}>
+    <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 ${onDark ? "text-line" : "text-muted"} ${className}`}>
       <p className={secured ? "text-sm" : "sr-only"}>{t(secured ? "securedBy" : "methods")}</p>
       <ul aria-label={t("methods")} className="flex flex-wrap items-center gap-4">
         {PAYMENT_METHODS.map((id) => id === "applepay" ? <ApplePayItem key={id} className={ITEM} /> : (
