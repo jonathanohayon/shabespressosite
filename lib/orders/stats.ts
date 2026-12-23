@@ -17,7 +17,7 @@ export async function paidOrders({ from, to }: Days): Promise<PaidOrder[]> {
     [from, to],
   );
   return rows.map((row) => {
-    const { total, shipping, items, locale, country } = toOrder(row);
+    const { total, shipping, items, locale, country, coupon } = toOrder(row);
     return {
       day: row.day,
       total,
@@ -30,6 +30,7 @@ export async function paidOrders({ from, to }: Days): Promise<PaidOrder[]> {
         name: product.name,
         unitPrice: product.price,
         quantity,
+        discount: (coupon?.shares[product.id] ?? 0) / 100,
       })),
     };
   });

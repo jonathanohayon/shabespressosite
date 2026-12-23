@@ -36,7 +36,7 @@ import type {
   SellableProduct,
   WholeShekels,
 } from "@/lib/catalog/types";
-import type { Coupon, CouponInput, CouponSaveError } from "@/lib/coupons/types";
+import type { Coupon, CouponInput, CouponSaveError, OrderCoupon } from "@/lib/coupons/types";
 import type { Locale } from "@/config/locales";
 import type { SendOutcome } from "@/lib/orders/types";
 import type { Customer } from "@/lib/hyp";
@@ -179,14 +179,20 @@ export type SettleSecondPaymentResult =
 
 export type OrderDetail = OrderSummary & {
   items: { productId: string; name: string; unitPrice: WholeShekels; quantity: number }[];
+  /** Before the coupon. total = subtotal - coupon.discount + shippingCost. */
   subtotal: WholeShekels;
   shippingCost: WholeShekels;
+  /**
+   * As it was when the order was placed, in shekels. For an order in dollars or euros, show
+   * `foreign.discount`. `shippingWaived`: the delivery that free shipping took off.
+   */
+  coupon: Pick<OrderCoupon, "code" | "type" | "value" | "discount" | "shippingWaived"> | null;
   /** Pickup point id, for a pickup order. */
   pickupCity: string | null;
   /** null like `customerName`. */
   customer: Customer | null;
-  /** null while the order is not paid. */
-  paidWith: PaidWith | null;
+  /** null while the order is not paid. "free": a coupon left nothing to pay, so there is no payment and nothing to refund. */
+  paidWith: PaidWith | "free" | null;
   /** Hyp's or PayPal's number of the payment; null while the order is not paid. */
   transactionId: string | null;
   /**

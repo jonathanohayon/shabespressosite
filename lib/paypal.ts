@@ -94,7 +94,8 @@ export const isPayPalId = (value: unknown): value is string => typeof value === 
 export async function createPayPalOrder(order: OrderDraft & { id: string }): Promise<string> {
   const { foreign } = order;
   const money = (amount: number) => ({ currency_code: foreign?.currency ?? "ILS", value: amount.toFixed(2) });
-  const { total, subtotal, shippingCost } = foreign ?? { ...order, shippingCost: order.shipping.cost };
+  const { total, subtotal, shippingCost, discount } =
+    foreign ?? { ...order, shippingCost: order.shipping.cost, discount: order.coupon?.discount };
   const { status, body, debugId } = await call(
     "POST",
     "/v2/checkout/orders",
@@ -106,7 +107,11 @@ export async function createPayPalOrder(order: OrderDraft & { id: string }): Pro
           invoice_id: order.id,
           amount: {
             ...money(total),
-            breakdown: { item_total: money(subtotal), shipping: money(shippingCost) },
+            breakdown: {
+              item_total: money(subtotal),
+              shipping: money(shippingCost),
+              ...(discount && { discount: money(discount) }),
+            },
           },
           items: order.items.map(({ product, quantity }) => ({
             name: product.name,

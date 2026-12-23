@@ -45,9 +45,16 @@ const IN_DOLLARS = new Set([28, 31, 37]);
 const IN_EUROS = new Set([40]);
 const REFUNDED = new Set([11, 31]);
 
+function sampleCoupon(i: number, subtotal: number, delivery: number): OrderDetail["coupon"] {
+  if (i === 5) return { code: "FIRST10", type: "percent", value: 10, discount: Math.ceil(subtotal / 10), shippingWaived: 0 };
+  if (i === 18) return { code: "TEST100", type: "percent", value: 100, discount: subtotal, shippingWaived: 0 };
+  if (i === 23) return { code: "OLD_SHIP", type: "free_shipping", value: 0, discount: 0, shippingWaived: delivery };
+  return null;
+}
+
 /** 4 unpaid, 6 cancelled, 9 unpaid and its buyer deleted, 11 refunded, 12 refund unknown, 17 nothing sent, 20 PayPal,
  * 22 paid by PayPal then by card, 25 PayPal and its refund unknown, 26 paid by card twice,
- * 28 paid in dollars, 31 in dollars and refunded, 37 in dollars then by card, 40 paid in euros. */
+ * 5 with 10 % off, 18 made free by a coupon, 23 with free delivery, 28 paid in dollars, 31 in dollars and refunded, 37 in dollars then by card, 40 paid in euros. */
 function sampleOrders(now: Date): OrderDetail[] {
   return Array.from({ length: 60 }, (_, i): OrderDetail => {
     const product = products[i % products.length];
@@ -58,6 +65,9 @@ function sampleOrders(now: Date): OrderDetail[] {
       ? 0
       : country === "IL" ? HOME_DELIVERY_COST_IL : HOME_DELIVERY_COST_INTL;
     const subtotal = product.price * quantity;
+    const coupon = sampleCoupon(i, subtotal, shippingCost);
+    const total = subtotal - (coupon?.discount ?? 0) + shippingCost - (coupon?.shippingWaived ?? 0);
+    const free = coupon !== null && total === 0;
     const status = i % 5 === 4 ? "created" : i % 11 === 10 ? "failed" : "paid";
     const createdAt = new Date(now.getTime() - i * 1.5 * DAY_MS).toISOString();
     const paid = status === "paid";
@@ -70,15 +80,15 @@ function sampleOrders(now: Date): OrderDetail[] {
       refund: REFUNDED.has(i) ? "refunded" : i === 12 || i === 25 ? "unknown" : "none",
       refundedAt: REFUNDED.has(i) ? createdAt : null,
       refundHow: i === 11 ? "cancelled" : i === 31 ? "refunded" : null,
-      paidWith: !paid ? null : BY_PAYPAL.has(i) ? "paypal" : "hyp",
-      transactionId: !paid ? null : BY_PAYPAL.has(i) ? `FAKEPAYPAL${i}` : String(400_000_000 + i),
+      paidWith: !paid ? null : free ? "free" : BY_PAYPAL.has(i) ? "paypal" : "hyp",
+      transactionId: !paid || free ? null : BY_PAYPAL.has(i) ? `FAKEPAYPAL${i}` : String(400_000_000 + i),
       secondPayment: [22, 26, 37].includes(i)
         ? { with: "hyp", transactionId: `4000009${i}`, outcome: null, charged: { currency: "ILS", total: subtotal + shippingCost } }
         : null,
       typedTransactionId: i === 22 || i === 37 ? `4000009${i}` : i === 26 ? "400000026" : null,
       refundTransactionId: null,
       customerName: i === 9 ? null : `Test Buyer ${i + 1}`,
-      total: subtotal + shippingCost,
+      total,
       foreign: IN_DOLLARS.has(i) || IN_EUROS.has(i)
         ? {
             currency: IN_EUROS.has(i) ? "EUR" : "USD",
@@ -90,11 +100,12 @@ function sampleOrders(now: Date): OrderDetail[] {
       method: pickup ? "pickup" : "home",
       country,
       locale: LOCALES[i % LOCALES.length],
-      invoice: !paid ? "not_due" : i === 1 ? "failed" : i === 2 ? "unknown" : i === 17 ? "skipped" : "sent",
+      invoice: !paid ? "not_due" : i === 1 ? "failed" : i === 2 ? "unknown" : i === 17 || free ? "skipped" : "sent",
       email: !paid ? "not_due" : i === 3 ? "failed" : i === 17 ? "skipped" : "sent",
       items: [{ productId: product.id, name: product.name, unitPrice: product.price, quantity }],
       subtotal,
-      shippingCost,
+      coupon,
+      shippingCost: coupon?.shippingWaived ? 0 : shippingCost,
       pickupCity: pickup ? PICKUP_CITIES[i % PICKUP_CITIES.length] : null,
       customer: i === 9 ? null : {
         firstName: "Test",
@@ -141,7 +152,7 @@ function statsOf(all: OrderDetail[], days: Days): Stats {
     .filter(({ day }) => day >= days.from && day <= days.to);
   const count = (status: string) => started.filter((o) => o.status === status).length;
   return computeStats(
-    all.flatMap((o) => (o.paidAt && !o.cancelledAt && o.refund !== "refunded" ? [{ ...o, day: dayOf(o.paidAt) }] : [])),
+    all.flatMap((o) => (o.paidAt && !o.cancelledAt && o.refund !== "refunded" ? [{ ...o, day: dayOf(o.paidAt), items: o.items.map((line) => ({ ...line, discount: o.coupon?.discount })) }] : [])),
     { paid: count("paid"), failed: count("failed"), notConfirmed: count("created") },
     days,
   );
@@ -289,6 +300,7 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       if (order.secondPayment?.outcome === null) return { ok: false, error: "paid_twice" };
       if (order.refund === "refunded") return { ok: false, error: "already_refunded" };
       if (order.refund === "unknown") return { ok: false, error: "unknown" };
+      if (order.paidWith === "free") return { ok: false, error: "no_transaction" };
       if (amount !== (order.foreign ?? order).total) return { ok: false, error: "amount_mismatch" };
       const end = REFUND_ENDS[orderId] ?? (order.paidWith === "paypal" ? "refunded" : "cancelled");
       if (end === "refused") return { ok: false, error: "refused", reason: "not_allowed", code: "901" };
@@ -320,7 +332,7 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       const order = orders.find((o) => o.id === orderId);
       if (!order) return { ok: false, error: "not_found" };
       const { secondPayment: second, paidWith, transactionId: first } = order;
-      if (!second || !paidWith || !first) return { ok: false, error: "not_paid_twice" };
+      if (!second || !paidWith || paidWith === "free" || !first) return { ok: false, error: "not_paid_twice" };
       if (second.outcome) return { ok: false, error: "already_settled" };
       const gone = [{ with: paidWith, transactionId: first }, second].find((p) => p.transactionId === transactionId);
       if (!gone) return { ok: false, error: "unknown_transaction" };

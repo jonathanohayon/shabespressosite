@@ -4,7 +4,9 @@
 
 import type { Currency, ForeignCurrency } from "@/config/currencies";
 import type { ConsentVersion } from "@/config/marketing-consent";
+import type { DeliveryStatus } from "@/lib/admin/types";
 import type { WholeShekels } from "@/lib/catalog/types";
+import type { CouponRefusal } from "@/lib/coupons/types";
 
 export type CreatePaymentRequest = {
   locale: string;
@@ -26,6 +28,8 @@ export type CreatePaymentRequest = {
   expectedTotal?: number;
   /** The currency of `expectedTotal`. Not "ILS": PayPal only, a delivery abroad, and a money with a rate in `rates`. Absent = "ILS". */
   currency?: Currency;
+  /** The code of a coupon, as typed. Absent = none. `expectedTotal` is then the discounted total. */
+  coupon?: string;
   /** Random id kept until the order is paid, so that several links count as one attempt. */
   attemptId?: string;
   /**
@@ -39,7 +43,9 @@ export type CreatePaymentReply = {
   url: string;
   orderId: string;
   amount: WholeShekels;
+  /** Before the discount. */
   subtotal: WholeShekels;
+  discount: WholeShekels;
   shippingCost: WholeShekels;
   currency: "ILS";
 };
@@ -48,11 +54,25 @@ export type CreatePaymentReply = {
 export type CreatePayPalReply = {
   paypalOrderId: string;
   orderId: string;
-  /** What PayPal will charge. All three are in `currency`. */
+  /** What PayPal will charge: subtotal - discount + shippingCost. All are in `currency`. */
   amount: number;
   subtotal: number;
+  discount: number;
   shippingCost: number;
   currency: Currency;
+};
+
+/** `POST /api/checkout/free`, with the body of a card payment, and `POST /api/checkout/free/confirmation {confirmation}`. */
+export type FreeOrderReply = {
+  ok: true;
+  orderId: string;
+  /** Unguessable, for the address of the success page. */
+  confirmation: string;
+  pickupCity: string | null;
+  pickupCityId: string | null;
+  /** "skipped": no invoice is made for an order of 0. */
+  invoice: DeliveryStatus;
+  email: DeliveryStatus;
 };
 
 export type CreatePaymentError =
@@ -67,6 +87,12 @@ export type CreatePaymentError =
     }
   /** 409: an order of this attempt is paid. Forget the attempt; the next purchase is another one. */
   | { error: "already_paid"; orderId: string }
+  /** 409: take the coupon off, or show why it does not apply. Nothing was recorded. `minimum`: whole shekels. */
+  | ({ error: "coupon_refused" } & CouponRefusal)
+  /** 429: too many wrong codes. Without a coupon the order goes through. */
+  | { error: "too_many_tries"; retryAfterSeconds: number }
+  /** 409, card and PayPal: the coupon leaves nothing to pay. Use `POST /api/checkout/free`. */
+  | { error: "nothing_to_pay" }
   /** 409: these machines are off sale. */
   | { error: "unavailable"; productIds: string[] }
   /** 502 */

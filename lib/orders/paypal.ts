@@ -38,9 +38,12 @@ export type CaptureResult =
   /** Money may have moved. */
   | { ok: false; error: "unknown" };
 
-/** The machines are the same, so the prices decide. A newer rate giving the same ones changes nothing. */
+/** The machines are the same, so the prices and the discount decide. A newer rate giving the same ones changes nothing. */
 const samePrices = (a: ForeignAmounts | null, b: ForeignAmounts | null) =>
-  isDeepStrictEqual([a?.currency, a?.unitPrices, a?.shippingCost], [b?.currency, b?.unitPrices, b?.shippingCost]);
+  isDeepStrictEqual(
+    [a?.currency, a?.unitPrices, a?.shippingCost, a?.discount ?? 0],
+    [b?.currency, b?.unitPrices, b?.shippingCost, b?.discount ?? 0],
+  );
 
 /** Throws when PayPal or the database gives no clear answer: then there is nothing to pay. */
 export async function openPayPal(

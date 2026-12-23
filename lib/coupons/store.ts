@@ -12,7 +12,7 @@ import type { Coupon, CouponInput, CouponSaveError } from "./types";
 /** Any fixed number no other lock uses. Coupons are saved one at a time. */
 const COUPON_LOCK = 7_422_105;
 
-type Row = {
+export type CouponRow = {
   id: string;
   code: string;
   name: string;
@@ -29,14 +29,17 @@ type Row = {
   uses: number;
 };
 
+/** An order that counts as a use, in SQL. */
+export const COUNTED_ORDER = "status = 'paid' AND cancelled_at IS NULL AND refund <> 'refunded'";
+
 /** Counted each time, so that no counter can drift from the orders. */
-const COLUMNS = `id, code, name, type, value, product_id, minimum_subtotal, once_per_order, starts_on, ends_on,
+export const COUPON_COLUMNS = `id, code, name, type, value, product_id, minimum_subtotal, once_per_order, starts_on, ends_on,
   max_uses, once_per_customer, active,
   (SELECT count(*)::int FROM orders
-    WHERE coupon_id = coupons.id AND status = 'paid' AND cancelled_at IS NULL AND refund <> 'refunded') AS uses`;
+    WHERE coupon_id = coupons.id AND ${COUNTED_ORDER}) AS uses`;
 
 /** The fields in the order of `parseCoupon`: the form compares JSON text. */
-const toCoupon = (row: Row): Coupon => ({
+export const toCoupon = (row: CouponRow): Coupon => ({
   id: row.id,
   code: row.code,
   name: row.name,
@@ -57,12 +60,12 @@ const isId = (id: string) => /^[1-9]\d{0,17}$/.test(id);
 
 /** Newest first, without the deleted ones. */
 export async function listCoupons(): Promise<Coupon[]> {
-  return (await query<Row>(`SELECT ${COLUMNS} FROM coupons WHERE deleted_at IS NULL ORDER BY id DESC`)).map(toCoupon);
+  return (await query<CouponRow>(`SELECT ${COUPON_COLUMNS} FROM coupons WHERE deleted_at IS NULL ORDER BY id DESC`)).map(toCoupon);
 }
 
 async function find(client: PoolClient, id: string): Promise<Coupon | null> {
   if (!isId(id)) return null;
-  const { rows } = await client.query<Row>(`SELECT ${COLUMNS} FROM coupons WHERE id = $1 AND deleted_at IS NULL`, [id]);
+  const { rows } = await client.query<CouponRow>(`SELECT ${COUPON_COLUMNS} FROM coupons WHERE id = $1 AND deleted_at IS NULL`, [id]);
   return rows[0] ? toCoupon(rows[0]) : null;
 }
 
