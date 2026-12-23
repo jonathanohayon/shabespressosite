@@ -11,6 +11,10 @@
  *   POST /api/admin/logout                → 204
  *   PUT  /api/admin/products/{id}         ProductOverride → SaveResult<AdminProduct>
  *   PUT  /api/admin/settings              ShopSettings → SaveResult<ShopSettings>
+ *   POST /api/admin/coupons               CouponInput → SaveResult<Coupon>
+ *   PUT  /api/admin/coupons/{id}          CouponInput → SaveResult<Coupon> (404)
+ *   POST /api/admin/coupons/{id}/active   {active: boolean} → {ok: true, value: Coupon} (404)
+ *   DELETE /api/admin/coupons/{id}        → 204 (404)
  *   POST /api/admin/orders/{id}/retry     RetryRequest → RetryResult (404, 409 when refused)
  *   POST /api/admin/orders/{id}/cancel    {cancelled: boolean} → CancelResult (404, 409 when refused)
  *   POST /api/admin/orders/{id}/payment   RecordPaymentRequest → RecordPaymentResult (400, 404, 409)
@@ -32,6 +36,7 @@ import type {
   SellableProduct,
   WholeShekels,
 } from "@/lib/catalog/types";
+import type { Coupon, CouponInput, CouponSaveError } from "@/lib/coupons/types";
 import type { Locale } from "@/config/locales";
 import type { SendOutcome } from "@/lib/orders/types";
 import type { Customer } from "@/lib/hyp";
@@ -360,7 +365,7 @@ export type StatsReport = { current: Stats; previous: Stats };
 
 export type AuditEntry = {
   at: IsoUtc;
-  /** "product:<id>", "order:<id>" or "settings". */
+  /** "product:<id>", "order:<id>", "coupon:<id>" or "settings". */
   subject: string;
   field: string;
   oldValue: unknown;
@@ -377,6 +382,14 @@ export interface AdminService {
   ): Promise<SaveResult<AdminProduct, ProductSaveError>>;
   getSettings(): Promise<ShopSettings>;
   saveSettings(settings: ShopSettings): Promise<SaveResult<ShopSettings, SettingsSaveError>>;
+  /** Newest first, without the deleted ones. */
+  listCoupons(): Promise<Coupon[]>;
+  /** `id` null = a new one, active at once. */
+  saveCoupon(id: string | null, coupon: CouponInput): Promise<SaveResult<Coupon, CouponSaveError>>;
+  /** null = no such coupon. */
+  setCouponActive(id: string, active: boolean): Promise<Coupon | null>;
+  /** Frees its code; orders keep what they had. False = no such coupon. */
+  deleteCoupon(id: string): Promise<boolean>;
   listOrders(query?: OrderQuery): Promise<OrderPage>;
   getOrder(id: string): Promise<OrderDetail | null>;
   /** A cancelled order is `not_retryable`, and so is one with a refund, even an unknown one. */
