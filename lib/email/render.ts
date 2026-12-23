@@ -2,9 +2,10 @@
  * Branded order-confirmation email renderer, used by the sender in `lib/email`.
  */
 
-import { CURRENCY_SYMBOL } from "@/config/payment";
 import { isRtl, pickLocale, type Locale } from "@/config/locales";
+import { formatPrice } from "@/lib/format-price";
 import type { PickupPoint } from "@/lib/catalog/types";
+import type { ForeignAmounts } from "@/lib/exchange-rate";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
 import { escape, layout } from "./layout";
 import { EMAIL_STRINGS, type EmailStrings } from "./strings";
@@ -13,6 +14,8 @@ export type RenderInput = {
   customer: Customer;
   items: CartLine[];
   total: number;
+  /** Paid in dollars or euros: then no amount is shown in shekels. */
+  foreign?: ForeignAmounts | null;
   shipping?: ShippingChoice;
   locale: string;
   orderId: string;
@@ -25,7 +28,7 @@ export type RenderedEmail = {
   html: string;
 };
 
-export const money = (n: number): string => `${CURRENCY_SYMBOL}${n}`;
+export const money = (shekels: number): string => `₪${shekels}`;
 
 /** What the shop typed, as HTML. A range such as 9:00–18:00 would read backwards inside Hebrew. */
 const typed = (text: string): string =>
@@ -65,12 +68,11 @@ export function renderOrderEmail(input: RenderInput): RenderedEmail {
   const align = dir === "rtl" ? "right" : "left";
   const moneyAlign = dir === "rtl" ? "left" : "right";
 
-  const subtotal = input.items.reduce(
-    (s, it) => s + it.product.price * it.quantity,
-    0,
-  );
-  const shippingCost =
-    input.shipping?.method === "home" ? input.shipping.cost : 0;
+  const { foreign } = input;
+  const amount = (n: number) => (foreign ? formatPrice(n, foreign.currency, locale) : money(n));
+  const priceOf = ({ product }: CartLine) => (foreign ? foreign.unitPrices[product.id] : product.price);
+  const subtotal = input.items.reduce((s, it) => s + priceOf(it) * it.quantity, 0);
+  const shippingCost = foreign?.shippingCost ?? (input.shipping?.method === "home" ? input.shipping.cost : 0);
   const { pickupPoint: point } = input;
   const cityId = input.shipping?.method === "pickup" ? input.shipping.pickupCity : "";
   const city = point?.name[locale] || cityId;
@@ -85,7 +87,7 @@ export function renderOrderEmail(input: RenderInput): RenderedEmail {
           <span style="color:#9a7255;font-size:13px;"> · ${t.qty} ${line.quantity}</span>
         </td>
         <td align="${moneyAlign}" style="padding:12px 0;border-bottom:1px solid rgba(196,82,26,0.12);font-family:Georgia,'Times New Roman',serif;color:#1c0f08;font-size:15px;white-space:nowrap;">
-          ${money(line.product.price * line.quantity)}
+          ${amount(priceOf(line) * line.quantity)}
         </td>
       </tr>`,
     )
@@ -116,7 +118,7 @@ export function renderOrderEmail(input: RenderInput): RenderedEmail {
   const shippingRow = input.shipping
     ? `<tr>
         <td align="${align}" style="padding:8px 0 0;color:#7a5c45;font-size:14px;">${escape(t.shipping)} · ${escape(shippingLabel)}</td>
-        <td align="${moneyAlign}" style="padding:8px 0 0;color:#1c0f08;font-size:14px;">${shippingCost === 0 ? "—" : money(shippingCost)}</td>
+        <td align="${moneyAlign}" style="padding:8px 0 0;color:#1c0f08;font-size:14px;">${shippingCost === 0 ? "—" : amount(shippingCost)}</td>
       </tr>`
     : "";
 
@@ -146,12 +148,12 @@ export function renderOrderEmail(input: RenderInput): RenderedEmail {
                 ${itemsRows}
                 <tr>
                   <td align="${align}" style="padding:14px 0 0;color:#7a5c45;font-size:14px;">${escape(t.subtotal)}</td>
-                  <td align="${moneyAlign}" style="padding:14px 0 0;color:#1c0f08;font-size:14px;">${money(subtotal)}</td>
+                  <td align="${moneyAlign}" style="padding:14px 0 0;color:#1c0f08;font-size:14px;">${amount(subtotal)}</td>
                 </tr>
                 ${shippingRow}
                 <tr>
                   <td align="${align}" style="padding:18px 0 0;border-top:1px solid rgba(196,82,26,0.18);font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:18px;color:#1c0f08;">${escape(t.total)}</td>
-                  <td align="${moneyAlign}" style="padding:18px 0 0;border-top:1px solid rgba(196,82,26,0.18);font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:24px;color:#c4521a;">${money(input.total)}</td>
+                  <td align="${moneyAlign}" style="padding:18px 0 0;border-top:1px solid rgba(196,82,26,0.18);font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:24px;color:#c4521a;">${amount(foreign?.total ?? input.total)}</td>
                 </tr>
               </table>
             </td>

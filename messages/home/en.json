@@ -77,7 +77,7 @@
       "free": "Free",
       "pickup": { "title": "Pickup" },
       "israel": { "title": "Home delivery in Israel", "text": "About 5 days" },
-      "abroad": { "title": "Home delivery abroad", "text": "International shipping" }
+      "abroad": { "title": "Home delivery abroad", "text": "International shipping", "own": "{name}: {price} per machine" }
     },
     "final": {
       "title": "Choose your machine",

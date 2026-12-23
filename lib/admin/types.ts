@@ -14,13 +14,15 @@
  *   POST /api/admin/orders/{id}/retry     RetryRequest → RetryResult (404, 409 when refused)
  *   POST /api/admin/orders/{id}/cancel    {cancelled: boolean} → CancelResult (404, 409 when refused)
  *   POST /api/admin/orders/{id}/payment   RecordPaymentRequest → RecordPaymentResult (400, 404, 409)
- *   POST /api/admin/orders/{id}/refund    {amount: WholeShekels} → RefundResult (404, 409 when refused)
+ *   POST /api/admin/orders/{id}/refund    {amount: `foreign.total`, or `total`} → RefundResult (404, 409 when refused)
  *   POST /api/admin/orders/{id}/refund/outcome  {saw: RefundSeen} → ResolveRefundResult (404, 409)
  *
  * Amounts are whole shekels. Instants are ISO 8601 in UTC (`IsoUtc`); calendar
  * days are YYYY-MM-DD in Asia/Jerusalem (`ShopDate`).
  */
 
+import type { Currency } from "@/config/currencies";
+import type { ForeignAmounts } from "@/lib/exchange-rate";
 import type { OverrideError } from "@/lib/catalog/pricing";
 import type { ShopDate } from "@/lib/catalog/dates";
 import type {
@@ -134,14 +136,41 @@ export type OrderSummary = {
   refundHow: RefundHow | null;
   /** null once the details of an unpaid order are deleted, after 30 days. */
   customerName: string | null;
-  /** Delivery included. */
+  /** Delivery included. The order's value in shekels, whatever its currency: the only amount to add up. */
   total: WholeShekels;
+  /**
+   * What the buyer paid, or was asked for, in dollars or euros: show these amounts and not the
+   * shekels, and send `foreign.total` to refund. null = shekels, as for every card.
+   */
+  foreign: ForeignAmounts | null;
   method: "pickup" | "home";
   country: string;
   locale: Locale;
   invoice: DeliveryStatus;
   email: DeliveryStatus;
 };
+
+export type PaidWith = "hyp" | "paypal";
+
+/** "wrong_number": that payment never existed, its number was typed by mistake. */
+export type SecondPaymentOutcome = "given_back" | "wrong_number";
+
+/** `transactionId`: the payment that goes away, either of the two. Moves no money and calls nobody. */
+export type SettleSecondPaymentRequest = { transactionId: string; outcome: SecondPaymentOutcome };
+
+export type SettleSecondPaymentResult =
+  | { ok: true }
+  | {
+      ok: false;
+      error:
+        | "not_found"
+        | "not_paid_twice"
+        | "already_settled"
+        /** Neither of the two payments has this number. */
+        | "unknown_transaction"
+        /** Hyp or PayPal confirmed that payment: its number cannot be wrong. */
+        | "payment_is_real";
+    };
 
 export type OrderDetail = OrderSummary & {
   items: { productId: string; name: string; unitPrice: WholeShekels; quantity: number }[];
@@ -151,8 +180,24 @@ export type OrderDetail = OrderSummary & {
   pickupCity: string | null;
   /** null like `customerName`. */
   customer: Customer | null;
-  /** Hyp's number of the payment; null while the order is not paid. */
+  /** null while the order is not paid. */
+  paidWith: PaidWith | null;
+  /** Hyp's or PayPal's number of the payment; null while the order is not paid. */
   transactionId: string | null;
+  /**
+   * The order was paid twice. While `outcome` is null, the owner has to give one of
+   * the two back, or say that its number was wrong. Then this is the payment that
+   * went away, and `paidWith` and `transactionId` are the one that stays.
+   */
+  secondPayment: {
+    with: PaidWith;
+    transactionId: string;
+    outcome: SecondPaymentOutcome | null;
+    /** What this one took. The other took `foreign.total`, or `total` in shekels. */
+    charged: { currency: Currency; total: number };
+  } | null;
+  /** The Hyp number the owner typed, if any: the only one that can be a "wrong_number". */
+  typedTransactionId: string | null;
   /** Hyp's number of the refund, when it made a second transaction. */
   refundTransactionId: string | null;
 };
@@ -160,7 +205,7 @@ export type OrderDetail = OrderSummary & {
 export type OrderQuery = {
   status?: OrderStatus;
   /**
-   * Orders whose refund is unknown, and paid ones, neither cancelled nor
+   * Orders whose refund is unknown, orders paid twice and not settled, and paid ones, neither cancelled nor
    * refunded, whose invoice or e-mail is failed or unknown.
    */
   needsAttention?: boolean;
@@ -204,7 +249,8 @@ export type RecordPaymentRequest = {
 };
 
 export type RecordPaymentResult =
-  | { ok: true; invoice: DeliveryStatus; email: DeliveryStatus }
+  /** `paidTwice`: PayPal had paid it already. Nothing was sent; both payments are kept. */
+  | { ok: true; invoice: DeliveryStatus; email: DeliveryStatus; paidTwice?: true }
   | {
       ok: false;
       error:
@@ -235,9 +281,11 @@ export type RefundResult =
         | "in_progress"
         | "amount_mismatch"
         | "no_transaction"
+        /** Not settled yet. Which of the two payments to give back is the owner's choice. */
+        | "paid_twice"
         | "unknown";
     }
-  /** `code`: Hyp's own number, to quote to its support. */
+  /** `code`: Hyp's own number, or PayPal's own word, to quote to its support. */
   | { ok: false; error: "refused"; reason: RefundRefusal; code: string };
 
 /**
@@ -335,8 +383,9 @@ export interface AdminService {
   retry(orderId: string, request: RetryRequest): Promise<RetryResult>;
   setCancelled(orderId: string, cancelled: boolean): Promise<CancelResult>;
   recordPayment(orderId: string, request: RecordPaymentRequest): Promise<RecordPaymentResult>;
-  refund(orderId: string, amount: WholeShekels): Promise<RefundResult>;
+  refund(orderId: string, amount: number): Promise<RefundResult>;
   resolveRefund(orderId: string, saw: RefundSeen): Promise<ResolveRefundResult>;
+  settleSecondPayment(orderId: string, request: SettleSecondPaymentRequest): Promise<SettleSecondPaymentResult>;
   /** null when the range is not valid. */
   getStats(range: StatsRange): Promise<StatsReport | null>;
   /** Newest first, at most 100; of one subject, or of all. */

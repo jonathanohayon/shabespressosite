@@ -2,18 +2,18 @@ import { useTranslations } from "next-intl";
 import { ONLINE_PAYMENT_OPEN } from "@/config/payment";
 import { PAYMENT_METHODS, type PaymentMethodId } from "@/config/payment-methods";
 import ApplePayItem from "./ApplePayItem";
-import { GOOGLE_PAY_PATH, PAYPAL_PATH } from "./marks";
+import { GOOGLE_PAY_PATH } from "./marks";
+import PayPalItem from "./PayPalItem";
 
 /** The card has a drawing of its own; bit is a word until its owner's mark is here. */
 const MARKS: Record<Exclude<PaymentMethodId, "card" | "bit" | "applepay">, { name: string; path: string; className: string }> = {
   googlepay: { name: "Google Pay", path: GOOGLE_PAY_PATH, className: "h-9 w-9" },
-  paypal: { name: "PayPal", path: PAYPAL_PATH, className: "h-6 w-6" },
 };
 
 const ITEM = "flex items-center gap-2 text-sm";
 
 type Props = {
-  /** Also names Hyp, for the payment step. */
+  /** Names Hyp, for its part of the payment step: PayPal has its own there. */
   secured?: boolean;
   className?: string;
 };
@@ -46,6 +46,7 @@ export default function PaymentMethods({ secured, className = "" }: Props) {
             )}
           </li>
         ))}
+        {!secured && <PayPalItem className={ITEM} />}
       </ul>
     </div>
   );

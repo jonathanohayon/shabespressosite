@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { formatInstant, formatMoney } from "@/components/admin/format";
+import { formatAmount, formatInstant, formatMoney } from "@/components/admin/format";
 import { countryName, METHOD_NAMES } from "@/components/admin/labels";
 import { CancelledBadge, DeliveryBadge, OrderBadge, RefundBadge } from "@/components/admin/order-badges";
 import { getAdminService, requireAdmin } from "@/lib/admin";
@@ -19,7 +19,7 @@ const FILTERS: { key: string; label: string; query: OrderQuery }[] = [
 
 type Props = { searchParams: Promise<{ filtre?: string | string[]; apres?: string | string[] }> };
 
-const COLUMNS = "lg:grid lg:grid-cols-[9.5rem_minmax(0,1.3fr)_7.5rem_minmax(0,1fr)_6rem_6rem_5.5rem] lg:items-center lg:gap-4";
+const COLUMNS = "xl:grid xl:grid-cols-[9.5rem_minmax(0,1.3fr)_7.5rem_minmax(0,1fr)_6rem_6rem_5.5rem] xl:items-center xl:gap-4";
 
 export default async function OrdersPage({ searchParams }: Props) {
   await requireAdmin();
@@ -69,31 +69,34 @@ export default async function OrdersPage({ searchParams }: Props) {
           </div>
           <ul className="divide-y divide-line">
             {orders.map((order) => (
-              <li key={order.id} className={`relative px-4 py-4 text-sm hover:bg-paper lg:px-5 ${COLUMNS}`}>
+              <li key={order.id} className={`relative px-4 py-4 text-sm hover:bg-paper xl:px-5 ${COLUMNS}`}>
                 <span className="block text-muted">{formatInstant(order.createdAt)}</span>
-                <span className="mt-1 block min-w-0 lg:mt-0">
+                <span className="mt-1 block min-w-0 xl:mt-0">
                   {/* The link covers the whole row. */}
                   <Link href={`/admin/commandes/${encodeURIComponent(order.id)}`} className="font-semibold after:absolute after:inset-0">
                     {order.customerName ?? "Coordonnées supprimées"}
                   </Link>
                   <span className="block text-muted">{order.id}</span>
                 </span>
-                <span className="mt-2 flex flex-wrap gap-x-3 lg:mt-0">
+                <span className="mt-2 flex flex-wrap gap-x-3 xl:mt-0">
                   <OrderBadge status={order.status} />
                   <CancelledBadge cancelledAt={order.cancelledAt} />
                   <RefundBadge refund={order.refund} />
                 </span>
-                <span className="block lg:inline">
+                <span className="block xl:inline">
                   {METHOD_NAMES[order.method]}
                   {order.country !== "IL" && `, ${countryName(order.country)}`}
                 </span>
                 {(["invoice", "email"] as const).map((what) => (
-                  <span key={what} className={order[what] === "not_due" ? "hidden lg:inline" : "mr-4 lg:mr-0"}>
-                    <span className="text-muted lg:sr-only">{what === "invoice" ? "Facture : " : "E-mail : "}</span>
+                  <span key={what} className={order[what] === "not_due" ? "hidden xl:inline" : "mr-4 xl:mr-0"}>
+                    <span className="text-muted xl:sr-only">{what === "invoice" ? "Facture : " : "E-mail : "}</span>
                     <DeliveryBadge what={what} status={order[what]} />
                   </span>
                 ))}
-                <span className="absolute top-4 right-4 font-semibold tabular-nums lg:static lg:text-right">{formatMoney(order.total)}</span>
+                <span className="absolute top-4 right-4 font-semibold tabular-nums xl:static xl:text-right">
+                  {order.foreign ? formatAmount(order.foreign.total, order.foreign.currency) : formatMoney(order.total)}
+                  {order.foreign && <span className="block text-right font-normal text-muted">{formatMoney(order.total)}</span>}
+                </span>
               </li>
             ))}
           </ul>

@@ -13,6 +13,8 @@
     "homeTitle": "Livraison à domicile",
     "israel": "En Israël",
     "abroad": "Hors d'Israël",
+    "abroadOwn": "{name}, hors d'Israël, par machine",
+    "abroadNote": "Si la commande contient {names}, ce prix par machine remplace le prix général, et les autres machines n'ajoutent rien.",
     "time": "En Israël, comptez environ 5 jours. Pour un envoi à l'étranger, écrivez-nous pour connaître le délai vers votre pays.",
     "warrantyTitle": "Garantie",
     "warranty": "Nos machines sont garanties 12 mois. En cas de problème, écrivez-nous.",
@@ -50,6 +52,7 @@
       "q": "Quels sont les délais et les prix de livraison ?",
       "a": "En Israël, la livraison à domicile prend environ 5 jours et coûte {priceIsrael}. Nous livrons aussi à l'international pour {priceAbroad}."
     },
+    "deliveryOwn": "Pour la machine {name}, comptez {price} par machine à l'international.",
     "pickup": {
       "q": "Puis-je retirer ma commande ?",
       "a": "Oui, le retrait est gratuit à {cities}."
@@ -122,6 +125,7 @@
     "why1": "À préparer et à livrer votre commande, à établir la facture, à vous envoyer la confirmation, à vous répondre et à suivre nos ventes. Vous ne recevez nos offres par email que si vous avez coché la case prévue.",
     "receivesTitle": "Qui reçoit ces données",
     "hyp": "Hyp, pour le paiement : nom, email, téléphone, adresse, articles et montant.",
+    "paypal": "PayPal, si vous payez avec PayPal : les articles, le montant et le numéro de la commande. PayPal vous demande lui-même les informations de votre compte.",
     "yeshinvoice": "Yeshinvoice, pour la facture : les mêmes informations, avec le pays.",
     "pickup": "La personne du point de retrait que vous avez choisi : votre nom et votre téléphone.",
     "delivery": "LionWheel, la plateforme que nous utilisons pour organiser les livraisons à domicile, et le livreur : votre nom, votre téléphone et votre adresse.",
@@ -132,6 +136,7 @@
     "browserTitle": "Ce qui reste dans votre navigateur",
     "browser1": "Votre panier (articles et quantités) est gardé dans votre navigateur. Un numéro de tentative y est aussi gardé jusqu'au paiement ou à la fermeture de l'onglet ; il est enregistré avec la commande. Un cookie retient la langue du site.",
     "browser2": "Nous n'utilisons ni outil de mesure d'audience ni publicité ciblée. Chaque page charge un fichier technique de paiement depuis CreditGuard : cette société peut donc voir l'adresse IP de votre connexion.",
+    "browser3": "Si vous choisissez PayPal à l'étape du paiement, la page charge aussi un fichier de PayPal : cette société peut alors voir l'adresse IP de votre connexion et utiliser ses propres cookies.",
     "whatsappTitle": "WhatsApp",
     "whatsapp1": "Le bouton WhatsApp ouvre une conversation avec nous. Nous ne recevons votre numéro et vos messages par WhatsApp que si vous nous écrivez.",
     "whatsapp2": "Nous nous en servons pour vous répondre et pour préparer votre commande si vous commandez ainsi. Vos messages restent dans WhatsApp : le site ne les enregistre pas.",

@@ -1,5 +1,6 @@
 /** What the shop sells and at what price. Browser-safe: types only. */
 
+import type { ForeignCurrency } from "@/config/currencies";
 import type { Localized, Product } from "@/lib/products";
 import type { ShopDate } from "./dates";
 
@@ -19,6 +20,11 @@ export type ProductOverride = {
   price: WholeShekels | null;
   sale: Sale | null;
   available: boolean;
+  /**
+   * For one machine sent outside Israel. null = the general fee of the settings;
+   * 0 = free. The rule is `homeDeliveryFee` in `pricing.ts`.
+   */
+  deliveryAbroad: WholeShekels | null;
 };
 
 /**
@@ -33,6 +39,7 @@ export type SellableProduct = Product & {
   sale: Sale | null;
   /** false = shown but not sellable; the server refuses it at checkout. */
   available: boolean;
+  deliveryAbroad: ProductOverride["deliveryAbroad"];
 };
 
 export type PickupPoint = {
@@ -57,11 +64,18 @@ export type PublicCatalog = {
   currency: "ILS";
   products: Pick<
     SellableProduct,
-    "id" | "slug" | "name" | "price" | "regularPrice" | "originalPrice" | "sale" | "available"
+    "id" | "slug" | "name" | "price" | "regularPrice" | "originalPrice" | "sale" | "available" | "deliveryAbroad"
   >[];
   delivery: DeliveryFees;
   /** Active points only. */
   pickupPoints: Omit<PickupPoint, "active">[];
   /** null = banner off. */
   banner: Localized<string> | null;
+  /** PayPal's public id of the shop. Missing or null = PayPal is not offered. */
+  paypalClientId?: string | null;
+  /**
+   * Shekels for one dollar or euro, in ten-thousandths, for `inForeign` in `lib/exchange-rate.ts`.
+   * Missing or null = no price in that money now.
+   */
+  rates?: Record<ForeignCurrency, { tenThousandths: number } | null>;
 };

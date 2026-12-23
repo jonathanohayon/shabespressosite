@@ -17,13 +17,23 @@ const ERRORS: Record<ProductSaveError, string> = {
   invalid_sale_price: `Le prix promo doit être un nombre entier de 1 à ${MAX_PRICE}.`,
   sale_not_below_price: "Le prix promo doit être plus bas que le prix.",
   invalid_sale_dates: "La fin de la promo doit être le même jour que le début, ou après.",
+  invalid_delivery_abroad: `La livraison à l’étranger doit être un nombre entier de 0 à ${MAX_PRICE}, ou vide.`,
   unknown_product: "Cette machine n’existe plus sur le site.",
 };
 
 /** "" is not 0: an empty field is an invalid price. */
 const toNumber = (text: string) => (text.trim() === "" ? NaN : Number(text));
 
-export default function ProductForm({ product, today }: { product: AdminProduct; today: string }) {
+export default function ProductForm({
+  product,
+  today,
+  generalFee,
+}: {
+  product: AdminProduct;
+  today: string;
+  /** Delivery abroad in the settings, for a machine without its own fee. */
+  generalFee: number;
+}) {
   const router = useRouter();
   const { id, name, basePrice } = product;
   const saved = product.override;
@@ -33,6 +43,7 @@ export default function ProductForm({ product, today }: { product: AdminProduct;
   const [startsOn, setStartsOn] = useState(saved.sale?.startsOn ?? "");
   const [endsOn, setEndsOn] = useState(saved.sale?.endsOn ?? "");
   const [available, setAvailable] = useState(saved.available);
+  const [abroad, setAbroad] = useState(saved.deliveryAbroad === null ? "" : String(saved.deliveryAbroad));
   const [errors, setErrors] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -47,9 +58,17 @@ export default function ProductForm({ product, today }: { product: AdminProduct;
     price: saved.price === null && amount === basePrice ? null : amount,
     sale: onSale ? { price: toNumber(salePrice), startsOn: startsOn || null, endsOn: endsOn || null } : null,
     available,
+    deliveryAbroad: abroad.trim() === "" ? null : toNumber(abroad),
   };
   const problems = overrideErrors(base, next);
-  const changed = JSON.stringify(next) !== JSON.stringify(saved);
+  // JSON writes NaN as null: a field that is not a number would pass for an empty one.
+  const changed = problems.length > 0 || JSON.stringify(next) !== JSON.stringify(saved);
+  const abroadText =
+    next.deliveryAbroad === null
+      ? `${formatMoney(generalFee)} par commande (frais général)`
+      : next.deliveryAbroad === 0
+        ? "gratuite"
+        : `${formatMoney(next.deliveryAbroad)} par machine`;
 
   const edit = <T,>(set: (value: T) => void) => (value: T) => {
     set(value);
@@ -117,15 +136,36 @@ export default function ProductForm({ product, today }: { product: AdminProduct;
               </label>
             </div>
           )}
+          <div>
+            <label className="block sm:max-w-56">
+              <span className="text-sm">Livraison à l’étranger (₪)</span>
+              <input
+                name="deliveryAbroad"
+                inputMode="numeric"
+                value={abroad}
+                placeholder={String(generalFee)}
+                aria-describedby={`${id}-abroad`}
+                onChange={(e) => edit(setAbroad)(e.target.value)}
+                className="field mt-1"
+              />
+            </label>
+            <p id={`${id}-abroad`} className="mt-1 text-sm text-muted">
+              Vide : frais général des réglages, une fois par commande. Rempli : compté pour chaque {name}, et les
+              machines sans frais propre n’ajoutent rien. 0 : gratuite.
+            </p>
+          </div>
           <Switch label="Disponible à la vente" checked={available} onChange={edit(setAvailable)} />
         </div>
 
         <div className="rounded-lg bg-sand p-4 text-sm">
           <h3 className="font-semibold">{changed ? "Après enregistrement" : "Sur la boutique"}</h3>
           {problems.length > 0 ? (
-            <p className="mt-2 text-muted">Complétez les prix pour voir le résultat.</p>
+            <p className="mt-2 text-muted">Complétez les montants pour voir le résultat.</p>
           ) : (
-            <Timeline periods={priceTimeline(base, next, today)} available={available} />
+            <>
+              <Timeline periods={priceTimeline(base, next, today)} available={available} />
+              <p className="mt-3">Livraison à l’étranger : {abroadText}</p>
+            </>
           )}
         </div>
       </div>
@@ -148,6 +188,7 @@ export default function ProductForm({ product, today }: { product: AdminProduct;
         <ConfirmDialog title={`Changer ${name} ?`} confirmLabel="Enregistrer" busy={busy} onConfirm={save} onCancel={() => setConfirming(false)}>
           <p className="text-muted">La boutique affichera :</p>
           <Timeline periods={priceTimeline(base, next, today)} available={available} />
+          <p className="mt-3">Livraison à l’étranger : {abroadText}</p>
         </ConfirmDialog>
       )}
     </form>

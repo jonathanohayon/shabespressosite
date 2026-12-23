@@ -3,9 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import AuditList from "@/components/admin/AuditList";
 import CancelOrder from "@/components/admin/CancelOrder";
-import { formatInstant, formatMoney } from "@/components/admin/format";
+import { formatAmount, formatInstant, formatMoney } from "@/components/admin/format";
 import { countryName, LOCALE_NAMES, METHOD_NAMES } from "@/components/admin/labels";
 import { CancelledBadge, DeliveryBadge, OrderBadge, RefundBadge } from "@/components/admin/order-badges";
+import PaidTwice, { PaidTwiceSettled } from "@/components/admin/PaidTwice";
 import RecordPayment from "@/components/admin/RecordPayment";
 import RefundOrder from "@/components/admin/RefundOrder";
 import RetryButton from "@/components/admin/RetryButton";
@@ -25,6 +26,14 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const city = order.pickupCity
     ? ((await getPublicCatalog()).pickupPoints.find((p) => p.id === order.pickupCity)?.name.fr ?? order.pickupCity)
     : null;
+  /** Paid twice, and one payment still to give back. */
+  const unsettled = order.secondPayment?.outcome === null;
+  /** What the buyer paid, in another currency or in shekels. The shekel value stays in `order`. */
+  const { foreign } = order;
+  const paid = foreign ?? order;
+  const currency = foreign?.currency ?? "ILS";
+  const format = (amount: number) => formatAmount(amount, currency);
+  const unitPrice = (item: (typeof order.items)[number]) => foreign?.unitPrices[item.productId] ?? item.unitPrice;
   // The same words as `Info` in lib/hyp.ts, which Hyp shows on the transaction.
   const description = `${order.items.map((i) => `${i.name} x${i.quantity}`).join(", ")} | ${
     order.method === "pickup" ? `Retrait ${order.pickupCity}` : `Livraison ${order.shippingCost}₪`
@@ -41,6 +50,20 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <RefundBadge refund={order.refund} />
       </p>
 
+      {order.secondPayment &&
+        (unsettled && order.paidWith && order.transactionId ? (
+          <PaidTwice
+            orderId={order.id}
+            payments={[
+              { with: order.paidWith, transactionId: order.transactionId, charged: { currency, total: paid.total } },
+              order.secondPayment,
+            ]}
+            typed={order.typedTransactionId}
+          />
+        ) : (
+          <PaidTwiceSettled second={order.secondPayment} />
+        ))}
+
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[1.4fr_1fr]">
         <section aria-labelledby="items" className="panel p-4 sm:p-6">
           <h2 id="items" className="font-semibold">Contenu</h2>
@@ -49,24 +72,30 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               <li key={item.productId} className="flex justify-between gap-4 py-3">
                 <span>
                   {item.name}
-                  <span className="block text-sm text-muted">{item.quantity} × {formatMoney(item.unitPrice)}</span>
+                  <span className="block text-sm text-muted">{item.quantity} × {format(unitPrice(item))}</span>
                 </span>
-                <span className="tabular-nums">{formatMoney(item.unitPrice * item.quantity)}</span>
+                <span className="tabular-nums">{format(unitPrice(item) * item.quantity)}</span>
               </li>
             ))}
           </ul>
           <dl className="space-y-2 border-t border-line pt-3">
-            {[["Sous-total", order.subtotal], ["Livraison", order.shippingCost]].map(([label, value]) => (
+            {[["Sous-total", paid.subtotal], ["Livraison", paid.shippingCost]].map(([label, value]) => (
               <div key={label} className="flex justify-between gap-4 text-muted">
                 <dt>{label}</dt>
-                <dd className="tabular-nums">{formatMoney(Number(value))}</dd>
+                <dd className="tabular-nums">{format(Number(value))}</dd>
               </div>
             ))}
             <div className="flex justify-between gap-4 font-semibold">
               <dt>Total</dt>
-              <dd className="tabular-nums">{formatMoney(order.total)}</dd>
+              <dd className="tabular-nums">{format(paid.total)}</dd>
             </div>
           </dl>
+          {foreign && (
+            <p className="mt-3 text-sm text-muted">
+              Valeur en shekels : {formatMoney(order.total)}. Taux de la Banque d’Israël :{" "}
+              {foreign.rate.toLocaleString("fr-FR", { maximumFractionDigits: 4 })} ₪ pour {formatAmount(1, foreign.currency)}, le {formatInstant(foreign.rateDate)}.
+            </p>
+          )}
         </section>
 
         <div className="space-y-4">
@@ -103,19 +132,15 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               {METHOD_NAMES[order.method]}{city && ` : ${city}`} · Langue : {LOCALE_NAMES[order.locale]}
             </p>
           </section>
-          {order.status !== "paid" && (
-            <RecordPayment
-              order={{ id: order.id, createdAt: order.createdAt, total: order.total, customerName: order.customerName }}
-              description={description}
-            />
-          )}
-          {order.status === "paid" && (
+          {order.status === "paid" && (!unsettled || order.refund !== "none") && (
             <RefundOrder
               order={{
                 id: order.id,
                 createdAt: order.createdAt,
                 total: order.total,
+                foreign: order.foreign,
                 customerName: order.customerName,
+                paidWith: order.paidWith,
                 transactionId: order.transactionId,
                 invoice: order.invoice,
                 refund: order.refund,
@@ -125,7 +150,20 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               }}
             />
           )}
-          {order.status === "paid" && order.refund !== "refunded" && <CancelOrder orderId={order.id} cancelled={order.cancelledAt !== null} />}
+          {order.status === "paid" && order.refund !== "refunded" && (
+            <CancelOrder
+              orderId={order.id}
+              cancelled={order.cancelledAt !== null}
+              refund={unsettled ? "suivez l’alerte en haut de la page" : "utilisez « Rembourser »"}
+            />
+          )}
+          {(order.status !== "paid" || (order.paidWith === "paypal" && (!order.secondPayment || order.secondPayment.outcome === "wrong_number"))) && (
+            <RecordPayment
+              paidWithPayPal={order.status === "paid"}
+              order={{ id: order.id, createdAt: order.createdAt, total: order.total, customerName: order.customerName }}
+              description={description}
+            />
+          )}
         </div>
       </div>
       {history.length > 0 && <AuditList entries={history} />}

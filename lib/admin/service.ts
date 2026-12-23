@@ -4,9 +4,10 @@ import "server-only";
 import { recordPayment, refund, resolveRefund } from "@/lib/orders/by-hand";
 import { send } from "@/lib/orders/fulfil";
 import { countAttempts, paidOrders } from "@/lib/orders/stats";
-import { claimRetry, findOrder, listOrders, setCancelled } from "@/lib/orders/store";
+import { claimRetry, findOrder, listOrders, setCancelled, settleSecondPayment } from "@/lib/orders/store";
 import { overrideOf } from "@/lib/catalog/base";
 import { listHistory, loadShop, saveOverride, saveSettings } from "@/lib/catalog/store";
+import { foreignOf } from "@/lib/payment/order";
 import { products } from "@/lib/products";
 import { previousDays, resolveRange } from "./range";
 import { toAdminProduct } from "./rules";
@@ -26,6 +27,7 @@ const toSummary = (order: Found): OrderSummary => ({
   cancelledAt: order.cancelledAt?.toISOString() ?? null,
   customerName: order.customer && `${order.customer.firstName} ${order.customer.lastName}`,
   total: order.total,
+  foreign: foreignOf(order),
   method: order.shipping.method,
   country: order.country,
   locale: order.locale,
@@ -48,7 +50,18 @@ const toDetail = (order: Found): OrderDetail => ({
   shippingCost: order.shipping.cost,
   pickupCity: order.shipping.method === "pickup" ? order.shipping.pickupCity : null,
   customer: order.customer,
+  paidWith: order.paidWith ?? null,
   transactionId: order.transactionId,
+  secondPayment: order.secondPayment && {
+    with: order.secondPayment.with,
+    transactionId: order.secondPayment.id,
+    outcome: order.secondPayment.outcome,
+    charged:
+      order.secondPayment.with === "paypal" && order.foreign
+        ? { currency: order.foreign.currency, total: order.foreign.total }
+        : { currency: "ILS", total: order.total },
+  },
+  typedTransactionId: order.typedTransactionId,
   refundTransactionId: order.refundTransactionId,
 });
 
@@ -78,6 +91,7 @@ export const adminService: AdminService = {
   recordPayment,
   refund,
   resolveRefund,
+  settleSecondPayment,
   async listProducts() {
     const shop = await loadShop();
     return products.map((base) => toAdminProduct(base, overrideOf(shop, base.id), new Date()));

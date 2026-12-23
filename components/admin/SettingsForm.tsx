@@ -19,7 +19,7 @@ const LANGUAGES = [
 
 const ERRORS: Record<SettingsSaveError, string> = {
   invalid_delivery_fee: "Les frais de livraison doivent être des nombres entiers, 0 ou plus.",
-  invalid_pickup_point: "Points de retrait : le nom est obligatoire dans les trois langues, le téléphone est un numéro (chiffres, espaces, +, -, points et parenthèses).",
+  invalid_pickup_point: "Points de retrait : le nom est obligatoire dans les trois langues et différent pour chaque point proposé, le téléphone est un numéro (chiffres, espaces, +, -, points et parenthèses).",
   invalid_order_copy_email: "L’adresse e-mail pour la copie des commandes n’est pas valide.",
   invalid_banner: "Un bandeau affiché a besoin de son texte dans les trois langues.",
 };

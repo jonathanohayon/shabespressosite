@@ -1,12 +1,14 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useReducer, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useReducer, ReactNode } from "react";
 import { useCatalog } from "@/context/CatalogContext";
 import { MAX_QUANTITY, parseStoredCart, type CartItem } from "@/lib/cart-storage";
 import type { Product } from "@/lib/products";
 
 type CartState = {
   items: CartItem[];
+  /** false until the cart has been read back from the browser */
+  hydrated: boolean;
 };
 
 type CartAction =
@@ -33,28 +35,30 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       const existing = state.items.find((i) => i.product.id === action.product.id);
       if (existing) {
         return {
+          ...state,
           items: state.items.map((i) =>
             i.product.id === action.product.id ? { ...i, quantity: Math.min(i.quantity + 1, MAX_QUANTITY) } : i
           ),
         };
       }
-      return { items: [...state.items, { product: action.product, quantity: 1 }] };
+      return { ...state, items: [...state.items, { product: action.product, quantity: 1 }] };
     }
     case "REMOVE":
-      return { items: state.items.filter((i) => i.product.id !== action.productId) };
+      return { ...state, items: state.items.filter((i) => i.product.id !== action.productId) };
     case "UPDATE_QTY":
       if (action.quantity <= 0) {
-        return { items: state.items.filter((i) => i.product.id !== action.productId) };
+        return { ...state, items: state.items.filter((i) => i.product.id !== action.productId) };
       }
       return {
+        ...state,
         items: state.items.map((i) =>
           i.product.id === action.productId ? { ...i, quantity: Math.min(action.quantity, MAX_QUANTITY) } : i
         ),
       };
     case "CLEAR":
-      return { items: [] };
+      return { ...state, items: [] };
     case "HYDRATE":
-      return { items: action.items };
+      return { items: action.items, hydrated: true };
     default:
       return state;
   }
@@ -78,12 +82,11 @@ type CartContextType = {
 const CartContext = createContext<CartContextType | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(cartReducer, { items: [] });
-  const [hydrated, setHydrated] = useState(false);
+  const [state, dispatch] = useReducer(cartReducer, { items: [], hydrated: false });
+  const { hydrated } = state;
 
   useEffect(() => {
     dispatch({ type: "HYDRATE", items: loadStoredItems() });
-    setHydrated(true);
   }, []);
 
   useEffect(() => {

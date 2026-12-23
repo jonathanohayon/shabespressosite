@@ -3,15 +3,21 @@
  * after a paid order. Endpoint, magic IDs and per-locale lang map live in
  * `config/payment.ts` + `config/locales.ts`.
  *
- * Endpoint: POST `YESHINVOICE_BASE_URL` (defaults to /api/v1/wcOrder)
- * Auth: SecretKey + UserKey in body.
+ * In shekels: POST `YESHINVOICE_BASE_URL` (defaults to /api/v1/wcOrder), keys in the body.
+ * In dollars or euros: POST `YESHINVOICE_DOCUMENT_URL`, keys in the Authorization header.
  */
 
 import { BRAND } from "@/config/brand";
 import { YESHINVOICE_LANG_ID } from "@/config/locales";
-import { INVOICE_DEFAULTS, YESHINVOICE_BASE_URL } from "@/config/payment";
+import {
+  INVOICE_DEFAULTS,
+  YESHINVOICE_BASE_URL,
+  YESHINVOICE_DOCUMENT,
+  YESHINVOICE_DOCUMENT_URL,
+} from "@/config/payment";
+import type { ForeignAmounts } from "@/lib/exchange-rate";
 import type { SendOutcome } from "@/lib/orders/types";
-import type { Order } from "@/lib/payment/order";
+import { foreignOf, type Order } from "@/lib/payment/order";
 
 const TIMEOUT_MS = 20_000;
 
@@ -70,7 +76,52 @@ function buildOrderDetails(order: Order) {
     billing_country: c.country,
     billing_postcode: c.zip ?? "",
     total: order.total.toFixed(2),
-    payment_method: "Hyp Credit Card",
+    payment_method: order.paidWith === "paypal" ? "PayPal" : "Hyp Credit Card",
+  };
+}
+
+/** "yyyy-MM-dd HH:mm" in Israel. */
+const invoiceDate = (now: Date) =>
+  new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Jerusalem" }).format(now);
+
+/** In dollars or euros, at the rate kept with the order, so that the invoice says what the buyer paid. */
+function foreignDocument(order: Order, foreign: ForeignAmounts, now: Date) {
+  const { currencyId, langId, taxInvoiceReceipt, closed, vatIncluded, paidWithPayPal } = YESHINVOICE_DOCUMENT;
+  const { customer: c } = order;
+  const CurrencyID = currencyId[foreign.currency];
+  const date = invoiceDate(now);
+  const item = (Name: string, Sku: string, Quantity: number, Price: number) => ({
+    Name, Sku, Quantity, Price, vatType: vatIncluded, CurrencyId: CurrencyID, Rate: foreign.rate,
+  });
+  return {
+    Title: BRAND.name,
+    DocumentType: taxInvoiceReceipt,
+    statusID: closed,
+    CurrencyID,
+    ExchangeRate: foreign.rate,
+    LangID: langId[order.locale],
+    DateCreated: date,
+    MaxDate: date,
+    RoundPriceAuto: false,
+    SendEmail: true,
+    SendSMS: false,
+    OrderNumber: order.id,
+    // Yeshinvoice refuses a second document with the same key: at most 20 characters.
+    DocumentUniqueKey: order.id,
+    Customer: {
+      Name: `${c.firstName} ${c.lastName}`,
+      EmailAddress: c.email,
+      Phone: c.phone,
+      Address: c.address,
+      City: c.city,
+      ZipCode: c.zip ?? "",
+      CountryCode: c.country,
+    },
+    items: [
+      ...order.items.map(({ product, quantity }) => item(product.name, product.id, quantity, foreign.unitPrices[product.id])),
+      ...(foreign.shippingCost > 0 ? [item(SHIPPING_LABEL[order.locale], "shipping", 1, foreign.shippingCost)] : []),
+    ],
+    payments: [{ TypeID: paidWithPayPal, Price: foreign.total, DueDate: date.slice(0, 10) }],
   };
 }
 
@@ -87,7 +138,13 @@ export async function sendInvoice(order: Order): Promise<SendOutcome> {
     return "failed";
   }
 
-  const body = {
+  const foreign = foreignOf(order);
+  if (foreign) {
+    return post(YESHINVOICE_DOCUMENT_URL, foreignDocument(order, foreign, new Date()), {
+      Authorization: JSON.stringify({ secret: SecretKey, userkey: UserKey }),
+    });
+  }
+  return post(YESHINVOICE_BASE_URL, {
     SecretKey,
     UserKey,
     InvoiceTitle: BRAND.name,
@@ -101,11 +158,13 @@ export async function sendInvoice(order: Order): Promise<SendOutcome> {
     Products: buildProducts(order),
     Coupons: [],
     Businesses: [],
-  };
+  });
+}
 
-  const res = await fetch(YESHINVOICE_BASE_URL, {
+async function post(url: string, body: object, headers: Record<string, string> = {}): Promise<SendOutcome> {
+  const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });

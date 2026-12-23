@@ -146,4 +146,84 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
     id: "010-refund-doubted",
     sql: `ALTER TABLE orders ADD COLUMN refund_doubted boolean NOT NULL DEFAULT false;`,
   },
+  {
+    // `paid_with` is null on orders paid before PayPal: those are Hyp's.
+    // `second_*`: another payment for an order already paid. One is to give back.
+    id: "011-paypal",
+    sql: `
+      ALTER TABLE orders
+        ADD COLUMN paid_with text CHECK (paid_with IN ('hyp', 'paypal')),
+        ADD COLUMN paypal_order_id text UNIQUE,
+        ADD COLUMN paypal_capture_id text UNIQUE,
+        ADD COLUMN second_with text CHECK (second_with IN ('hyp', 'paypal')),
+        ADD COLUMN second_id text,
+        ADD CHECK ((second_with IS NULL) = (second_id IS NULL)),
+        ADD CHECK (second_with IS NULL OR status = 'paid');
+      CREATE INDEX orders_attempt ON orders (attempt_id);
+    `,
+  },
+  {
+    // Once set, `second_*` is the payment that went away, and the order's own
+    // columns hold the one that stays. `typed_id`: Hyp's number as the owner typed
+    // it, the only kind that can be wrong.
+    id: "012-second-payment-outcome",
+    sql: `
+      ALTER TABLE orders
+        ADD COLUMN second_outcome text CHECK (second_outcome IN ('given_back', 'wrong_number')),
+        ADD CHECK (second_outcome IS NULL OR second_with IS NOT NULL),
+        ADD COLUMN typed_id text;
+      UPDATE orders SET typed_id = hyp_id
+       WHERE EXISTS (SELECT 1 FROM shop_history WHERE subject = 'order:' || orders.id AND field = 'paid');
+    `,
+  },
+  {
+    // One row: the last good rate, in ten-thousandths of a shekel for one dollar.
+    // `jumped`: the Bank now gives one too far from it, so no prices in dollars.
+    id: "013-dollar-rate",
+    sql: `
+      CREATE TABLE dollar_rate (
+        only_row boolean PRIMARY KEY DEFAULT true CHECK (only_row),
+        rate integer NOT NULL CHECK (rate > 0),
+        published_at timestamptz NOT NULL,
+        jumped boolean NOT NULL DEFAULT false
+      );
+    `,
+  },
+  {
+    // `DollarAmounts`: what PayPal charges for this order. null = shekels. The
+    // columns in agorot always hold the shekel value, the only one ever added up.
+    id: "014-order-dollars",
+    sql: `ALTER TABLE orders ADD COLUMN dollars jsonb;`,
+  },
+  {
+    // One place for dollars and euros: `ForeignAmounts`, null = shekels. The version
+    // before still reads and writes `dollars` and `dollar_rate`, so both stay as they are.
+    id: "015-foreign-currencies",
+    sql: `
+      ALTER TABLE orders ADD COLUMN foreign_amounts jsonb;
+      UPDATE orders SET foreign_amounts = jsonb_build_object('currency', 'USD') || dollars WHERE dollars IS NOT NULL;
+      CREATE TABLE exchange_rates (
+        currency text PRIMARY KEY CHECK (currency IN ('USD', 'EUR')),
+        rate integer NOT NULL CHECK (rate > 0),
+        published_at timestamptz NOT NULL,
+        jumped boolean NOT NULL DEFAULT false
+      );
+      INSERT INTO exchange_rates (currency, rate, published_at, jumped)
+        SELECT 'USD', rate, published_at, jumped FROM dollar_rate;
+    `,
+  },
+  {
+    // One line while PayPal is asked to take the money of an order, and for as long as
+    // its answer is unclear. No other order of the same attempt is charged meanwhile.
+    id: "016-paypal-captures",
+    sql: `
+      CREATE TABLE paypal_captures (
+        id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        order_id text NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+        paypal_order_id text NOT NULL,
+        at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX paypal_captures_order ON paypal_captures (order_id);
+    `,
+  },
 ];

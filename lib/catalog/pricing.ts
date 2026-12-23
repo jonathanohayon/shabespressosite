@@ -2,17 +2,23 @@
 
 import type { Product } from "@/lib/products";
 import { isShopDate, shopDate } from "./dates";
-import type { ProductOverride, Sale, SellableProduct } from "./types";
+import type { ProductOverride, PublicCatalog, Sale, SellableProduct, WholeShekels } from "./types";
 
 export const MAX_PRICE = 99_999;
 
-export const NO_OVERRIDE: ProductOverride = { price: null, sale: null, available: true };
+export const NO_OVERRIDE: ProductOverride = {
+  price: null,
+  sale: null,
+  available: true,
+  deliveryAbroad: null,
+};
 
 export type OverrideError =
   | "invalid_price"
   | "invalid_sale_price"
   | "sale_not_below_price"
-  | "invalid_sale_dates";
+  | "invalid_sale_dates"
+  | "invalid_delivery_abroad";
 
 const isPrice = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) > 0 && (value as number) <= MAX_PRICE;
@@ -20,8 +26,11 @@ const isPrice = (value: unknown): value is number =>
 /** Every reason an override cannot be saved; empty = valid. */
 export function overrideErrors(base: Product, override: ProductOverride): OverrideError[] {
   const errors: OverrideError[] = [];
-  const { price, sale } = override;
+  const { price, sale, deliveryAbroad } = override;
   if (price !== null && !isPrice(price)) errors.push("invalid_price");
+  if (deliveryAbroad !== null && deliveryAbroad !== 0 && !isPrice(deliveryAbroad)) {
+    errors.push("invalid_delivery_abroad");
+  }
   if (sale) {
     if (!isPrice(sale.price)) errors.push("invalid_sale_price");
     else if (sale.price >= (price ?? base.price)) errors.push("sale_not_below_price");
@@ -52,5 +61,24 @@ export function toSellable(base: Product, override: ProductOverride, now: Date):
     originalPrice: regular,
     sale,
     available: override.available,
+    deliveryAbroad: override.deliveryAbroad,
   };
+}
+
+/**
+ * Delivery to the buyer's door, for the server and the cart. Abroad, machines with
+ * a fee of their own pay it each and the others add nothing; with none of them, the
+ * general fee is paid once.
+ */
+export function homeDeliveryFee(
+  country: string,
+  lines: { id: string; quantity: number }[],
+  { delivery, products }: Pick<PublicCatalog, "delivery" | "products">,
+): WholeShekels {
+  if (country === "IL") return delivery.israel;
+  const own = lines.flatMap(({ id, quantity }) => {
+    const fee = products.find((p) => p.id === id)?.deliveryAbroad ?? null;
+    return fee === null ? [] : [fee * quantity];
+  });
+  return own.length ? own.reduce((sum, fee) => sum + fee, 0) : delivery.international;
 }

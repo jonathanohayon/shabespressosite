@@ -19,7 +19,7 @@ export default async function FaqPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("InfoFaq");
-  const { hasPickup, ...facts } = await deliveryFacts(locale);
+  const { hasPickup, ownFees, ...facts } = await deliveryFacts(locale);
 
   return (
     <InfoPage title={t("title")} intro={t("intro")}>
@@ -33,7 +33,10 @@ export default async function FaqPage({ params }: Props) {
                 <path d="M10 4v12M4 10h12" />
               </svg>
             </summary>
-            <p className="pb-6 pe-9 leading-relaxed text-muted">{t(`${key}.a`, facts)}</p>
+            <p className="pb-6 pe-9 leading-relaxed text-muted">
+              {t(`${key}.a`, facts)}
+              {key === "delivery" && ownFees.map((own) => ` ${t("deliveryOwn", own)}`)}
+            </p>
           </details>
         ))}
       </div>

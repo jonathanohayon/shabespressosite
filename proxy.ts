@@ -25,6 +25,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // /admin has no language: it must not be redirected to /fr/admin.
-  matcher: ["/((?!api|admin(?:/|$)|_next|_vercel|.*\\..*).*)"],
+  // /admin has no language: it must not be redirected to /fr/admin. /success finds
+  // the language of the order itself: see app/success/route.ts.
+  matcher: ["/((?!api|admin(?:/|$)|success$|_next|_vercel|.*\\..*).*)"],
 };

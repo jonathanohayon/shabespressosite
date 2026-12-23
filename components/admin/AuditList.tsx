@@ -8,6 +8,7 @@ const FIELDS: Record<string, string> = {
   sale: "Promotion",
   available: "Disponible",
   delivery: "Frais de livraison",
+  deliveryAbroad: "Livraison à l’étranger",
   pickupPoints: "Points de retrait",
   orderCopyEmail: "Copie des commandes",
   banner: "Bandeau",
@@ -16,6 +17,10 @@ const FIELDS: Record<string, string> = {
   cancelled: "Annulée",
   paid: "Paiement enregistré à la main",
   refunded: "Remboursée",
+  paidTwice: "Payée deux fois",
+  givenBack: "Paiement remboursé à la main",
+  wrongNumber: "Faux numéro retiré",
+  extraPayment: "Paiement en trop, à rembourser",
 };
 
 function describe(entry: AuditEntry, value: unknown): string {
@@ -35,12 +40,21 @@ function describe(entry: AuditEntry, value: unknown): string {
     case "cancelled":
     case "paid":
       return value ? "oui" : "non";
+    case "paidTwice":
+      return value === "paypal" ? "oui, la deuxième fois avec PayPal" : value ? "oui, la deuxième fois par carte" : "non";
+    case "givenBack":
+    case "wrongNumber":
+    case "extraPayment":
+      return typeof value === "string" ? value : "aucun";
     case "refunded":
-      return value === "unknown" ? "à vérifier dans Hyp" : value ? "oui" : "non";
+      return value === "unknown" ? "à vérifier" : value ? "oui" : "non";
     case "delivery": {
       const fees = value as ShopSettings["delivery"];
       return `Israël ${formatMoney(fees.israel)}, étranger ${formatMoney(fees.international)}`;
     }
+    case "deliveryAbroad":
+      if (value === 0) return "gratuite";
+      return typeof value === "number" ? `${formatMoney(value)} par machine` : "frais général";
     case "pickupPoints":
       return (value as ShopSettings["pickupPoints"]).filter((p) => p.active).map((p) => p.name.fr).join(", ") || "aucune";
     case "orderCopyEmail":

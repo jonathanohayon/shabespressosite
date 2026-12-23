@@ -10,6 +10,7 @@ it("describes every kind of change in words", async () => {
     price: 310,
     sale: { price: 250, startsOn: "2026-12-25", endsOn: null },
     available: false,
+    deliveryAbroad: null,
   });
   const settings = await service.getSettings();
   await service.saveSettings({
@@ -36,7 +37,7 @@ it("describes every kind of change in words", async () => {
   expect(text).toContain("Commande SBFAKE0000, annulée : non → oui");
   expect(text).toContain("Commande SBFAKE0004, paiement enregistré à la main : non → oui");
   expect(text).toContain("Commande SBFAKE0015, remboursée : non → oui");
-  expect(text).toContain("Commande SBFAKE0016, remboursée : non → à vérifier dans Hyp");
+  expect(text).toContain("Commande SBFAKE0016, remboursée : non → à vérifier");
   expect(text).toContain("e-mail de conseils : désactivé → activé");
   expect(text).toContain("copie des commandes : shop@example.test → aucune");
   expect(text).toMatch(/points de retrait : [^→]+, [^→]+, [^→]+ → [^,]+, [^,]+/);

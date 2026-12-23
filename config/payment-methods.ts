@@ -3,11 +3,12 @@
  * was seen to offer on Hyp's own page (22 December 2026: card and Google Pay).
  * Apple Pay is on in the account, and shown only to devices that can use it.
  * Card brands are not confirmed, so they are not named.
- * "bit" and "paypal" are ready: add the word below once the method
+ * PayPal is not on Hyp's page: PaymentMethods adds it once the server has its keys.
+ * "bit" is ready: add the word below once the method
  * shows on Hyp's page for this terminal, never before.
  */
 
-export type PaymentMethodId = "card" | "googlepay" | "applepay" | "bit" | "paypal";
+export type PaymentMethodId = "card" | "googlepay" | "applepay" | "bit";
 
 export const PAYMENT_METHODS: PaymentMethodId[] = ["card", "googlepay", "applepay"];
 

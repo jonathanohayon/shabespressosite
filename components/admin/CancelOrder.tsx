@@ -6,10 +6,15 @@ import type { CancelResult } from "@/lib/admin/types";
 import { adminRequest } from "./api";
 import ConfirmDialog from "./ConfirmDialog";
 
-type Props = { orderId: string; cancelled: boolean };
+type Props = {
+  orderId: string;
+  cancelled: boolean;
+  /** Where the money goes back, since this never does it: "utilisez…", "suivez…". */
+  refund: string;
+};
 
 /** Marks a paid order as cancelled, or undoes it. It never moves any money. */
-export default function CancelOrder({ orderId, cancelled }: Props) {
+export default function CancelOrder({ orderId, cancelled, refund }: Props) {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -34,8 +39,8 @@ export default function CancelOrder({ orderId, cancelled }: Props) {
       <h2 id="cancel" className="font-semibold">Annulation</h2>
       <p className="mt-3 text-sm text-muted">
         {cancelled
-          ? "Cette commande ne compte plus dans les revenus et l’acheteur ne reçoit plus d’e-mail à son sujet. Cette marque ne rembourse pas : utilisez « Rembourser »."
-          : "Sort la commande des revenus et arrête les e-mails à l’acheteur. Ce bouton ne rend pas d’argent : pour cela, utilisez « Rembourser »."}
+          ? `Cette commande ne compte plus dans les revenus et l’acheteur ne reçoit plus d’e-mail à son sujet. Cette marque ne rembourse pas : ${refund}.`
+          : `Sort la commande des revenus et arrête les e-mails à l’acheteur. Ce bouton ne rend pas d’argent : pour cela, ${refund}.`}
       </p>
       <button
         type="button"
@@ -56,7 +61,7 @@ export default function CancelOrder({ orderId, cancelled }: Props) {
           onCancel={() => setAsking(false)}
         >
           <p>
-            <strong>L’acheteur n’est pas remboursé</strong> : pour rendre l’argent, utilisez « Rembourser ».
+            <strong>L’acheteur n’est pas remboursé</strong> : pour rendre l’argent, {refund}.
           </p>
           <p>
             La commande <strong>{orderId}</strong> sort des revenus et l’acheteur ne recevra plus d’e-mail à son sujet. Vous

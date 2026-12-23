@@ -14,6 +14,7 @@ import { baseShop } from "@/lib/catalog/base";
 import { overrideErrors } from "@/lib/catalog/pricing";
 import { seedOverride } from "@/lib/catalog/seed";
 import type { ProductOverride } from "@/lib/catalog/types";
+import { inForeign } from "@/lib/exchange-rate";
 import { products } from "@/lib/products";
 import { previousDays, resolveRange, type Days } from "./range";
 import { changes, settingsErrors, toAdminProduct } from "./rules";
@@ -37,13 +38,20 @@ const REFUND_ENDS: Record<string, "refused" | "refunded" | "unknown"> = {
   SBFAKE0016: "unknown",
 };
 
-/** 4 unpaid, 6 cancelled, 9 unpaid and its buyer deleted, 11 refunded, 12 refund unknown, 17 nothing sent. */
+const BY_PAYPAL = new Set([20, 22, 25, 28, 31, 37, 40]);
+const IN_DOLLARS = new Set([28, 31, 37]);
+const IN_EUROS = new Set([40]);
+const REFUNDED = new Set([11, 31]);
+
+/** 4 unpaid, 6 cancelled, 9 unpaid and its buyer deleted, 11 refunded, 12 refund unknown, 17 nothing sent, 20 PayPal,
+ * 22 paid by PayPal then by card, 25 PayPal and its refund unknown, 26 paid by card twice,
+ * 28 paid in dollars, 31 in dollars and refunded, 37 in dollars then by card, 40 paid in euros. */
 function sampleOrders(now: Date): OrderDetail[] {
   return Array.from({ length: 60 }, (_, i): OrderDetail => {
     const product = products[i % products.length];
     const quantity = i % 7 === 0 ? 2 : 1;
     const pickup = i % 3 === 0;
-    const country = pickup || i % 4 !== 0 ? "IL" : "FR";
+    const country = IN_DOLLARS.has(i) ? "US" : IN_EUROS.has(i) ? "FR" : pickup || i % 4 !== 0 ? "IL" : "FR";
     const shippingCost = pickup
       ? 0
       : country === "IL" ? HOME_DELIVERY_COST_IL : HOME_DELIVERY_COST_INTL;
@@ -57,13 +65,26 @@ function sampleOrders(now: Date): OrderDetail[] {
       createdAt,
       paidAt: paid ? createdAt : null,
       cancelledAt: i === 6 ? createdAt : null,
-      refund: i === 11 ? "refunded" : i === 12 ? "unknown" : "none",
-      refundedAt: i === 11 ? createdAt : null,
-      refundHow: i === 11 ? "cancelled" : null,
-      transactionId: paid ? String(400_000_000 + i) : null,
+      refund: REFUNDED.has(i) ? "refunded" : i === 12 || i === 25 ? "unknown" : "none",
+      refundedAt: REFUNDED.has(i) ? createdAt : null,
+      refundHow: i === 11 ? "cancelled" : i === 31 ? "refunded" : null,
+      paidWith: !paid ? null : BY_PAYPAL.has(i) ? "paypal" : "hyp",
+      transactionId: !paid ? null : BY_PAYPAL.has(i) ? `FAKEPAYPAL${i}` : String(400_000_000 + i),
+      secondPayment: [22, 26, 37].includes(i)
+        ? { with: "hyp", transactionId: `4000009${i}`, outcome: null, charged: { currency: "ILS", total: subtotal + shippingCost } }
+        : null,
+      typedTransactionId: i === 22 || i === 37 ? `4000009${i}` : i === 26 ? "400000026" : null,
       refundTransactionId: null,
       customerName: i === 9 ? null : `Test Buyer ${i + 1}`,
       total: subtotal + shippingCost,
+      foreign: IN_DOLLARS.has(i) || IN_EUROS.has(i)
+        ? {
+            currency: IN_EUROS.has(i) ? "EUR" : "USD",
+            ...inForeign([{ id: product.id, price: product.price, quantity }], shippingCost, { tenThousandths: IN_EUROS.has(i) ? 35_651 : 33_330 }),
+            rate: IN_EUROS.has(i) ? 3.5651 : 3.333,
+            rateDate: createdAt,
+          }
+        : null,
       method: pickup ? "pickup" : "home",
       country,
       locale: LOCALES[i % LOCALES.length],
@@ -89,11 +110,11 @@ function sampleOrders(now: Date): OrderDetail[] {
 function toSummary(order: OrderDetail): OrderSummary {
   const {
     id, status, createdAt, paidAt, cancelledAt, refund, refundedAt, refundHow,
-    customerName, total, method, country, locale, invoice, email,
+    customerName, total, foreign, method, country, locale, invoice, email,
   } = order;
   return {
     id, status, createdAt, paidAt, cancelledAt, refund, refundedAt, refundHow,
-    customerName, total, method, country, locale, invoice, email,
+    customerName, total, foreign, method, country, locale, invoice, email,
   };
 }
 
@@ -153,6 +174,7 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
     async listOrders({ status, needsAttention, refunded, cursor } = {}) {
       const open = (o: OrderDetail) =>
         o.refund === "unknown" ||
+        (o.secondPayment?.outcome === null && !o.cancelledAt) ||
         (!o.cancelledAt && o.refund !== "refunded" &&
           [o.invoice, o.email].some((s) => s === "failed" || s === "unknown"));
       const found = orders.filter(
@@ -195,12 +217,20 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       if (!/^[1-9]\d{3,14}$/.test(transactionId)) return { ok: false, error: "invalid_transaction" };
       const order = orders.find((o) => o.id === orderId);
       if (!order) return { ok: false, error: "not_found" };
-      if (order.status === "paid") return { ok: false, error: "already_paid" };
-      if (sendDocuments && !order.customer) return { ok: false, error: "invalid_request" };
+      if (order.status === "paid" && (order.paidWith !== "paypal" || (order.secondPayment && order.secondPayment.outcome !== "wrong_number"))) {
+        return { ok: false, error: "already_paid" };
+      }
+      if (order.status !== "paid" && sendDocuments && !order.customer) return { ok: false, error: "invalid_request" };
       if (orders.some((o) => o.transactionId === transactionId)) return { ok: false, error: "transaction_used" };
+      if (order.status === "paid") {
+        order.secondPayment = { with: "hyp", transactionId, outcome: null, charged: { currency: "ILS", total: order.total } };
+        order.typedTransactionId = transactionId;
+        record<object>(`order:${orderId}`, { paidTwice: false }, { paidTwice: "hyp" });
+        return { ok: true, invoice: order.invoice, email: order.email, paidTwice: true };
+      }
       const sent = sendDocuments ? "sent" : "skipped";
       Object.assign(order, {
-        status: "paid", paidAt: clock().toISOString(), transactionId, invoice: sent, email: sent,
+        status: "paid", paidAt: clock().toISOString(), paidWith: "hyp", transactionId, typedTransactionId: transactionId, invoice: sent, email: sent,
       } satisfies Partial<OrderDetail>);
       record(`order:${orderId}`, { paid: false }, { paid: true });
       return { ok: true, invoice: sent, email: sent };
@@ -209,10 +239,11 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       const order = orders.find((o) => o.id === orderId);
       if (!order) return { ok: false, error: "not_found" };
       if (order.status !== "paid") return { ok: false, error: "not_paid" };
+      if (order.secondPayment?.outcome === null) return { ok: false, error: "paid_twice" };
       if (order.refund === "refunded") return { ok: false, error: "already_refunded" };
       if (order.refund === "unknown") return { ok: false, error: "unknown" };
-      if (amount !== order.total) return { ok: false, error: "amount_mismatch" };
-      const end = REFUND_ENDS[orderId] ?? "cancelled";
+      if (amount !== (order.foreign ?? order).total) return { ok: false, error: "amount_mismatch" };
+      const end = REFUND_ENDS[orderId] ?? (order.paidWith === "paypal" ? "refunded" : "cancelled");
       if (end === "refused") return { ok: false, error: "refused", reason: "not_allowed", code: "901" };
       if (end === "unknown") {
         order.refund = "unknown";
@@ -237,6 +268,25 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       Object.assign(order, { refund, refundedAt, refundHow } satisfies Partial<OrderDetail>);
       record<object>(`order:${orderId}`, { refunded: "unknown" }, { refunded: refundHow !== null });
       return { ok: true, refund, refundedAt };
+    },
+    async settleSecondPayment(orderId, { transactionId, outcome }) {
+      const order = orders.find((o) => o.id === orderId);
+      if (!order) return { ok: false, error: "not_found" };
+      const { secondPayment: second, paidWith, transactionId: first } = order;
+      if (!second || !paidWith || !first) return { ok: false, error: "not_paid_twice" };
+      if (second.outcome) return { ok: false, error: "already_settled" };
+      const gone = [{ with: paidWith, transactionId: first }, second].find((p) => p.transactionId === transactionId);
+      if (!gone) return { ok: false, error: "unknown_transaction" };
+      if (outcome === "wrong_number" && transactionId !== order.typedTransactionId) return { ok: false, error: "payment_is_real" };
+      if (gone !== second) Object.assign(order, { paidWith: second.with, transactionId: second.transactionId });
+      const charged = gone.with === "paypal" && order.foreign
+        ? { currency: order.foreign.currency, total: order.foreign.total }
+        : { currency: "ILS" as const, total: order.total };
+      order.secondPayment = { with: gone.with, transactionId, outcome, charged };
+      if (gone.with === "paypal") order.foreign = null;
+      const field = outcome === "given_back" ? "givenBack" : "wrongNumber";
+      record<object>(`order:${orderId}`, { [field]: false }, { [field]: transactionId });
+      return { ok: true };
     },
     async getStats(range) {
       const days = resolveRange(range, clock());

@@ -7,9 +7,12 @@
 
 import { LOCALES, type Locale } from "@/config/locales";
 import { PICKUP_COST } from "@/config/shipping";
+import { homeDeliveryFee } from "@/lib/catalog/pricing";
 import type { PublicCatalog } from "@/lib/catalog/types";
 import { findCountry } from "@/lib/countries";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
+import { currencyOf } from "@/config/currencies";
+import { inForeign, type ForeignAmounts, type Rates } from "@/lib/exchange-rate";
 import type { CreatePaymentError } from "./checkout-contract";
 
 export type OrderDraft = {
@@ -20,13 +23,20 @@ export type OrderDraft = {
   /** Shekels. */
   subtotal: number;
   total: number;
+  /** Set when PayPal is to be paid in dollars or euros. The shekels above stay the order's value. */
+  foreign?: ForeignAmounts | null;
 };
 
-export type Order = OrderDraft & { id: string };
+/** `paidWith`: how it was paid, for the invoice. */
+export type Order = OrderDraft & { id: string; paidWith?: "hyp" | "paypal" | null };
 
 export type DraftResult =
   | { ok: true; draft: OrderDraft }
-  | { ok: false; problem: Exclude<CreatePaymentError, { error: "payment_unavailable" }> };
+  | { ok: false; problem: Exclude<CreatePaymentError, { error: "payment_unavailable" | "already_paid" }> };
+
+/** What was, or will be, charged in dollars or euros. A card payment is always in shekels. */
+export const foreignOf = ({ foreign, paidWith }: Pick<Order, "foreign" | "paidWith">): ForeignAmounts | null =>
+  paidWith === "hyp" ? null : (foreign ?? null);
 
 export const MAX_QUANTITY = 99;
 
@@ -75,11 +85,12 @@ function parseItems(input: unknown, products: PublicCatalog["products"]): CartLi
 /** Country lives in the shipping choice only; pickup exists in Israel only. */
 function parseShipping(
   input: unknown,
-  { delivery, pickupPoints }: PublicCatalog,
+  items: CartLine[],
+  catalog: PublicCatalog,
 ): { shipping: ShippingChoice; country: string } | null {
   if (!isRecord(input)) return null;
   if (input.method === "pickup") {
-    const city = pickupPoints.find((p) => p.id === input.city)?.id;
+    const city = catalog.pickupPoints.find((p) => p.id === input.city)?.id;
     if (!city) return null;
     return {
       shipping: { method: "pickup", pickupCity: city, cost: PICKUP_COST },
@@ -90,8 +101,9 @@ function parseShipping(
     if (typeof input.country !== "string") return null;
     const country = findCountry(input.country);
     if (!country) return null;
+    const lines = items.map(({ product, quantity }) => ({ id: product.id, quantity }));
     return {
-      shipping: { method: "home", cost: country.code === "IL" ? delivery.israel : delivery.international },
+      shipping: { method: "home", cost: homeDeliveryFee(country.code, lines, catalog) },
       country: country.code,
     };
   }
@@ -132,11 +144,16 @@ function parseCustomer(input: unknown, country: string): Customer | null {
   };
 }
 
-export function buildOrderDraft(input: unknown, catalog: PublicCatalog): DraftResult {
+/**
+ * `rates`: null = no price in that money now. A buyer who saw one is then shown the
+ * shekels. The delivery country decides the money, whatever the page asked for.
+ */
+export function buildOrderDraft(input: unknown, catalog: PublicCatalog, rates: Rates = { USD: null, EUR: null }): DraftResult {
   if (!isRecord(input)) return { ok: false, problem: { error: "invalid_request" } };
   const locale = LOCALES.find((l) => l === input.locale);
   if (!locale) return { ok: false, problem: { error: "invalid_request" } };
-  const { expectedTotal } = input;
+  const { expectedTotal, currency = "ILS" } = input;
+  if (currency !== "ILS" && currency !== "USD" && currency !== "EUR") return { ok: false, problem: { error: "invalid_request" } };
   if (expectedTotal !== undefined && typeof expectedTotal !== "number") {
     return { ok: false, problem: { error: "invalid_request" } };
   }
@@ -144,7 +161,7 @@ export function buildOrderDraft(input: unknown, catalog: PublicCatalog): DraftRe
   const items = parseItems(input.items, catalog.products);
   if (!items) return { ok: false, problem: { error: "invalid_items" } };
 
-  const delivery = parseShipping(input.shipping, catalog);
+  const delivery = parseShipping(input.shipping, items, catalog);
   if (!delivery) return { ok: false, problem: { error: "invalid_shipping" } };
 
   const customer = parseCustomer(input.customer, delivery.country);
@@ -160,7 +177,21 @@ export function buildOrderDraft(input: unknown, catalog: PublicCatalog): DraftRe
     0,
   );
   const total = subtotal + toAgorot(delivery.shipping.cost);
-  if (expectedTotal !== undefined && toAgorot(expectedTotal) !== total) {
+  const local = currencyOf(delivery.country);
+  const rate = local === "ILS" ? null : rates[local];
+  const foreign: ForeignAmounts | null =
+    currency !== "ILS" && local !== "ILS" && rate
+      ? {
+          currency: local,
+          ...inForeign(items.map(({ product, quantity }) => ({ ...product, quantity })), delivery.shipping.cost, rate),
+          rate: rate.tenThousandths / 10_000,
+          rateDate: rate.publishedAt.toISOString(),
+        }
+      : null;
+  if (foreign && (currency !== foreign.currency || (expectedTotal !== undefined && expectedTotal !== foreign.total))) {
+    return { ok: false, problem: { error: "price_changed", amount: foreign.total, currency: foreign.currency } };
+  }
+  if (!foreign && (currency !== "ILS" || (expectedTotal !== undefined && toAgorot(expectedTotal) !== total))) {
     return { ok: false, problem: { error: "price_changed", amount: total / 100 } };
   }
   return {
@@ -172,6 +203,7 @@ export function buildOrderDraft(input: unknown, catalog: PublicCatalog): DraftRe
       customer,
       subtotal: subtotal / 100,
       total: total / 100,
+      foreign,
     },
   };
 }
