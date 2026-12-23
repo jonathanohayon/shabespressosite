@@ -8,19 +8,19 @@ import "server-only";
 import { cache } from "react";
 import type { Locale } from "@/config/locales";
 import { ONLINE_PAYMENT_OPEN } from "@/config/payment";
-import type { ExchangeRate } from "@/lib/exchange-rate";
-import { getRates } from "@/lib/orders/rates";
+import type { Rates } from "@/lib/exchange-rate";
+import { getDisplayRates, payableRates } from "@/lib/orders/rates";
 import { paypalClientId } from "@/lib/paypal";
 import { baseShop, sellableProducts, toPublicCatalog, type Shop } from "./base";
 import { loadShop } from "./store";
 import type { PickupPoint, PublicCatalog, SellableProduct } from "./types";
 
+/** A build has no database to wait for. */
+const noDatabase = () => !process.env.DATABASE_URL || process.env.NEXT_PHASE === "phase-production-build";
+
 /** Once per page render, however many components ask. */
 const shopForPages = cache(async (): Promise<Shop> => {
-  // A build has no database to wait for.
-  if (!process.env.DATABASE_URL || process.env.NEXT_PHASE === "phase-production-build") {
-    return baseShop();
-  }
+  if (noDatabase()) return baseShop();
   try {
     return await loadShop();
   } catch (error) {
@@ -45,13 +45,21 @@ export async function getSellableProduct(
 
 export async function getPublicCatalog(now = new Date()): Promise<PublicCatalog> {
   const clientId = ONLINE_PAYMENT_OPEN ? paypalClientId() : null;
-  // Only PayPal takes dollars and euros.
-  const rates = clientId ? await getRates(now).catch(() => null) : null;
-  const shown = (rate?: ExchangeRate | null) => (rate ? { tenThousandths: rate.tenThousandths } : null);
+  const none: Rates = { USD: null, EUR: null };
+  const [shop, shown] = await Promise.all([
+    shopForPages(),
+    noDatabase() ? none : getDisplayRates(now).catch(() => none),
+  ]);
+  const publicRates = ({ USD, EUR }: Rates) => ({
+    USD: USD && { tenThousandths: USD.tenThousandths },
+    EUR: EUR && { tenThousandths: EUR.tenThousandths },
+  });
   return {
-    ...toPublicCatalog(await shopForPages(), now),
+    ...toPublicCatalog(shop, now),
     paypalClientId: clientId,
-    rates: { USD: shown(rates?.USD), EUR: shown(rates?.EUR) },
+    displayRates: publicRates(shown),
+    // Only PayPal takes dollars and euros.
+    rates: publicRates(clientId ? payableRates(shown) : none),
   };
 }
 
