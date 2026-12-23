@@ -41,14 +41,14 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-paper">
-      <div className="container-page flex h-[68px] items-center justify-between gap-4">
+      <div className="container-page flex h-[68px] items-center justify-between gap-4 max-[360px]:gap-2">
         <Link href="/" onClick={close} className="shrink-0">
           {/* The file has wide empty margins: object-cover crops them. */}
           <Image src="/logo.png" alt="Shabespresso" width={1366} height={768} sizes="150px" priority
             className="h-14 w-[148px] object-cover" />
         </Link>
 
-        <div className="flex items-center gap-1 md:gap-6">
+        <div className="flex items-center gap-1 max-[360px]:gap-0 md:gap-6">
           <nav aria-label={t("mainNav")} className="hidden items-center gap-6 md:flex">
             {LINKS.map(({ href, key }) => (
               <Link key={href} href={href} aria-current={isCurrent(href) ? "page" : undefined}

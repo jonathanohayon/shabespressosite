@@ -297,7 +297,7 @@ export default function CartPage() {
 
       {ONLINE_PAYMENT_OPEN && <CheckoutSteps current={step === "pay" ? "pay" : "details"} />}
 
-      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-10">
+      <div className="mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-10">
         <section aria-label={t("summary")} className="card p-5 lg:order-2 lg:sticky lg:top-24">
           {/* On a phone the order folds away at the payment step, so the frame comes first. */}
           {step === "pay" && (
@@ -322,7 +322,7 @@ export default function CartPage() {
                   <Image src={product.image} alt="" fill sizes="80px" className="object-cover" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start justify-between gap-3 max-[360px]:flex-wrap max-[360px]:gap-y-1">
                     <h2 className="font-semibold leading-snug">
                       <bdi>{product.name}</bdi>
                     </h2>
@@ -332,7 +332,7 @@ export default function CartPage() {
                   {locked ? (
                     <p className="mt-1 text-sm text-muted">{t("qty", { count: quantity })}</p>
                   ) : (
-                    <div className="mt-2 flex items-center justify-between gap-3">
+                    <div className="mt-2 flex items-center justify-between gap-3 max-[360px]:flex-wrap max-[360px]:gap-y-1">
                       <div className="flex items-center rounded-lg border border-line">
                         <button
                           type="button"
