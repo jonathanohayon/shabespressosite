@@ -27,7 +27,8 @@ export default async function Footer() {
 
   return (
     <footer className="border-t border-line bg-sand">
-      <div className="container-page grid grid-cols-2 gap-x-6 gap-y-10 py-12 md:grid-cols-4 md:py-16">
+      {/* The last column holds the e-mail address, which cannot wrap. */}
+      <div className="container-page grid grid-cols-2 gap-x-6 gap-y-10 py-12 md:grid-cols-[3fr_2fr_3fr_12.5rem] md:py-16 lg:grid-cols-4">
         <div className="col-span-2 md:col-span-1">
           <Image src="/logo.png" alt="Shabespresso" width={1366} height={768} sizes="150px" className="h-14 w-[148px] object-cover" />
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">{t("tagline")}</p>

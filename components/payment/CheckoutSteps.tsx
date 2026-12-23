@@ -34,7 +34,8 @@ export default function CheckoutSteps({ current }: { current: "details" | "pay" 
               i + 1
             )}
           </span>
-          <span className="whitespace-nowrap">{t(label)}</span>
+          {/* On the narrowest phones a finished step keeps its tick only. */}
+          <span className={`whitespace-nowrap ${i < index ? "max-[360px]:sr-only" : ""}`}>{t(label)}</span>
           {i < index && <span className="sr-only">({t("stepDone")})</span>}
         </li>
       ))}
