@@ -67,6 +67,10 @@ html[lang="he"] * { letter-spacing: normal !important; }
   [dir="rtl"] .flip-rtl { transform: scaleX(-1); }
 }
 
+/* Set by HOLD_PRICES_SCRIPT. They come back by themselves if the page's code never runs. */
+[data-prices="wait"] .shop-price { visibility: hidden; animation: show-price 0s 4s forwards; }
+@keyframes show-price { to { visibility: visible; } }
+
 /* Movement: transform and opacity only, and none at all with reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
   .hero-slide { animation: slide-up 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }

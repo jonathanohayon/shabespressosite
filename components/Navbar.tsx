@@ -5,6 +5,7 @@ import NextLink from "next/link";
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, usePathname } from "@/lib/navigation";
+import { CurrencyButtons, CurrencySelect } from "@/components/currency/CurrencySelect";
 import { useCart } from "@/context/CartContext";
 import { routing } from "@/i18n/routing";
 import { WHATSAPP_URL } from "@/components/info/contact";
@@ -67,6 +68,7 @@ export default function Navbar() {
                 {LANGUAGES[loc].short}
               </Link>
             ))}
+            <CurrencySelect className="inline-flex" />
           </nav>
 
           {/* For the shop's owner. Not the localised Link: the admin has no language. */}
@@ -125,6 +127,7 @@ export default function Navbar() {
               </Link>
             ))}
           </nav>
+          <CurrencyButtons />
         </div>
       </div>
     </header>

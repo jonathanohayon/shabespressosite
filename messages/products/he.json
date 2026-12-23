@@ -1,6 +1,6 @@
 {
   "ProductDetail": {
-    "deliveryAbroad": "משלוח לחו״ל: {price} למכונה.",
+    "deliveryAbroad": "משלוח לחו״ל: <price></price> למכונה.",
     "back": "לכל המכונות",
     "add": "הוספה לעגלה",
     "addNamed": "הוספת {name} לעגלה",

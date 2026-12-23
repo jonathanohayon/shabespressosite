@@ -12,6 +12,8 @@ import WhatsAppButton from "@/components/WhatsAppButton";
 import Banner from "@/components/Banner";
 import { CartProvider } from "@/context/CartContext";
 import { CatalogProvider } from "@/context/CatalogContext";
+import { CurrencyProvider } from "@/context/CurrencyContext";
+import { HOLD_PRICES_SCRIPT } from "@/lib/currency-choice";
 import { getPublicCatalog } from "@/lib/catalog";
 
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"] });
@@ -49,8 +51,10 @@ export default async function LocaleLayout({
   const dir = locale === "he" ? "rtl" : "ltr";
 
   return (
-    <html lang={locale} dir={dir} data-scroll-behavior="smooth" className={`${playfair.variable} ${inter.variable} ${frank.variable} ${heebo.variable} h-full`}>
+    // The script below adds an attribute before React starts.
+    <html suppressHydrationWarning lang={locale} dir={dir} data-scroll-behavior="smooth" className={`${playfair.variable} ${inter.variable} ${frank.variable} ${heebo.variable} h-full`}>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: HOLD_PRICES_SCRIPT }} />
         <Script
           src="https://pps.creditguard.co.il/plugins/applePayOnIframe.js"
           strategy="beforeInteractive"
@@ -59,6 +63,7 @@ export default async function LocaleLayout({
       <body className="min-h-full flex flex-col bg-paper text-ink">
         <NextIntlClientProvider messages={messages}>
           <CatalogProvider catalog={catalog}>
+            <CurrencyProvider>
             <CartProvider>
               <Banner />
               <Navbar />
@@ -66,6 +71,7 @@ export default async function LocaleLayout({
               <Footer />
               <WhatsAppButton />
             </CartProvider>
+            </CurrencyProvider>
           </CatalogProvider>
         </NextIntlClientProvider>
       </body>
