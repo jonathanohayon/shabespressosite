@@ -7,6 +7,7 @@ import { countAttempts, paidOrders } from "@/lib/orders/stats";
 import { claimRetry, findOrder, listOrders, setCancelled, settleSecondPayment } from "@/lib/orders/store";
 import { overrideOf } from "@/lib/catalog/base";
 import { listHistory, loadShop, saveOverride, saveSettings } from "@/lib/catalog/store";
+import { deleteCoupon, listCoupons, saveCoupon, setCouponActive } from "@/lib/coupons/store";
 import { foreignOf } from "@/lib/payment/order";
 import { products } from "@/lib/products";
 import { previousDays, resolveRange } from "./range";
@@ -92,6 +93,10 @@ export const adminService: AdminService = {
   refund,
   resolveRefund,
   settleSecondPayment,
+  listCoupons,
+  saveCoupon,
+  setCouponActive,
+  deleteCoupon,
   async listProducts() {
     const shop = await loadShop();
     return products.map((base) => toAdminProduct(base, overrideOf(shop, base.id), new Date()));

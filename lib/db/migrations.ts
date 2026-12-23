@@ -226,4 +226,56 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
       CREATE INDEX paypal_captures_order ON paypal_captures (order_id);
     `,
   },
+  {
+    // `code_key`: the code as it is compared. A deleted coupon stays, for the orders that
+    // name it. On an order, `coupon` is a copy: later changes of the coupon do not reach it.
+    // The total's old rule had no name of ours, so it is found by what it says; the new one
+    // means the same without a discount, which is all the version before writes.
+    id: "017-coupons",
+    sql: `
+      CREATE TABLE coupons (
+        id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        code text NOT NULL,
+        code_key text NOT NULL,
+        name text NOT NULL,
+        type text NOT NULL CHECK (type IN ('amount', 'percent', 'free_shipping')),
+        value integer NOT NULL,
+        product_id text,
+        minimum_subtotal integer CHECK (minimum_subtotal > 0),
+        once_per_order boolean NOT NULL,
+        starts_on text NOT NULL,
+        ends_on text CHECK (ends_on >= starts_on),
+        max_uses integer CHECK (max_uses > 0),
+        once_per_customer boolean NOT NULL,
+        active boolean NOT NULL DEFAULT true,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        deleted_at timestamptz,
+        CHECK (CASE type WHEN 'percent' THEN value BETWEEN 1 AND 100 WHEN 'amount' THEN value > 0 ELSE value = 0 END),
+        CHECK (type = 'free_shipping' OR minimum_subtotal IS NULL OR (product_id IS NULL AND NOT once_per_order))
+      );
+      CREATE UNIQUE INDEX coupons_code ON coupons (code_key) WHERE deleted_at IS NULL;
+
+      ALTER TABLE orders
+        ADD COLUMN discount_agorot integer NOT NULL DEFAULT 0
+          CONSTRAINT orders_discount CHECK (discount_agorot BETWEEN 0 AND subtotal_agorot),
+        ADD COLUMN coupon_id bigint REFERENCES coupons (id),
+        ADD COLUMN coupon jsonb,
+        ADD CONSTRAINT orders_coupon CHECK ((coupon IS NULL) = (coupon_id IS NULL) AND (discount_agorot = 0 OR coupon IS NOT NULL));
+      CREATE INDEX orders_coupon_id ON orders (coupon_id) WHERE coupon_id IS NOT NULL;
+
+      DO $$
+      DECLARE old_rule text;
+      BEGIN
+        SELECT conname INTO STRICT old_rule FROM pg_constraint
+         WHERE conrelid = 'orders'::regclass AND contype = 'c'
+           AND pg_get_constraintdef(oid) LIKE '%total_agorot = (subtotal_agorot + shipping_agorot)%';
+        EXECUTE format('ALTER TABLE orders DROP CONSTRAINT %I', old_rule);
+      END $$;
+      ALTER TABLE orders
+        ADD CONSTRAINT orders_total CHECK (total_agorot = subtotal_agorot - discount_agorot + shipping_agorot),
+        DROP CONSTRAINT orders_paid_with_check,
+        ADD CONSTRAINT orders_paid_with_check CHECK (paid_with IN ('hyp', 'paypal', 'free')),
+        ADD CONSTRAINT orders_free CHECK (paid_with IS DISTINCT FROM 'free' OR total_agorot = 0);
+    `,
+  },
 ];
