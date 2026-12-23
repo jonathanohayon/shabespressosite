@@ -20,6 +20,12 @@
       "USD": "Charged in US dollars",
       "EUR": "Charged in euros"
     },
+    "shekels": {
+      "label": "Exact price in shekels:",
+      "exact": "Exact price in shekels: <amount></amount>",
+      "charged": "Charged in shekels: <amount></amount>",
+      "chargedCard": "By card, charged in shekels: <amount></amount>"
+    },
     "toPay": "Total to pay",
     "priceChanged": "The price changed while you were ordering. New total to pay:",
     "acceptTotal": "Continue with this total",

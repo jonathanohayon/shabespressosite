@@ -13,6 +13,8 @@
     "admin": "Connexion administrateur",
     "mainNav": "Navigation principale",
     "language": "Langue",
+    "currency": "Devise",
+    "currencies": {"ILS": "Shekel", "EUR": "Euro", "USD": "Dollar"},
     "openMenu": "Ouvrir le menu",
     "closeMenu": "Fermer le menu",
     "whatsapp": "Nous écrire sur WhatsApp"

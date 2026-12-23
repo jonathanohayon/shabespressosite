@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import AddToCartButton from "@/components/products/AddToCartButton";
 import ProductGallery from "@/components/products/ProductGallery";
+import ShopPrice from "@/components/currency/ShopPrice";
 import InstalmentsLine from "@/components/payment/InstalmentsLine";
 import PaymentMethods from "@/components/payment/PaymentMethods";
 import ProductPrice from "@/components/products/ProductPrice";
@@ -46,6 +47,7 @@ export default async function ProductPage({ params }: Props) {
 
   const product = localizeProduct(found, locale);
   const t = await getTranslations("ProductDetail");
+  const abroad = found.deliveryAbroad;
   const jsonLd = productJsonLd({
     locale,
     slug,
@@ -79,7 +81,7 @@ export default async function ProductPage({ params }: Props) {
           <div>
             <h1 className="font-display text-4xl leading-tight font-semibold lg:text-5xl">{product.name}</h1>
             <div className="mt-4">
-              <ProductPrice slug={slug} className="text-3xl" />
+              <ProductPrice slug={slug} className="text-3xl" exact />
               <InstalmentsLine price={found.price} />
             </div>
             <p className="mt-6 text-lg leading-relaxed text-muted">{product.longDescription}</p>
@@ -92,8 +94,8 @@ export default async function ProductPage({ params }: Props) {
             </ul>
 
             <AddToCartButton slug={slug} id={MAIN_BUTTON_ID} className="mt-8 w-full" />
-            {found.deliveryAbroad !== null && (
-              <p className="mt-4 text-sm text-muted">{t("deliveryAbroad", { price: `₪${found.deliveryAbroad}` })}</p>
+            {abroad !== null && (
+              <p className="mt-4 text-sm text-muted">{t.rich("deliveryAbroad", { price: () => <ShopPrice shekels={abroad} exact /> })}</p>
             )}
             <PaymentMethods className="mt-5" />
             <Reassurance className="mt-5 border-t border-line pt-4" />

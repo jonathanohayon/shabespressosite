@@ -20,6 +20,12 @@
       "USD": "Débité en dollars américains",
       "EUR": "Débité en euros"
     },
+    "shekels": {
+      "label": "Prix exact en shekels :",
+      "exact": "Prix exact en shekels : <amount></amount>",
+      "charged": "Débité en shekels : <amount></amount>",
+      "chargedCard": "Par carte, débité en shekels : <amount></amount>"
+    },
     "toPay": "Total à payer",
     "priceChanged": "Le prix a changé pendant votre commande. Nouveau total à payer :",
     "acceptTotal": "Continuer avec ce total",

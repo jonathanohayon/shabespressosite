@@ -1,6 +1,6 @@
 {
   "ProductDetail": {
-    "deliveryAbroad": "Delivery abroad: {price} per machine.",
+    "deliveryAbroad": "Delivery abroad: <price></price> per machine.",
     "back": "All machines",
     "add": "Add to cart",
     "addNamed": "Add {name} to cart",

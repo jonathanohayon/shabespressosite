@@ -1,5 +1,6 @@
 import { getLocale, getTranslations } from "next-intl/server";
-import Price from "@/components/Price";
+import ExactShekels from "@/components/currency/ExactShekels";
+import ShopPrice from "@/components/currency/ShopPrice";
 import { pickLocale } from "@/config/locales";
 import { PICKUP_COST } from "@/config/shipping";
 import { getPublicCatalog } from "@/lib/catalog";
@@ -35,13 +36,14 @@ export default async function Shipping() {
                 {key === "abroad" &&
                   ownFees.map(({ id, name, deliveryAbroad }) => (
                     <p key={id} className="mt-1 text-sm leading-relaxed text-muted">
-                      {t("abroad.own", { name, price: `₪${deliveryAbroad}` })}
+                      {t.rich("abroad.own", { name, price: () => <ShopPrice shekels={deliveryAbroad ?? 0} exact /> })}
                     </p>
                   ))}
               </div>
-              <p className="font-semibold text-ink md:mt-3 md:text-xl">
-                {cost === 0 ? t("free") : <Price amount={cost} />}
-              </p>
+              <div className="text-end font-semibold text-ink md:mt-3 md:text-start md:text-xl">
+                {cost === 0 ? t("free") : <ShopPrice shekels={cost} />}
+                {cost > 0 && <ExactShekels shekels={cost} />}
+              </div>
             </li>
           ))}
         </ul>

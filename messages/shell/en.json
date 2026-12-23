@@ -13,6 +13,8 @@
     "admin": "Admin login",
     "mainNav": "Main navigation",
     "language": "Language",
+    "currency": "Currency",
+    "currencies": {"ILS": "Shekel", "EUR": "Euro", "USD": "Dollar"},
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "whatsapp": "Message us on WhatsApp"

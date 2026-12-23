@@ -13,6 +13,8 @@
     "admin": "כניסת מנהל",
     "mainNav": "ניווט ראשי",
     "language": "שפה",
+    "currency": "מטבע",
+    "currencies": {"ILS": "שקל", "EUR": "אירו", "USD": "דולר"},
     "openMenu": "פתיחת התפריט",
     "closeMenu": "סגירת התפריט",
     "whatsapp": "כתבו לנו בוואטסאפ"
