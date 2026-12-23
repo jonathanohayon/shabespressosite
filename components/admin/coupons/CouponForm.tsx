@@ -29,13 +29,13 @@ export default function CouponForm({ saved, machines, today }: Props) {
   const [to, setTo] = useState<"all" | "product" | "subtotal">(saved?.productId ? "product" : saved?.minimumSubtotal ? "subtotal" : "all");
   const [productId, setProductId] = useState(saved?.productId ?? "");
   const [min, setMin] = useState(saved?.minimumSubtotal ? String(saved.minimumSubtotal) : "");
-  const [once, setOnce] = useState(saved?.oncePerOrder ?? true);
+  const [once, setOnce] = useState(saved?.oncePerOrder ?? false);
   const [startsOn, setStartsOn] = useState(saved?.startsOn ?? today);
   const [noEnd, setNoEnd] = useState(saved ? saved.endsOn === null : false);
   const [endsOn, setEndsOn] = useState(saved?.endsOn ?? "");
   const [limited, setLimited] = useState(saved ? saved.maxUses !== null : true);
   const [maxUses, setMaxUses] = useState(saved?.maxUses ? String(saved.maxUses) : "");
-  const [oncePerCustomer, setOncePerCustomer] = useState(saved?.oncePerCustomer ?? true);
+  const [oncePerCustomer, setOncePerCustomer] = useState(saved?.oncePerCustomer ?? false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   /** What the server refused, until the next change. */
@@ -143,8 +143,8 @@ export default function CouponForm({ saved, machines, today }: Props) {
                 <fieldset className="border-t border-line pt-4">
                   <legend className="float-left mb-1 w-full text-sm text-muted">Si la commande a plusieurs machines</legend>
                   <div className="clear-both space-y-1">
-                    <Option name="once" label="Une fois par commande, sur la machine la moins chère" checked={once} onSelect={() => setOnce(true)} />
                     <Option name="once" label="Sur chaque machine concernée" checked={!once} onSelect={() => setOnce(false)} />
+                    <Option name="once" label="Une fois par commande, sur la machine la moins chère" checked={once} onSelect={() => setOnce(true)} />
                   </div>
                 </fieldset>
               )}
