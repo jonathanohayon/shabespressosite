@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
+import PaymentMethods from "@/components/payment/PaymentMethods";
 import { Link } from "@/lib/navigation";
 
 /** Each line leads to the section that backs it up. */
@@ -76,6 +77,9 @@ export default async function Hero() {
           <Link href="/products" className="btn-primary hero-rise mt-4 md:mt-7" style={delay(5)}>
             {t("cta")}
           </Link>
+          <div className="hero-rise" style={delay(6)}>
+            <PaymentMethods onDark className="mt-4" />
+          </div>
         </div>
         {/* LCP element: preloaded, and visible from the first paint.
             Edge to edge on phones; never wider than the 1024 px source. */}
