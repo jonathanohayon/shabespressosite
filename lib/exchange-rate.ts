@@ -15,6 +15,10 @@ export type ForeignAmounts = {
   unitPrices: Record<string, number>;
   shippingCost: number;
   subtotal: number;
+  /** Taken off by a coupon: total = subtotal - discount + shippingCost. Absent = none. */
+  discount?: number;
+  /** The discount by product id, in cents. */
+  shares?: Record<string, number>;
   total: number;
   /** Shekels for one dollar or euro, such as 3.333. */
   rate: number;

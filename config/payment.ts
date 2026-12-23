@@ -31,6 +31,12 @@ export const HYP_RETURNS_BUYERS: boolean = false;
  */
 export const FOREIGN_OPEN: Record<ForeignCurrency, boolean> = { USD: false, EUR: false };
 
+/**
+ * false = nothing is sent to Yeshinvoice for an order that a coupon made free. To be confirmed
+ * by the accountant. Before true: Yeshinvoice has never been asked for a document of 0.
+ */
+export const FREE_ORDERS_GET_INVOICE: boolean = false;
+
 /** Hyp `tmp` template ID. Currently uses the short form (no address fields,
  *  installments + explicit ApplePay). Switch in one place if Hyp adds new
  *  templates on the masof. */

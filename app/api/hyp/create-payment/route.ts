@@ -38,6 +38,7 @@ export async function POST(req: Request) {
     orderId: order.id,
     amount: order.total,
     subtotal: order.subtotal,
+    discount: order.coupon?.discount ?? 0,
     shippingCost: order.shipping.cost,
     currency: "ILS",
   } satisfies CreatePaymentReply);

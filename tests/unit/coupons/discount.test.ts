@@ -91,6 +91,8 @@ it("knows which coupons can bring a machine to 0", () => {
   const products = [{ id: "small", price: 249 }, { id: "large", price: 990 }];
   const can = (over: Partial<CouponRule>) => canCostNothing(rule(over), products);
   expect([can({ value: 100 }), can({ type: "amount", value: 249 }), can({ type: "amount", value: 500, minimumSubtotal: 500 })]).toEqual([true, true, true]);
+  const cheap = (over: Partial<CouponRule>, price: number) => canCostNothing(rule(over), [{ id: "small", price }]);
+  expect([cheap({ value: 99 }, 90), cheap({ value: 91 }, 10), cheap({ value: 99 }, 100), cheap({ value: 90 }, 10)]).toEqual([true, true, false, false]);
   expect([
     can({ value: 99 }), can({ type: "amount", value: 248 }), can({ type: "amount", value: 249, productId: "large" }),
     can({ type: "amount", value: 300, minimumSubtotal: 500 }), can({ type: "free_shipping", value: 0 }),
