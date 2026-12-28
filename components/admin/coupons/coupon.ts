@@ -1,6 +1,7 @@
 /** What a coupon is, says and warns about on the admin screens. Pure. */
 
 import { MAX_PRICE } from "@/lib/catalog/pricing";
+import type { Locale } from "@/config/locales";
 import { canCostNothing } from "@/lib/coupons/discount";
 import type { Coupon, CouponInput, CouponSaveError } from "@/lib/coupons/types";
 import { formatDay, formatMoney } from "../format";
@@ -8,6 +9,8 @@ import { formatDay, formatMoney } from "../format";
 export type CouponStatus = "active" | "scheduled" | "expired" | "used_up" | "inactive";
 /** With today's price, sale included. */
 export type Machine = { id: string; name: string; price: number };
+
+export type SharedMachine = Machine & { slug: string; available: boolean };
 
 export const TYPES: { type: CouponInput["type"]; title: string; detail: string }[] = [
   { type: "amount", title: "Montant", detail: "Par exemple 100 ₪ de moins" },
@@ -60,6 +63,26 @@ export function warnings(c: CouponInput, machines: Machine[]): string[] {
   }
   if (c.endsOn === null) found.push("Ni date de fin, ni limite d’utilisations : ce code marchera tant que vous ne le désactivez pas.");
   return found;
+}
+
+/** Why a link would not give the discount, or null. */
+export function shareNote(c: Coupon, machine: Machine, today: string): string | null {
+  const status = couponStatus(c, today);
+  if (status === "scheduled") return `Ce coupon commence le ${formatDay(c.startsOn)} : avant, le lien ne donne pas la réduction.`;
+  if (status !== "active") return "Ce coupon n’est plus actif : le lien ne donne pas la réduction.";
+  if (c.minimumSubtotal !== null && machine.price < c.minimumSubtotal) return `Une seule machine à ce prix ne suffit pas : le code demande ${formatMoney(c.minimumSubtotal)} de machines.`;
+  return null;
+}
+
+/** The WhatsApp message, in the buyer's language. */
+export function shareMessage({ type, value, code }: Pick<Coupon, "type" | "value" | "code">, machine: string, locale: Locale, link: string): string {
+  const off = type === "percent" ? `${value}%` : `₪${value}`;
+  const free = type === "free_shipping";
+  switch (locale) {
+    case "fr": return `${machine} : ${free ? "livraison offerte" : `${off.replace("%", "\u00a0%")} de réduction`} avec le code ${code}. Il est déjà dans le lien :\n${link}`;
+    case "en": return `${machine}: ${free ? "free delivery" : `${off} off`} with code ${code}. It is already in the link:\n${link}`;
+    case "he": return `${machine}: ${free ? "משלוח חינם" : `${off} הנחה`} עם הקוד ${code}. הקוד כבר בתוך הקישור:\n${link}`;
+  }
 }
 
 export type FieldName = "type" | "code" | "name" | "value" | "product" | "min" | "startsOn" | "endsOn" | "maxUses";

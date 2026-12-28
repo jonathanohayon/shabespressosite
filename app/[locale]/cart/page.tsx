@@ -28,6 +28,7 @@ import { useCurrency } from "@/context/CurrencyContext";
 import { inForeign, toForeign } from "@/lib/exchange-rate";
 import { linesOf, type Agreed, type OrderLines } from "@/lib/payment/agreed-lines";
 import { applyCoupon } from "@/lib/coupons/discount";
+import { savedCode } from "@/lib/coupons/link";
 import { homeDeliveryFee } from "@/lib/catalog/pricing";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
 import PickupDetails from "@/components/pickup/PickupDetails";
@@ -97,6 +98,16 @@ export default function CartPage() {
   const isIsrael = country === "IL";
 
   const promo = usePromo();
+  const { apply: applyPromo } = promo;
+  const promoRestored = useRef(false);
+
+  // The code of a coupon link, or of an earlier visit.
+  useEffect(() => {
+    if (!hydrated || items.length === 0 || promoRestored.current) return;
+    promoRestored.current = true;
+    const saved = savedCode();
+    if (saved) void applyPromo(saved, items.map(({ product, quantity }) => ({ id: product.id, quantity })));
+  }, [hydrated, items, applyPromo]);
 
   // The cart can be reached long after the first page: prices are read again here.
   useEffect(() => {

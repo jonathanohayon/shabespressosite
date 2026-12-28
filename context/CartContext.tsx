@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, ReactNode } from "react";
 import { useCatalog } from "@/context/CatalogContext";
 import { MAX_QUANTITY, parseStoredCart, type CartItem } from "@/lib/cart-storage";
+import { forgetCode } from "@/lib/coupons/link";
 import type { Product } from "@/lib/products";
 
 type CartState = {
@@ -129,7 +130,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
         addItem: (product) => dispatch({ type: "ADD", product }),
         removeItem: (productId) => dispatch({ type: "REMOVE", productId }),
         updateQty: (productId, quantity) => dispatch({ type: "UPDATE_QTY", productId, quantity }),
-        clearCart: () => dispatch({ type: "CLEAR" }),
+        clearCart: () => {
+          dispatch({ type: "CLEAR" });
+          // The next purchase starts without the promo code of this one.
+          forgetCode();
+        },
       }}
     >
       {children}
