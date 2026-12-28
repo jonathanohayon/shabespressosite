@@ -1,6 +1,7 @@
 /** What the shop sends for a paid order: tax invoice, e-mail, copy to the shop. */
 import "server-only";
 
+import { FREE_ORDERS_GET_INVOICE } from "@/config/payment";
 import { getOrderCopyEmail, getPickupPoint } from "@/lib/catalog";
 import { sendOrderEmail } from "@/lib/email";
 import type { Order } from "@/lib/payment/order";
@@ -64,7 +65,7 @@ async function copyToShop(order: Order): Promise<void> {
 
 export async function fulfil(order: Order) {
   const [invoice, email] = await Promise.all([
-    send(order, "invoice"),
+    order.paidWith === "free" && !FREE_ORDERS_GET_INVOICE ? ("skipped" as const) : send(order, "invoice"),
     send(order, "email"),
     copyToShop(order),
   ]);

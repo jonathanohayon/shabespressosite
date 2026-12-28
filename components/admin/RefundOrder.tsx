@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import type { OrderDetail, RefundResult } from "@/lib/admin/types";
+import type { OrderDetail, PaidWith, RefundResult } from "@/lib/admin/types";
 import { adminRequest } from "./api";
 import ConfirmDialog from "./ConfirmDialog";
 import { formatAmount, formatInstant } from "./format";
@@ -12,8 +12,8 @@ import RefundOutcome, { ONLY_CANCEL } from "./RefundOutcome";
 type Props = {
   order: Pick<
     OrderDetail,
-    "id" | "createdAt" | "total" | "foreign" | "customerName" | "paidWith" | "transactionId" | "invoice" | "refund" | "refundedAt" | "refundHow" | "refundTransactionId"
-  >;
+    "id" | "createdAt" | "total" | "foreign" | "customerName" | "transactionId" | "invoice" | "refund" | "refundedAt" | "refundHow" | "refundTransactionId"
+  > & { paidWith: PaidWith | null };
 };
 
 /** Sends the money back through Hyp or PayPal, whichever took it. "Annulée" is something else: a mark that moves no money. */

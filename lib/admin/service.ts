@@ -49,6 +49,15 @@ const toDetail = (order: Found): OrderDetail => ({
   })),
   subtotal: order.subtotal,
   shippingCost: order.shipping.cost,
+  coupon: order.coupon
+    ? {
+        code: order.coupon.code,
+        type: order.coupon.type,
+        value: order.coupon.value,
+        discount: order.coupon.discount,
+        shippingWaived: order.coupon.shippingWaived,
+      }
+    : null,
   pickupCity: order.shipping.method === "pickup" ? order.shipping.pickupCity : null,
   customer: order.customer,
   paidWith: order.paidWith ?? null,

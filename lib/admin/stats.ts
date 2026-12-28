@@ -6,8 +6,10 @@ import type { Breakdown, OrderDetail, Stats } from "./types";
 
 export type PaidOrder = Pick<
   OrderDetail,
-  "total" | "shippingCost" | "items" | "method" | "locale" | "country"
+  "total" | "shippingCost" | "method" | "locale" | "country"
 > & {
+  /** `discount`: what a coupon took off the line, in shekels. */
+  items: (OrderDetail["items"][number] & { discount?: number })[];
   /** The shop's calendar day of the payment. */
   day: ShopDate;
 };
@@ -59,7 +61,7 @@ export function computeStats(orders: PaidOrder[], attempts: Attempts, { from, to
       .map(([productId, lines]) => ({
         productId,
         name: lines[0].name,
-        revenue: sum(lines, (l) => l.unitPrice * l.quantity),
+        revenue: Math.round(sum(lines, (l) => l.unitPrice * l.quantity - (l.discount ?? 0))),
         quantity: sum(lines, (l) => l.quantity),
       }))
       .sort(byRevenue),

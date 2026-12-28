@@ -278,4 +278,17 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
         ADD CONSTRAINT orders_free CHECK (paid_with IS DISTINCT FROM 'free' OR total_agorot = 0);
     `,
   },
+  {
+    // `confirmation`: how the buyer of a free order finds it again. `coupon_tries`: wrong codes only.
+    id: "018-coupon-checkout",
+    sql: `
+      ALTER TABLE orders ADD COLUMN confirmation text UNIQUE;
+      CREATE TABLE coupon_tries (
+        id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        ip text NOT NULL,
+        at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX coupon_tries_at ON coupon_tries (at);
+    `,
+  },
 ];

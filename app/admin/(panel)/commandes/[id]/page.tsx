@@ -51,7 +51,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       </p>
 
       {order.secondPayment &&
-        (unsettled && order.paidWith && order.transactionId ? (
+        (unsettled && order.paidWith && order.paidWith !== "free" && order.transactionId ? (
           <PaidTwice
             orderId={order.id}
             payments={[
@@ -132,7 +132,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               {METHOD_NAMES[order.method]}{city && ` : ${city}`} · Langue : {LOCALE_NAMES[order.locale]}
             </p>
           </section>
-          {order.status === "paid" && (!unsettled || order.refund !== "none") && (
+          {order.status === "paid" && order.paidWith !== "free" && (!unsettled || order.refund !== "none") && (
             <RefundOrder
               order={{
                 id: order.id,

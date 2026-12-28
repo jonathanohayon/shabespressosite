@@ -38,7 +38,7 @@ it("keeps every order, checks them against the new total, and lets the version b
 
   expect(await adminService.listCoupons()).toEqual([]); // the first query of the new version migrates
   expect((await db.query("SELECT * FROM orders ORDER BY id")).rows).toEqual(
-    rows.map((row) => ({ ...row, discount_agorot: 0, coupon_id: null, coupon: null })),
+    rows.map((row) => ({ ...row, discount_agorot: 0, coupon_id: null, coupon: null, confirmation: null })),
   );
   expect((await db.query("SELECT conname FROM pg_constraint WHERE conrelid = 'orders'::regclass AND NOT convalidated")).rows).toEqual([]);
 

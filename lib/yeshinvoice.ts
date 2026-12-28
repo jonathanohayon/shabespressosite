@@ -17,7 +17,7 @@ import {
 } from "@/config/payment";
 import type { ForeignAmounts } from "@/lib/exchange-rate";
 import type { SendOutcome } from "@/lib/orders/types";
-import { foreignOf, type Order } from "@/lib/payment/order";
+import { foreignOf, toAgorot, type Order } from "@/lib/payment/order";
 
 const TIMEOUT_MS = 20_000;
 
@@ -26,6 +26,38 @@ const SHIPPING_LABEL: Record<"fr" | "en" | "he", string> = {
   en: "Shipping",
   he: "משלוח",
 };
+
+const COUPON_LABEL: Record<"fr" | "en" | "he", string> = {
+  fr: "code promo",
+  en: "coupon",
+  he: "קופון",
+};
+
+type InvoiceLine = { name: string; sku: string; quantity: number; price: number };
+
+/**
+ * The machines at the price paid: the coupon is taken off each line, not written as a line
+ * of its own. A discount that does not divide by the quantity makes two lines, one
+ * hundredth apart, so that quantity × price adds up to exactly what was charged.
+ */
+function machineLines(order: Order, foreign: ForeignAmounts | null): InvoiceLine[] {
+  const { coupon, locale } = order;
+  const shares = (foreign ? foreign.shares : coupon?.shares) ?? {};
+  return order.items.flatMap(({ product, quantity }) => {
+    const { id: sku } = product;
+    const price = foreign ? foreign.unitPrices[sku] : product.price;
+    const share = shares[sku] ?? 0;
+    if (!coupon || !share) return [{ name: product.name, sku, quantity, price }];
+    const name = `${product.name} (${COUPON_LABEL[locale]} ${coupon.code})`;
+    const paid = toAgorot(price) * quantity - share;
+    const unit = Math.floor(paid / quantity);
+    const dearer = paid - unit * quantity;
+    return [
+      { name, sku, quantity: quantity - dearer, price: unit / 100 },
+      ...(dearer ? [{ name, sku, quantity: dearer, price: (unit + 1) / 100 }] : []),
+    ];
+  });
+}
 
 type YeshinvoiceProduct = {
   description: string;
@@ -38,11 +70,11 @@ type YeshinvoiceProduct = {
 };
 
 function buildProducts(order: Order): YeshinvoiceProduct[] {
-  const products: YeshinvoiceProduct[] = order.items.map((line) => ({
-    description: line.product.name,
-    quantity: line.quantity,
-    price: line.product.price,
-    sku: line.product.id,
+  const products: YeshinvoiceProduct[] = machineLines(order, null).map(({ name, sku, quantity, price }) => ({
+    description: name,
+    quantity,
+    price,
+    sku,
     taxable: true,
     tax: 0,
     busid: 0,
@@ -118,7 +150,7 @@ function foreignDocument(order: Order, foreign: ForeignAmounts, now: Date) {
       CountryCode: c.country,
     },
     items: [
-      ...order.items.map(({ product, quantity }) => item(product.name, product.id, quantity, foreign.unitPrices[product.id])),
+      ...machineLines(order, foreign).map(({ name, sku, quantity, price }) => item(name, sku, quantity, price)),
       ...(foreign.shippingCost > 0 ? [item(SHIPPING_LABEL[order.locale], "shipping", 1, foreign.shippingCost)] : []),
     ],
     payments: [{ TypeID: paidWithPayPal, Price: foreign.total, DueDate: date.slice(0, 10) }],

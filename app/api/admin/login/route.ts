@@ -1,6 +1,7 @@
 import { checkLogin } from "@/lib/admin/login";
 import { adminDone, adminJson, originChecked } from "@/lib/admin/route";
 import { adminConfig, newSession, SESSION_COOKIE, SESSION_COOKIE_OPTIONS } from "@/lib/admin/session";
+import { callerIp } from "@/lib/caller-ip";
 import { readJson } from "@/lib/payment/read-json";
 
 const MAX_LENGTH = 300;
@@ -13,9 +14,7 @@ export const POST = originChecked(async (req) => {
   if (!config) return adminJson({ error: "login_closed" }, 503);
 
   const body = ((await readJson(req, 2_000)) ?? {}) as Record<string, unknown>;
-  // Railway's edge sets x-real-ip to the caller's address.
-  const ip = req.headers.get("x-real-ip")?.trim().slice(0, 64) || "unknown";
-  const result = await checkLogin(config, ip, text(body.email), text(body.password));
+  const result = await checkLogin(config, callerIp(req), text(body.email), text(body.password));
   if (!result.ok) {
     if (result.error === "invalid_credentials") return adminJson({ error: result.error }, 401);
     const { error, retryAfterSeconds } = result;

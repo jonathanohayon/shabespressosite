@@ -132,7 +132,11 @@ export function canCostNothing(
   { type, value, productId, minimumSubtotal }: Pick<CouponRule, "type" | "value" | "productId" | "minimumSubtotal">,
   products: { id: string; price: WholeShekels }[],
 ): boolean {
-  if (type === "percent") return value === 100;
   if (type === "free_shipping") return false;
-  return products.some(({ id, price }) => (productId === null || id === productId) && value >= Math.max(price, minimumSubtotal ?? 0));
+  return products.some(({ id, price }) => {
+    if (productId !== null && id !== productId) return false;
+    const least = Math.max(price, minimumSubtotal ?? 0);
+    // Rounded up like the discount: 99 % of 90 shekels is 90.
+    return (type === "percent" ? Math.ceil((least * value) / 100) : value) >= least;
+  });
 }

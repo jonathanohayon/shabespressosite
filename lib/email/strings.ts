@@ -13,6 +13,7 @@ export type EmailStrings = {
   items: string;
   qty: string;
   subtotal: string;
+  discount: string;
   shipping: string;
   shippingPickup: string;
   shippingHome: string;
@@ -41,6 +42,7 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     items: "Récapitulatif",
     qty: "qté",
     subtotal: "Sous-total",
+    discount: "Remise",
     shipping: "Livraison",
     shippingPickup: "Retrait sur place — {city}",
     shippingHome: "Livraison à domicile",
@@ -66,6 +68,7 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     items: "Summary",
     qty: "qty",
     subtotal: "Subtotal",
+    discount: "Discount",
     shipping: "Shipping",
     shippingPickup: "Pickup at — {city}",
     shippingHome: "Home delivery",
@@ -90,6 +93,7 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     items: "סיכום",
     qty: "כמות",
     subtotal: "סכום ביניים",
+    discount: "הנחה",
     shipping: "משלוח",
     shippingPickup: "איסוף עצמי — {city}",
     shippingHome: "משלוח עד הבית",

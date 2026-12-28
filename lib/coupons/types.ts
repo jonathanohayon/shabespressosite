@@ -1,7 +1,7 @@
 /** Coupons between the admin screens and the server. Browser-safe: types only. */
 
 import type { ShopDate } from "@/lib/catalog/dates";
-import type { CouponRule } from "./discount";
+import type { CouponMismatch, CouponRule } from "./discount";
 
 /** What the admin's form sends. */
 export type CouponInput = CouponRule & {
@@ -47,3 +47,20 @@ export type CouponSaveError =
   | "invalid_dates"
   | "invalid_max_uses"
   | "unknown_coupon";
+
+/** Why a buyer cannot use a code. */
+export type CouponRefusal =
+  | CouponMismatch
+  /** "not_valid": unknown, switched off, or for later. "already_used": by this e-mail address. */
+  | { reason: "not_valid" | "expired" | "used_up" | "already_used" };
+
+/** What an order keeps of its coupon, in shekels. Later changes of the coupon do not reach it. */
+export type OrderCoupon = Pick<CouponRule, "code" | "type" | "value"> & {
+  id: string;
+  /** Taken off the products. */
+  discount: number;
+  /** The discount by product id, in agorot. */
+  shares: Record<string, number>;
+  /** The delivery that free shipping took off. */
+  shippingWaived: number;
+};

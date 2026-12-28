@@ -68,7 +68,7 @@ describe("opening a PayPal payment", () => {
     expect(status).toBe(200);
     expect(body).toEqual({
       paypalOrderId: expect.any(String), orderId: expect.stringMatching(/^SB/), currency: "ILS",
-      amount: body.subtotal + 35, subtotal: expect.any(Number), shippingCost: 35,
+      amount: body.subtotal + 35, subtotal: expect.any(Number), discount: 0, shippingCost: 35,
     });
     const { sent } = paypal.orders.get(body.paypalOrderId)!;
     expect(sent).toMatchObject({

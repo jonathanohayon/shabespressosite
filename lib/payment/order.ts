@@ -11,8 +11,10 @@ import { homeDeliveryFee } from "@/lib/catalog/pricing";
 import type { PublicCatalog } from "@/lib/catalog/types";
 import { findCountry } from "@/lib/countries";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
-import { payableAbroad } from "@/config/currencies";
+import { payableAbroad, type ForeignCurrency } from "@/config/currencies";
 import { inForeign, type ForeignAmounts, type Rates } from "@/lib/exchange-rate";
+import { applyCoupon } from "@/lib/coupons/discount";
+import type { Coupon, CouponRefusal, OrderCoupon } from "@/lib/coupons/types";
 import type { CreatePaymentError } from "./checkout-contract";
 
 export type OrderDraft = {
@@ -20,19 +22,20 @@ export type OrderDraft = {
   items: CartLine[];
   shipping: ShippingChoice;
   customer: Customer;
-  /** Shekels. */
+  /** Shekels, before the coupon. total = subtotal - coupon.discount + shipping.cost. */
   subtotal: number;
   total: number;
   /** Set when PayPal is to be paid in dollars or euros. The shekels above stay the order's value. */
   foreign?: ForeignAmounts | null;
+  coupon?: OrderCoupon | null;
 };
 
 /** `paidWith`: how it was paid, for the invoice. */
-export type Order = OrderDraft & { id: string; paidWith?: "hyp" | "paypal" | null };
+export type Order = OrderDraft & { id: string; paidWith?: "hyp" | "paypal" | "free" | null };
 
 export type DraftResult =
   | { ok: true; draft: OrderDraft }
-  | { ok: false; problem: Exclude<CreatePaymentError, { error: "payment_unavailable" | "already_paid" }> };
+  | { ok: false; problem: Exclude<CreatePaymentError, { error: "payment_unavailable" | "already_paid" | "too_many_tries" | "nothing_to_pay" }> };
 
 /** What was, or will be, charged in dollars or euros. A card payment is always in shekels. */
 export const foreignOf = ({ foreign, paidWith }: Pick<Order, "foreign" | "paidWith">): ForeignAmounts | null =>
@@ -60,7 +63,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function parseItems(input: unknown, products: PublicCatalog["products"]): CartLine[] | null {
+export function parseItems(input: unknown, products: PublicCatalog["products"]): CartLine[] | null {
   if (!Array.isArray(input) || input.length === 0 || input.length > products.length) {
     return null;
   }
@@ -144,11 +147,23 @@ function parseCustomer(input: unknown, country: string): Customer | null {
   };
 }
 
+/** The reason and nothing else: what it comes with may hold more. */
+export const couponRefused = (refusal: CouponRefusal): Extract<CreatePaymentError, { error: "coupon_refused" }> =>
+  refusal.reason === "minimum_not_reached"
+    ? { error: "coupon_refused", reason: refusal.reason, minimum: refusal.minimum }
+    : { error: "coupon_refused", reason: refusal.reason };
+
 /**
  * `rates`: null = that money cannot be charged now. A buyer who asked for it is then
  * shown the shekels, and so is one whose delivery is in Israel. It is never charged unasked.
+ * `coupon`: the caller has checked that it may be used; here, only what it does to this order.
  */
-export function buildOrderDraft(input: unknown, catalog: PublicCatalog, rates: Rates = { USD: null, EUR: null }): DraftResult {
+export function buildOrderDraft(
+  input: unknown,
+  catalog: PublicCatalog,
+  rates: Rates = { USD: null, EUR: null },
+  coupon: Coupon | null = null,
+): DraftResult {
   if (!isRecord(input)) return { ok: false, problem: { error: "invalid_request" } };
   const locale = LOCALES.find((l) => l === input.locale);
   if (!locale) return { ok: false, problem: { error: "invalid_request" } };
@@ -171,22 +186,35 @@ export function buildOrderDraft(input: unknown, catalog: PublicCatalog, rates: R
   const productIds = items.map(({ product }) => product.id).filter((id) => offSale.includes(id));
   if (productIds.length) return { ok: false, problem: { error: "unavailable", productIds } };
 
-  // Summed in agorot so that a future non-integer price cannot drift.
-  const subtotal = items.reduce(
-    (sum, { product, quantity }) => sum + toAgorot(product.price) * quantity,
-    0,
-  );
-  const total = subtotal + toAgorot(delivery.shipping.cost);
+  const lines = items.map(({ product, quantity }) => ({ ...product, quantity }));
   const rate = currency !== "ILS" && payableAbroad(delivery.country) ? rates[currency] : null;
-  const foreign: ForeignAmounts | null =
-    currency !== "ILS" && rate
-      ? {
-          currency,
-          ...inForeign(items.map(({ product, quantity }) => ({ ...product, quantity })), delivery.shipping.cost, rate),
-          rate: rate.tenThousandths / 10_000,
-          rateDate: rate.publishedAt.toISOString(),
-        }
-      : null;
+  const dated: { currency: ForeignCurrency; rate: number; rateDate: string } | null = currency !== "ILS" && rate
+    ? { currency, rate: rate.tenThousandths / 10_000, rateDate: rate.publishedAt.toISOString() }
+    : null;
+  let { shipping } = delivery;
+  // Summed in agorot so that a future non-integer price cannot drift.
+  const subtotal = lines.reduce((sum, { price, quantity }) => sum + toAgorot(price) * quantity, 0);
+  let total = subtotal + toAgorot(shipping.cost);
+  let foreign: ForeignAmounts | null = dated && rate ? { ...dated, ...inForeign(lines, shipping.cost, rate) } : null;
+  let kept: OrderCoupon | null = null;
+  if (coupon) {
+    const applied = applyCoupon(coupon, lines, shipping.cost);
+    if (!applied.ok) return { ok: false, problem: couponRefused(applied) };
+    const { discount, shares, shippingWaived, shippingCost } = applied.amounts;
+    const { id, code, type, value } = coupon;
+    kept = { id, code, type, value, discount, shares, shippingWaived };
+    if (shipping.method === "home") shipping = { ...shipping, cost: shippingCost };
+    total = toAgorot(applied.amounts.total);
+    if (dated && rate) {
+      const abroad = applyCoupon(coupon, lines, delivery.shipping.cost, rate);
+      if (!abroad.ok) return { ok: false, problem: couponRefused(abroad) };
+      const { amounts } = abroad;
+      foreign = {
+        ...dated, unitPrices: amounts.unitPrices, subtotal: amounts.subtotal, discount: amounts.discount,
+        shares: amounts.shares, shippingCost: amounts.shippingCost, total: amounts.total,
+      };
+    }
+  }
   if (foreign && expectedTotal !== undefined && expectedTotal !== foreign.total) {
     return { ok: false, problem: { error: "price_changed", amount: foreign.total, currency: foreign.currency } };
   }
@@ -198,11 +226,12 @@ export function buildOrderDraft(input: unknown, catalog: PublicCatalog, rates: R
     draft: {
       locale,
       items,
-      shipping: delivery.shipping,
+      shipping,
       customer,
       subtotal: subtotal / 100,
       total: total / 100,
       foreign,
+      coupon: kept,
     },
   };
 }

@@ -14,11 +14,13 @@ export async function POST(req: Request) {
   try {
     const opened = await openPayPal(draft, attemptId, consent);
     if ("paidOrderId" in opened) return refuse({ error: "already_paid", orderId: opened.paidOrderId }, 409);
-    const { total, subtotal, shippingCost } = draft.foreign ?? { ...draft, shippingCost: draft.shipping.cost };
+    const { total, subtotal, shippingCost, discount = 0 } =
+      draft.foreign ?? { ...draft, shippingCost: draft.shipping.cost, discount: draft.coupon?.discount };
     return NextResponse.json({
       ...opened,
       amount: total,
       subtotal,
+      discount,
       shippingCost,
       currency: draft.foreign?.currency ?? "ILS",
     } satisfies CreatePayPalReply);
