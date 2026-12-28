@@ -13,6 +13,7 @@
     "notCompletedHint": "You can resume your order from the cart.",
     "notConfirmedTitle": "Payment not confirmed",
     "notConfirmedDesc": "We could not verify your payment. Your card may have been charged.",
+    "notConfirmedFree": "We could not find your order. Nothing was charged.",
     "notConfirmedHint": "Before paying again, check your bank statement or contact us.",
     "nothingTitle": "No payment to confirm",
     "nothingDesc": "This page appears after a payment. If you have just paid and see it, contact us before paying again.",
@@ -21,5 +22,32 @@
     "payUnavailable": "Payment is unavailable right now. Please try again in a few minutes.",
     "payInvalid": "Please check your cart, your address and the shipping method.",
     "payFrameTitle": "Secure payment"
+  },
+  "Promo": {
+    "question": "Have a promo code?",
+    "apply": "Apply",
+    "checking": "Checking…",
+    "applied": "Code <code></code> applied",
+    "kept": "Code <code></code> not applied",
+    "remove": "Remove",
+    "removeCode": "Remove code {code}",
+    "discount": "Code <code></code>",
+    "freeShipping": "Free delivery",
+    "refused": {
+      "not_valid": "This code is not valid. Check the spelling.",
+      "expired": "This code has expired.",
+      "used_up": "This code has already been used as many times as allowed.",
+      "already_used": "You have already used this code with this email address.",
+      "minimum_not_reached": "This code is valid from <minimum></minimum> of machines.",
+      "not_applicable": "This code does not apply to any machine in your cart.",
+      "too_many_tries": "Too many tries. Try again in {minutes, plural, one {# minute} other {# minutes}}, or order without a code.",
+      "unavailable": "We cannot check the code right now. Please try again."
+    },
+    "without": "Without this code, the total is:",
+    "continueWithout": "Continue without the code",
+    "nothingToPay": "Your code covers the whole order: there is nothing to pay.",
+    "confirm": "Confirm the order",
+    "confirming": "Confirming…",
+    "confirmFailed": "The order could not be confirmed. Please try again."
   }
 }

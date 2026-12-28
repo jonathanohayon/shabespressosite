@@ -10,14 +10,17 @@ type Props = {
   currency?: Currency;
   /** Converted from the shekels that are charged: "≈" before it. */
   about?: boolean;
+  /** Taken off: "−" before it. */
+  minus?: boolean;
   className?: string;
 };
 
-export default function Price({ amount, currency = "ILS", about = false, className = "" }: Props) {
+export default function Price({ amount, currency = "ILS", about = false, minus = false, className = "" }: Props) {
   const text = formatPrice(amount, currency, pickLocale(useLocale()));
   return (
     <span className={`shop-price whitespace-nowrap font-sans font-semibold tabular-nums ${className}`} dir="ltr">
       {about && "≈\u00a0"}
+      {minus && "−"}
       {currency === "ILS" ? <><span className="font-[system-ui]">₪</span>{text.slice(1)}</> : text}
     </span>
   );

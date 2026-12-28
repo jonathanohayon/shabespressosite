@@ -13,6 +13,7 @@
     "notCompletedHint": "Vous pouvez reprendre votre commande depuis le panier.",
     "notConfirmedTitle": "Paiement non confirmé",
     "notConfirmedDesc": "Nous n'avons pas pu vérifier votre paiement. Il est possible que votre carte ait été débitée.",
+    "notConfirmedFree": "Nous n'avons pas pu retrouver votre commande. Rien n'a été débité.",
     "notConfirmedHint": "Avant de payer à nouveau, vérifiez votre relevé bancaire ou contactez-nous.",
     "nothingTitle": "Aucun paiement à confirmer",
     "nothingDesc": "Cette page s'affiche après un paiement. Si vous venez de payer et la voyez, contactez-nous avant de payer à nouveau.",
@@ -21,5 +22,32 @@
     "payUnavailable": "Le paiement est indisponible pour le moment. Réessayez dans quelques minutes.",
     "payInvalid": "Vérifiez votre panier, votre adresse et le mode de livraison.",
     "payFrameTitle": "Paiement sécurisé"
+  },
+  "Promo": {
+    "question": "Vous avez un code promo ?",
+    "apply": "Appliquer",
+    "checking": "Vérification…",
+    "applied": "Code <code></code> appliqué",
+    "kept": "Code <code></code> non appliqué",
+    "remove": "Retirer",
+    "removeCode": "Retirer le code {code}",
+    "discount": "Code <code></code>",
+    "freeShipping": "Livraison offerte",
+    "refused": {
+      "not_valid": "Ce code n’est pas valable. Vérifiez l’orthographe.",
+      "expired": "Ce code a expiré.",
+      "used_up": "Ce code a déjà été utilisé autant de fois que prévu.",
+      "already_used": "Vous avez déjà utilisé ce code avec cette adresse e-mail.",
+      "minimum_not_reached": "Ce code est valable à partir de <minimum></minimum> de machines.",
+      "not_applicable": "Ce code ne concerne aucune machine de votre panier.",
+      "too_many_tries": "Trop d’essais. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}, ou commandez sans code.",
+      "unavailable": "Impossible de vérifier le code pour le moment. Réessayez."
+    },
+    "without": "Sans ce code, le total est de :",
+    "continueWithout": "Continuer sans le code",
+    "nothingToPay": "Votre code couvre toute la commande : vous n’avez rien à payer.",
+    "confirm": "Confirmer la commande",
+    "confirming": "Confirmation…",
+    "confirmFailed": "La commande n’a pas pu être confirmée. Réessayez."
   }
 }

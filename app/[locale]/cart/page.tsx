@@ -9,6 +9,9 @@ import ExactShekels from "@/components/currency/ExactShekels";
 import ShopPrice from "@/components/currency/ShopPrice";
 import Price from "@/components/Price";
 import Reassurance from "@/components/Reassurance";
+import ConfirmFree from "@/components/cart/ConfirmFree";
+import PromoCode, { PromoWhy } from "@/components/cart/PromoCode";
+import { usePromo } from "@/components/cart/use-promo";
 import CheckoutSteps from "@/components/payment/CheckoutSteps";
 import PaymentClosed from "@/components/payment/PaymentClosed";
 import AlreadyPaid from "@/components/payment/AlreadyPaid";
@@ -24,6 +27,7 @@ import { useCatalog, useRefreshCatalog } from "@/context/CatalogContext";
 import { useCurrency } from "@/context/CurrencyContext";
 import { inForeign, toForeign } from "@/lib/exchange-rate";
 import { linesOf, type Agreed, type OrderLines } from "@/lib/payment/agreed-lines";
+import { applyCoupon } from "@/lib/coupons/discount";
 import { homeDeliveryFee } from "@/lib/catalog/pricing";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
 import PickupDetails from "@/components/pickup/PickupDetails";
@@ -61,6 +65,7 @@ export default function CartPage() {
   const { items, totalPrice, removeItem, updateQty, hydrated } = useCart();
   const t = useTranslations("Cart");
   const tp = useTranslations("Payment");
+  const tc = useTranslations("Promo");
   const locale = useLocale();
   const catalog = useCatalog();
   const { pickupPoints, paypalClientId } = catalog;
@@ -90,6 +95,8 @@ export default function CartPage() {
   const firstRender = useRef(true);
 
   const isIsrael = country === "IL";
+
+  const promo = usePromo();
 
   // The cart can be reached long after the first page: prices are read again here.
   useEffect(() => {
@@ -160,25 +167,27 @@ export default function CartPage() {
     catalog,
   );
   const estimatedShipping = method === "home" ? homeCost : method === "pickup" ? 0 : null;
-  const currentTotal = totalPrice + (estimatedShipping ?? 0);
+  const ordered = items.map(({ product, quantity }) => ({ id: product.id, price: product.price, quantity }));
 
-  /** The order at the page's own prices, in shekels. */
-  const inShekels: OrderLines = {
+  /** The order at the page's own prices, in shekels, without the promo code. */
+  const fullPrice: OrderLines = {
     currency: "ILS",
-    unitPrices: Object.fromEntries(items.map(({ product }) => [product.id, product.price])),
+    unitPrices: Object.fromEntries(ordered.map(({ id, price }) => [id, price])),
     subtotal: totalPrice,
     shippingCost: estimatedShipping ?? 0,
-    total: currentTotal,
+    total: totalPrice + (estimatedShipping ?? 0),
   };
+  const promoResult = promo.rule && applyCoupon(promo.rule, ordered, estimatedShipping);
+  /** The code that counts for this cart. A code that does not stays in view, with the reason, and is not sent. */
+  const code = promo.rule && promoResult?.ok ? promo.rule.code : null;
+  const promoRefusal = promoResult && !promoResult.ok ? promoResult : promo.refusal;
+  const inShekels: OrderLines = promoResult?.ok ? { currency: "ILS", ...promoResult.amounts } : fullPrice;
+  const currentTotal = inShekels.total;
 
-  const converted = (currency: ForeignCurrency, rate: Parameters<typeof inForeign>[2]) => ({
-    currency,
-    ...inForeign(
-      items.map(({ product, quantity }) => ({ id: product.id, price: product.price, quantity })),
-      estimatedShipping ?? 0,
-      rate,
-    ),
-  });
+  const converted = (currency: ForeignCurrency, rate: Parameters<typeof inForeign>[2], withCode = true) => {
+    const discounted = withCode && promo.rule && applyCoupon(promo.rule, ordered, estimatedShipping, rate);
+    return { currency, ...(discounted && discounted.ok ? discounted.amounts : inForeign(ordered, estimatedShipping ?? 0, rate)) };
+  };
   /** The order as the buyer looks at it until the payment step. */
   const onScreen: OrderLines = shown.rate && shown.currency !== "ILS" ? converted(shown.currency, shown.rate) : inShekels;
 
@@ -233,9 +242,23 @@ export default function CartPage() {
   function refused(reason: Refusal) {
     // The page's own figures were out of date.
     if (reason.kind !== "payment_unavailable") void refreshCatalog();
+    // The code itself may have changed since: its new rule gives the new lines.
+    if (reason.kind === "price_changed" && code) void promo.apply(code, ordered.map(({ id, quantity }) => ({ id, quantity })));
     // The next purchase is another attempt.
     if (reason.kind === "already_paid") forgetAttempt();
     if (reason.kind !== "invalid" && reason.kind !== "payment_unavailable") setRefusal(reason);
+  }
+
+  /** The shop refused the code while the buyer was paying: they go on at the full price, with their eyes open. */
+  function goOnWithoutCode() {
+    promo.remove();
+    setAgreed({ currency: "ILS", total: fullPrice.total, lines: fullPrice });
+    if (agreedForeign && payRate) {
+      const full = converted(agreedForeign.currency, payRate, false);
+      setAgreedForeign({ currency: full.currency, total: full.total, lines: full });
+    }
+    setQuote(null);
+    setRefusal(null);
   }
 
   function offSaleNames(reason: Refusal) {
@@ -246,6 +269,8 @@ export default function CartPage() {
 
   const locked = step !== "info";
   const changed = step === "pay" && refusal?.kind === "price_changed" ? refusal : null;
+  /** The discount the buyer agreed to is gone: no line may still show it. */
+  const codeRefused = step === "pay" && refusal?.kind === "coupon_refused";
   /** By card. The server's own figure, once it has given a link to pay. */
   const cardTotal = quote?.amount ?? agreed.total;
   // Until the payment step, the figures are in the buyer's currency.
@@ -254,29 +279,32 @@ export default function CartPage() {
   const asked =
     step !== "pay"
       ? onScreen
-      : changed
-        ? { currency: changed.currency, total: changed.amount }
-        : means === "paypal"
-          ? (agreedForeign ?? agreed)
-          : { currency: "ILS" as const, total: cardTotal };
+      : codeRefused
+        ? fullPrice
+        : changed
+          ? { currency: changed.currency, total: changed.amount }
+          : means === "paypal"
+            ? (agreedForeign ?? agreed)
+            : { currency: "ILS" as const, total: cardTotal };
   /** null = a new total whose lines are not known yet: it stands alone. */
-  const lines = step === "pay" ? linesOf(asked, agreedForeign?.lines, agreed.lines, foreign, inShekels) : onScreen;
+  const lines = codeRefused ? fullPrice : step === "pay" ? linesOf(asked, agreedForeign?.lines, agreed.lines, foreign, inShekels) : onScreen;
   const { currency, total } = asked;
   /** Converted figures, not the ones that will be charged. */
   const about = step !== "pay" && currency !== "ILS";
   /** At the payment step, a total in shekels in the money the buyer has been looking at. */
   const aboutTotal =
-    step === "pay" && currency === "ILS" && shown.rate
-      ? total === currentTotal ? onScreen.total : toForeign(total, shown.rate)
+    step === "pay" && currency === "ILS" && shown.rate && total > 0
+      ? total === currentTotal && !codeRefused ? onScreen.total : toForeign(total, shown.rate)
       : null;
   const aboutLine = aboutTotal !== null && (
     <Price amount={aboutTotal} currency={shown.currency} about className="block text-end text-sm font-normal text-muted" />
   );
 
+  const request = shipping && toCheckoutRequest(locale, items, customer, shipping, marketing, code);
+
   /** A choice between card and PayPal, when the shop has PayPal. */
   const payPal = (card: React.ReactNode) => {
-    if (!paypalClientId || !shipping) return card;
-    const request = toCheckoutRequest(locale, items, customer, shipping, marketing);
+    if (!paypalClientId) return card;
     return (
       <PayPalPayment
         clientId={paypalClientId}
@@ -387,6 +415,10 @@ export default function CartPage() {
             ))}
           </ul>
 
+          {ONLINE_PAYMENT_OPEN && (!locked || (step !== "pay" && promo.rule && !code)) && (
+            <PromoCode code={promo.rule?.code ?? null} refusal={promoRefusal} busy={promo.busy} onApply={(text) => void promo.apply(text, ordered.map(({ id, quantity }) => ({ id, quantity })))} onRemove={() => promo.remove()} />
+          )}
+
           <dl className="space-y-2 border-t border-line pt-4">
             {lines && (
               <>
@@ -406,6 +438,14 @@ export default function CartPage() {
                     )}
                   </dd>
                 </div>
+                {code && !codeRefused && (
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted">{tc.rich("discount", { code: () => <bdi className="font-semibold break-all text-ink">{code}</bdi> })}</dt>
+                    <dd className="text-end">
+                      {lines.discount ? <Price amount={lines.discount} currency={currency} about={about} minus /> : tc("freeShipping")}
+                    </dd>
+                  </div>
+                )}
               </>
             )}
             <div className="flex items-baseline justify-between gap-4 border-t border-line pt-3 text-lg font-semibold">
@@ -579,6 +619,15 @@ export default function CartPage() {
                 <div role="alert" className="rounded-lg border border-line bg-paper p-6 text-center">
                   {refusal.kind === "already_paid" ? (
                     <AlreadyPaid order={refusal.orderId} />
+                  ) : refusal.kind === "coupon_refused" ? (
+                    <>
+                      <p><PromoWhy {...refusal} /></p>
+                      <p className="mt-3 text-muted">{tc("without")}</p>
+                      <Price amount={fullPrice.total} className="mt-1 block text-3xl" />
+                      <button type="button" className="btn-primary mt-5" onClick={goOnWithoutCode}>
+                        {tc("continueWithout")}
+                      </button>
+                    </>
                   ) : refusal.kind === "price_changed" ? (
                     <>
                       <p>{tp("priceChanged")}</p>
@@ -612,6 +661,8 @@ export default function CartPage() {
                     </>
                   )}
                 </div>
+              ) : agreed.total === 0 ? (
+                <ConfirmFree request={request && { ...request, expectedTotal: 0 }} onRefused={refused} />
               ) : (
                 payPal(
                 <>
@@ -627,6 +678,7 @@ export default function CartPage() {
                     shipping={shipping}
                     expectedTotal={agreed.total}
                     marketing={marketing}
+                    coupon={code}
                     onQuote={setQuote}
                     onRefused={refused}
                   />

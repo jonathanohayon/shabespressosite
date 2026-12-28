@@ -3,6 +3,7 @@
 import type { Currency } from "@/config/currencies";
 import { CONSENT_VERSION } from "@/config/marketing-consent";
 import type { Customer } from "@/lib/hyp";
+import { readCouponRefusal, type PromoRefusal } from "@/lib/coupons/client";
 
 export type CheckoutShipping =
   | { method: "pickup"; pickupCity: string }
@@ -15,6 +16,7 @@ export function toCheckoutRequest(
   customer: Customer,
   shipping: CheckoutShipping,
   marketing: boolean,
+  coupon: string | null = null,
 ) {
   const { country, firstName, lastName, email, phone, address, city, zip } = customer;
   // The request has no country for a pickup, so this cannot be left to the server.
@@ -28,6 +30,7 @@ export function toCheckoutRequest(
         : { method: "home" as const, country },
     customer: { firstName, lastName, email, phone, address, city, ...(zip ? { zip } : {}) },
     marketingConsent: { accepted: marketing, version: CONSENT_VERSION },
+    ...(coupon ? { coupon } : {}),
   };
 }
 
@@ -36,6 +39,8 @@ export type Refusal =
   /** `amount`: what the order costs now. In shekels after another currency: not that one any more. */
   | { kind: "price_changed"; amount: number; currency: Currency }
   | { kind: "unavailable"; productIds: string[] }
+  /** The promo code does not count for this order. Never go on at the full price without a yes. */
+  | ({ kind: "coupon_refused" } & PromoRefusal)
   | { kind: "invalid" }
   /** This attempt was paid already, by any means. */
   | { kind: "already_paid"; orderId: string }
@@ -50,6 +55,10 @@ export function readRefusal(status: number, body: unknown): Refusal {
   if (status === 409 && error === "unavailable" && Array.isArray(productIds)) {
     return { kind: "unavailable", productIds: productIds.filter((id) => typeof id === "string") };
   }
+  // The page still showed a total to pay: the buyer sees 0, then confirms without paying.
+  if (status === 409 && error === "nothing_to_pay") return { kind: "price_changed", amount: 0, currency: "ILS" };
+  const coupon = readCouponRefusal(status, body);
+  if (coupon) return { kind: "coupon_refused", ...coupon };
   if (status === 409 && error === "already_paid" && typeof orderId === "string") {
     return { kind: "already_paid", orderId };
   }

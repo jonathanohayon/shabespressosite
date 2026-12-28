@@ -1,6 +1,8 @@
 import type { AuditEntry, ShopSettings } from "@/lib/admin/types";
 import type { Sale } from "@/lib/catalog/types";
+import type { CouponInput } from "@/lib/coupons/types";
 import { products } from "@/lib/products";
+import { gives, appliesTo, TYPES } from "./coupons/coupon";
 import { formatDay, formatInstant, formatMoney } from "./format";
 
 const FIELDS: Record<string, string> = {
@@ -22,6 +24,45 @@ const FIELDS: Record<string, string> = {
   wrongNumber: "Faux numéro retiré",
   extraPayment: "Paiement en trop, à rembourser",
 };
+
+const COUPON_FIELDS: Record<string, string> = {
+  code: "Code",
+  name: "Nom interne",
+  type: "Ce qu’il donne",
+  value: "Réduction",
+  productId: "Machine",
+  minimumSubtotal: "Sous-total minimum",
+  oncePerOrder: "Une fois par commande",
+  startsOn: "Premier jour",
+  endsOn: "Dernier jour",
+  maxUses: "Utilisations en tout",
+  oncePerCustomer: "Une seule par client",
+  active: "Actif",
+};
+
+function describeCoupon(field: string, value: unknown): string {
+  switch (field) {
+    case "type": return TYPES.find((t) => t.type === value)?.title ?? String(value);
+    case "productId": return value === null ? "toutes" : (products.find((p) => p.id === value)?.name ?? String(value));
+    case "minimumSubtotal": return typeof value === "number" ? formatMoney(value) : "aucun";
+    case "startsOn":
+    case "endsOn": return typeof value === "string" ? formatDay(value) : "aucun";
+    case "maxUses": return value === null ? "illimitées" : String(value);
+    case "oncePerOrder":
+    case "oncePerCustomer":
+    case "active": return value ? "oui" : "non";
+    default: return String(value);
+  }
+}
+
+/** Codes by coupon id. A deleted coupon is no longer in the list: its last entry has its code. */
+function couponCodes(entries: AuditEntry[], coupons: { id: string; code: string }[]) {
+  const codes = new Map(coupons.map(({ id, code }) => [`coupon:${id}`, code]));
+  for (const { subject, field, oldValue } of entries) {
+    if (field === "deleted" && typeof oldValue === "string") codes.set(subject, oldValue);
+  }
+  return codes;
+}
 
 function describe(entry: AuditEntry, value: unknown): string {
   switch (entry.field) {
@@ -71,7 +112,10 @@ function describe(entry: AuditEntry, value: unknown): string {
   }
 }
 
-export default function AuditList({ entries }: { entries: AuditEntry[] }) {
+type Props = { entries: AuditEntry[]; coupons?: { id: string; code: string }[] };
+
+export default function AuditList({ entries, coupons = [] }: Props) {
+  const codes = couponCodes(entries, coupons);
   return (
     <section aria-labelledby="audit-title" className="mt-10">
       <h2 id="audit-title" className="text-lg font-semibold">Derniers changements</h2>
@@ -83,18 +127,43 @@ export default function AuditList({ entries }: { entries: AuditEntry[] }) {
             <li key={`${entry.at} ${entry.subject} ${entry.field}`} className="grid gap-x-6 gap-y-1 px-4 py-3 text-sm sm:grid-cols-[11rem_1fr] sm:px-5">
               <span className="text-muted">{formatInstant(entry.at)}</span>
               <span>
-                <strong className="font-semibold">
-                  {products.find((p) => `product:${p.id}` === entry.subject)?.name ??
-                    (entry.subject.startsWith("order:") ? `Commande ${entry.subject.slice(6)}` : "Réglages")}
-                </strong>
-                , {(FIELDS[entry.field] ?? entry.field).toLowerCase()} : {describe(entry, entry.oldValue)}{" "}
-                <span aria-label="devient">→</span> {describe(entry, entry.newValue)}
-                {entry.field === "refunded" && entry.oldValue === "unknown" && " (noté à la main)"}
+                {entry.subject.startsWith("coupon:") ? (
+                  <CouponChange entry={entry} code={codes.get(entry.subject) ?? "Coupon supprimé"} />
+                ) : (
+                  <>
+                    <strong className="font-semibold">
+                      {products.find((p) => `product:${p.id}` === entry.subject)?.name ??
+                        (entry.subject.startsWith("order:") ? `Commande ${entry.subject.slice(6)}` : "Réglages")}
+                    </strong>
+                    , {(FIELDS[entry.field] ?? entry.field).toLowerCase()} : {describe(entry, entry.oldValue)}{" "}
+                    <span aria-label="devient">→</span> {describe(entry, entry.newValue)}
+                    {entry.field === "refunded" && entry.oldValue === "unknown" && " (noté à la main)"}
+                  </>
+                )}
               </span>
             </li>
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+function CouponChange({ entry: { field, oldValue, newValue }, code }: { entry: AuditEntry; code: string }) {
+  const created = field === "created" ? (newValue as CouponInput) : null;
+  return (
+    <>
+      <strong className="font-semibold">{code}</strong>
+      {created ? (
+        `, créé : ${gives(created)} ${appliesTo(created, products)}`
+      ) : field === "deleted" ? (
+        ", supprimé"
+      ) : (
+        <>
+          , {(COUPON_FIELDS[field] ?? field).toLowerCase()} : {describeCoupon(field, oldValue)} <span aria-label="devient">→</span>{" "}
+          {describeCoupon(field, newValue)}
+        </>
+      )}
+    </>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AuditList from "@/components/admin/AuditList";
+import { gives } from "@/components/admin/coupons/coupon";
 import CancelOrder from "@/components/admin/CancelOrder";
 import { formatAmount, formatInstant, formatMoney } from "@/components/admin/format";
 import { countryName, LOCALE_NAMES, METHOD_NAMES } from "@/components/admin/labels";
@@ -31,6 +32,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   /** What the buyer paid, in another currency or in shekels. The shekel value stays in `order`. */
   const { foreign } = order;
   const paid = foreign ?? order;
+  const { coupon } = order;
+  /** In the same money as the lines around it. */
+  const discount = foreign ? (foreign.discount ?? 0) : (coupon?.discount ?? 0);
   const currency = foreign?.currency ?? "ILS";
   const format = (amount: number) => formatAmount(amount, currency);
   const unitPrice = (item: (typeof order.items)[number]) => foreign?.unitPrices[item.productId] ?? item.unitPrice;
@@ -79,17 +83,22 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             ))}
           </ul>
           <dl className="space-y-2 border-t border-line pt-3">
-            {[["Sous-total", paid.subtotal], ["Livraison", paid.shippingCost]].map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-4 text-muted">
-                <dt>{label}</dt>
-                <dd className="tabular-nums">{format(Number(value))}</dd>
-              </div>
-            ))}
+            <Line label="Sous-total">{format(paid.subtotal)}</Line>
+            {discount > 0 && coupon && <Line label={`Coupon ${coupon.code} (${gives(coupon)})`}>−{format(discount)}</Line>}
+            <Line label="Livraison">
+              {coupon?.type === "free_shipping" ? `Offerte par le coupon ${coupon.code}` : format(paid.shippingCost)}
+            </Line>
             <div className="flex justify-between gap-4 font-semibold">
               <dt>Total</dt>
               <dd className="tabular-nums">{format(paid.total)}</dd>
             </div>
           </dl>
+          {coupon && coupon.shippingWaived > 0 && (
+            <p className="mt-3 text-sm text-muted">Sans ce coupon, la livraison aurait coûté {formatMoney(coupon.shippingWaived)}.</p>
+          )}
+          {order.paidWith === "free" && (
+            <p className="mt-3 text-sm text-muted">Commande gratuite grâce au coupon : aucun paiement, donc rien à rembourser et pas de facture.</p>
+          )}
           {foreign && (
             <p className="mt-3 text-sm text-muted">
               Valeur en shekels : {formatMoney(order.total)}. Taux de la Banque d’Israël :{" "}
@@ -154,7 +163,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <CancelOrder
               orderId={order.id}
               cancelled={order.cancelledAt !== null}
-              refund={unsettled ? "suivez l’alerte en haut de la page" : "utilisez « Rembourser »"}
+              refund={order.paidWith === "free" ? null : unsettled ? "suivez l’alerte en haut de la page" : "utilisez « Rembourser »"}
             />
           )}
           {(order.status !== "paid" || (order.paidWith === "paypal" && (!order.secondPayment || order.secondPayment.outcome === "wrong_number"))) && (
@@ -168,5 +177,14 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       </div>
       {history.length > 0 && <AuditList entries={history} />}
     </>
+  );
+}
+
+function Line({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex justify-between gap-4 text-muted">
+      <dt className="min-w-0 break-words">{label}</dt>
+      <dd className="shrink-0 tabular-nums">{children}</dd>
+    </div>
   );
 }

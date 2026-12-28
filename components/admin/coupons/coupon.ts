@@ -1,0 +1,90 @@
+/** What a coupon is, says and warns about on the admin screens. Pure. */
+
+import { MAX_PRICE } from "@/lib/catalog/pricing";
+import { canCostNothing } from "@/lib/coupons/discount";
+import type { Coupon, CouponInput, CouponSaveError } from "@/lib/coupons/types";
+import { formatDay, formatMoney } from "../format";
+
+export type CouponStatus = "active" | "scheduled" | "expired" | "used_up" | "inactive";
+/** With today's price, sale included. */
+export type Machine = { id: string; name: string; price: number };
+
+export const TYPES: { type: CouponInput["type"]; title: string; detail: string }[] = [
+  { type: "amount", title: "Montant", detail: "Par exemple 100 ₪ de moins" },
+  { type: "percent", title: "Pourcentage", detail: "Par exemple 10 % de moins" },
+  { type: "free_shipping", title: "Livraison offerte", detail: "L’acheteur ne paie que les machines" },
+];
+
+/** Whether the question "each machine or only one" makes sense. */
+export const hasOnce = ({ type, minimumSubtotal }: Pick<CouponInput, "type" | "minimumSubtotal">) =>
+  type !== "free_shipping" && minimumSubtotal === null;
+
+export function couponStatus(c: Coupon, today: string): CouponStatus {
+  if (!c.active) return "inactive";
+  if (c.maxUses !== null && c.uses >= c.maxUses) return "used_up";
+  if (c.endsOn !== null && c.endsOn < today) return "expired";
+  return c.startsOn > today ? "scheduled" : "active";
+}
+
+export function gives({ type, value }: Pick<CouponInput, "type" | "value">): string {
+  if (type === "free_shipping") return "Livraison offerte";
+  return type === "percent" ? `${value}\u00a0%` : formatMoney(value);
+}
+
+export function appliesTo({ productId, minimumSubtotal }: Pick<CouponInput, "productId" | "minimumSubtotal">, machines: Pick<Machine, "id" | "name">[]): string {
+  if (minimumSubtotal !== null) return `dès ${formatMoney(minimumSubtotal)} de machines`;
+  if (productId !== null) return `sur ${machines.find((m) => m.id === productId)?.name ?? "une machine retirée"}`;
+  return "sur tous les produits";
+}
+
+export function summary(c: CouponInput, machines: Pick<Machine, "id" | "name">[], today: string): string {
+  const parts = [`${gives(c)} ${appliesTo(c, machines)}`];
+  if (hasOnce(c)) parts.push(c.oncePerOrder ? "une fois par commande, sur la machine la moins chère" : "sur chaque machine concernée");
+  if (c.startsOn > today) parts.push(`à partir du ${formatDay(c.startsOn)}`);
+  parts.push(c.endsOn ? `jusqu’au ${formatDay(c.endsOn)} inclus` : "sans date de fin");
+  parts.push(c.maxUses === null ? "utilisations illimitées" : `${c.maxUses} utilisation${c.maxUses > 1 ? "s" : ""}`);
+  if (c.oncePerCustomer) parts.push("une seule par client");
+  return `${parts.join(", ")}.`;
+}
+
+/** They never prevent saving. */
+export function warnings(c: CouponInput, machines: Machine[]): string[] {
+  if (c.maxUses !== null) return [];
+  const found: string[] = [];
+  if (canCostNothing(c, machines)) {
+    found.push(
+      c.minimumSubtotal === null
+        ? "Avec ce code, une machine peut coûter 0 ₪, et le nombre d’utilisations n’est pas limité."
+        : "Avec ce code, toutes les machines d’une commande peuvent coûter 0 ₪, et le nombre d’utilisations n’est pas limité.",
+    );
+  }
+  if (c.endsOn === null) found.push("Ni date de fin, ni limite d’utilisations : ce code marchera tant que vous ne le désactivez pas.");
+  return found;
+}
+
+export type FieldName = "type" | "code" | "name" | "value" | "product" | "min" | "startsOn" | "endsOn" | "maxUses";
+
+/** Where each refusal shows, and in which words. */
+export function problem(error: CouponSaveError, c: CouponInput): { field: FieldName | null; text: string } {
+  switch (error) {
+    case "invalid_code": return { field: "code", text: "Le code : de 3 à 20 lettres, chiffres, « - » ou « _ », sans espace." };
+    case "code_taken": return { field: "code", text: "Un autre coupon a déjà ce code." };
+    case "invalid_name": return { field: "name", text: "Donnez un nom à ce coupon, de 60 caractères au plus." };
+    case "invalid_value":
+      return { field: "value", text: c.type === "percent" ? "Le pourcentage : un nombre entier de 1 à 100." : `Le montant : un nombre entier de 1 à ${MAX_PRICE}.` };
+    case "unknown_product": return { field: "product", text: "Choisissez la machine." };
+    case "invalid_minimum": return { field: "min", text: `Le sous-total minimum : un nombre entier de 1 à ${MAX_PRICE}.` };
+    case "invalid_dates":
+      return c.startsOn
+        ? { field: "endsOn", text: "Le dernier jour doit être le même jour que le premier, ou après." }
+        : { field: "startsOn", text: "Choisissez le premier jour." };
+    case "invalid_max_uses": return { field: "maxUses", text: "Le nombre d’utilisations : un nombre entier à partir de 1." };
+    case "unknown_coupon": return { field: null, text: "Ce coupon n’existe plus : il a été supprimé." };
+    // The form cannot send these.
+    case "invalid_type":
+    case "product_with_minimum":
+    case "once_with_minimum":
+    case "shipping_for_order_only":
+      return { field: null, text: "Ces choix ne vont pas ensemble. Rechargez la page." };
+  }
+}
