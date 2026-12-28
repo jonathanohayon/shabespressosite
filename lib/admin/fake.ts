@@ -9,11 +9,13 @@ import {
   PICKUP_CITIES,
 } from "@/config/shipping";
 import { LOCALES } from "@/config/locales";
-import { shopDate } from "@/lib/catalog/dates";
+import { addDays, shopDate } from "@/lib/catalog/dates";
 import { baseShop } from "@/lib/catalog/base";
 import { overrideErrors } from "@/lib/catalog/pricing";
 import { seedOverride } from "@/lib/catalog/seed";
 import type { ProductOverride } from "@/lib/catalog/types";
+import { codeKey, couponErrors } from "@/lib/coupons/rules";
+import type { Coupon, CouponInput } from "@/lib/coupons/types";
 import { inForeign } from "@/lib/exchange-rate";
 import { products } from "@/lib/products";
 import { previousDays, resolveRange, type Days } from "./range";
@@ -107,6 +109,20 @@ function sampleOrders(now: Date): OrderDetail[] {
   });
 }
 
+/** 1 for the first machine, 2 used more often than its limit, 3 over, 4 switched off and free. */
+function sampleCoupons(today: string): Coupon[] {
+  const base = {
+    productId: null, minimumSubtotal: null, oncePerOrder: false, startsOn: "2026-01-01", endsOn: null, maxUses: null,
+    oncePerCustomer: false, active: true, uses: 0,
+  };
+  return [
+    { ...base, id: "4", code: "TEST100", name: "Test, tout offert", type: "percent", value: 100, active: false },
+    { ...base, id: "3", code: "OLD_SHIP", name: "Test, livraison", type: "free_shipping", value: 0, minimumSubtotal: 500, endsOn: addDays(today, -1), uses: 3 },
+    { ...base, id: "2", code: "FIRST10", name: "Test, 10 premiers", type: "percent", value: 10, oncePerOrder: true, maxUses: 10, uses: 11, oncePerCustomer: true },
+    { ...base, id: "1", code: "MINUS50", name: "Test, une machine", type: "amount", value: 50, productId: products[0].id, uses: 2 },
+  ];
+}
+
 function toSummary(order: OrderDetail): OrderSummary {
   const {
     id, status, createdAt, paidAt, cancelledAt, refund, refundedAt, refundHow,
@@ -134,6 +150,8 @@ function statsOf(all: OrderDetail[], days: Days): Stats {
 export function createFakeAdminService(clock: () => Date = () => new Date()): AdminService {
   const orders = sampleOrders(clock());
   const overrides = new Map<string, ProductOverride>();
+  let coupons = sampleCoupons(shopDate(clock()));
+  let lastCoupon = coupons.length;
   const audit: AuditEntry[] = [];
   let { settings } = baseShop("shop@example.test");
 
@@ -170,6 +188,35 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       record("settings", settings, next);
       settings = structuredClone(next);
       return { ok: true, value: structuredClone(settings) };
+    },
+    async listCoupons() {
+      return structuredClone(coupons);
+    },
+    async saveCoupon(id, input) {
+      const before = coupons.find((c) => c.id === id);
+      if (id !== null && !before) return { ok: false, errors: ["unknown_coupon"] };
+      const errors = couponErrors(input, products.map((p) => p.id));
+      if (coupons.some((c) => c.id !== id && codeKey(c.code) === codeKey(input.code))) errors.push("code_taken");
+      if (errors.length) return { ok: false, errors };
+      const saved: Coupon = { active: true, uses: 0, ...before, ...structuredClone(input), id: id ?? String(++lastCoupon) };
+      if (before) record<CouponInput>(`coupon:${saved.id}`, before, input);
+      else record<object>(`coupon:${saved.id}`, { created: null }, { created: structuredClone(input) });
+      coupons = before ? coupons.map((c) => (c === before ? saved : c)) : [saved, ...coupons];
+      return { ok: true, value: structuredClone(saved) };
+    },
+    async setCouponActive(id, active) {
+      const coupon = coupons.find((c) => c.id === id);
+      if (!coupon) return null;
+      record(`coupon:${id}`, { active: coupon.active }, { active });
+      coupon.active = active;
+      return structuredClone(coupon);
+    },
+    async deleteCoupon(id) {
+      const coupon = coupons.find((c) => c.id === id);
+      if (!coupon) return false;
+      record<object>(`coupon:${id}`, { deleted: coupon.code }, { deleted: true });
+      coupons = coupons.filter((c) => c !== coupon);
+      return true;
     },
     async listOrders({ status, needsAttention, refunded, cursor } = {}) {
       const open = (o: OrderDetail) =>

@@ -42,7 +42,7 @@ it("keeps orders in shekels and in dollars, while the version before still runs"
   expect(await adminService.getOrder("SBSHEKELS")).toMatchObject({ total: 324, foreign: null });
   expect(await adminService.getOrder("SBDOLLARS")).toMatchObject({ total: 324, foreign: { currency: "USD", ...DOLLARS } });
   const after = (await old.query("SELECT * FROM orders ORDER BY id")).rows;
-  expect(after).toEqual(before.map((row) => ({ ...row, foreign_amounts: row.dollars && { currency: "USD", ...DOLLARS } })));
+  expect(after).toEqual(before.map((row) => ({ ...row, discount_agorot: 0, coupon_id: null, coupon: null, foreign_amounts: row.dollars && { currency: "USD", ...DOLLARS } })));
 
   // What the version before does goes on working: read, add an order, keep its rate.
   await add("SBMEANWHILE", null);

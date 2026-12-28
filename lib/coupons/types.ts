@@ -1,0 +1,49 @@
+/** Coupons between the admin screens and the server. Browser-safe: types only. */
+
+import type { ShopDate } from "@/lib/catalog/dates";
+import type { CouponRule } from "./discount";
+
+/** What the admin's form sends. */
+export type CouponInput = CouponRule & {
+  /** For the shop only: never sent to a buyer. */
+  name: string;
+  /** Both days are included. */
+  startsOn: ShopDate;
+  /** null = no end. */
+  endsOn: ShopDate | null;
+  /** null = no limit. */
+  maxUses: number | null;
+  /** By e-mail address. */
+  oncePerCustomer: boolean;
+};
+
+export type Coupon = CouponInput & {
+  id: string;
+  /** false = switched off by the shop. The dates and the limit count besides. */
+  active: boolean;
+  /**
+   * Paid orders that used it, neither cancelled nor refunded. It can be above `maxUses`:
+   * two buyers who pay at the same time are both accepted.
+   */
+  uses: number;
+};
+
+export type CouponSaveError =
+  /** 3 to 20 letters, digits, hyphens or underscores. */
+  | "invalid_code"
+  /** Another coupon has it, whatever the case. A deleted one does not count. */
+  | "code_taken"
+  | "invalid_name"
+  | "invalid_type"
+  | "invalid_value"
+  | "unknown_product"
+  | "invalid_minimum"
+  /** One product and a minimum exclude each other. */
+  | "product_with_minimum"
+  /** Not with a minimum. */
+  | "once_with_minimum"
+  /** Free shipping is for the whole order: neither one product nor once per order. */
+  | "shipping_for_order_only"
+  | "invalid_dates"
+  | "invalid_max_uses"
+  | "unknown_coupon";
