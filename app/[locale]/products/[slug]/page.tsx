@@ -4,6 +4,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import AddToCartButton from "@/components/products/AddToCartButton";
 import ProductGallery from "@/components/products/ProductGallery";
 import ShopPrice from "@/components/currency/ShopPrice";
+import LinkCoupon from "@/components/products/LinkCoupon";
 import InstalmentsLine from "@/components/payment/InstalmentsLine";
 import PaymentMethods from "@/components/payment/PaymentMethods";
 import ProductPrice from "@/components/products/ProductPrice";
@@ -84,6 +85,7 @@ export default async function ProductPage({ params }: Props) {
               <ProductPrice slug={slug} className="text-3xl" exact />
               <InstalmentsLine price={found.price} />
             </div>
+            <LinkCoupon slug={slug} className="mt-5" />
             <p className="mt-6 text-lg leading-relaxed text-muted">{product.longDescription}</p>
 
             <h2 className="mt-8 font-semibold">{t("features_title")}</h2>

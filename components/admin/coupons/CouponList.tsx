@@ -8,7 +8,8 @@ import { adminRequest, saveFailure } from "../api";
 import Badge from "../Badge";
 import ConfirmDialog from "../ConfirmDialog";
 import { formatDayShort } from "../format";
-import { appliesTo, couponStatus, gives, type CouponStatus, type Machine } from "./coupon";
+import { appliesTo, couponStatus, gives, type CouponStatus, type SharedMachine } from "./coupon";
+import ShareCoupon from "./ShareCoupon";
 
 const STATUS: Record<CouponStatus, { text: string; tone: "good" | "bad" | "quiet" }> = {
   active: { text: "Actif", tone: "good" },
@@ -18,14 +19,23 @@ const STATUS: Record<CouponStatus, { text: string; tone: "good" | "bad" | "quiet
   inactive: { text: "Désactivé", tone: "quiet" },
 };
 
-const COLUMNS = "xl:grid xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.3fr)_9rem_5.5rem_6.5rem_17rem] xl:items-center xl:gap-4";
+const COLUMNS = "xl:grid xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.3fr)_9rem_5.5rem_6.5rem_11rem] xl:items-center xl:gap-4";
 const ACTION = "min-h-11 underline underline-offset-4 hover:text-copper disabled:text-muted";
 
-type Props = { coupons: Coupon[]; machines: Pick<Machine, "id" | "name">[]; today: string };
+type Props = {
+  coupons: Coupon[];
+  machines: SharedMachine[];
+  today: string;
+  /** The public address of the shop, for the links. */
+  origin: string;
+  /** Id of the coupon whose link shows on arrival: the one just created. */
+  share: string | null;
+};
 
-export default function CouponList({ coupons, machines, today }: Props) {
+export default function CouponList({ coupons, machines, today, origin, share }: Props) {
   const router = useRouter();
   const [deleting, setDeleting] = useState<Coupon | null>(null);
+  const [sharing, setSharing] = useState(share);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -37,6 +47,13 @@ export default function CouponList({ coupons, machines, today }: Props) {
     setDeleting(null);
     if (status !== 200 && status !== 204) setFailed(status === 404 ? `${coupon.code} n’existe plus : il a déjà été supprimé.` : saveFailure(status));
     if (status !== 503) router.refresh();
+  }
+
+  const shared = coupons.find((c) => c.id === sharing);
+  function closeShare() {
+    setSharing(null);
+    // Reloading the page must not open it again.
+    window.history.replaceState(null, "", "/admin/coupons");
   }
 
   if (coupons.length === 0) {
@@ -72,7 +89,8 @@ export default function CouponList({ coupons, machines, today }: Props) {
                   {c.maxUses !== null && c.uses > c.maxUses && <span className="block text-danger">{c.uses - c.maxUses} de trop</span>}
                 </p>
                 <p className="mt-1 xl:mt-0"><span className="text-muted xl:sr-only">État : </span><Badge tone={status.tone}>{status.text}</Badge></p>
-                <div className="mt-2 flex flex-wrap gap-x-5 xl:mt-0 xl:justify-end">
+                <div className="mt-2 flex flex-wrap gap-x-5 xl:mt-0 xl:grid xl:grid-cols-2 xl:justify-items-start">
+                  <button type="button" aria-label={`Partager ${c.code}`} onClick={() => setSharing(c.id)} className={`${ACTION} font-semibold`}>Partager</button>
                   <Link href={`/admin/coupons/${encodeURIComponent(c.id)}`} aria-label={`Modifier ${c.code}`} className={`inline-flex items-center ${ACTION}`}>Modifier</Link>
                   <button type="button" disabled={busy} aria-label={`${c.active ? "Désactiver" : "Réactiver"} ${c.code}`} onClick={() => send(c, "/active", "POST", { active: !c.active })} className={ACTION}>
                     {c.active ? "Désactiver" : "Réactiver"}
@@ -87,6 +105,7 @@ export default function CouponList({ coupons, machines, today }: Props) {
       {coupons.some((c) => c.maxUses !== null && c.uses > c.maxUses) && (
         <p className="mt-3 text-sm text-muted">« De trop » : plusieurs acheteurs ont payé au même moment avec les dernières utilisations. Leurs commandes sont valables.</p>
       )}
+      {shared && <ShareCoupon coupon={shared} machines={machines} origin={origin} today={today} onClose={closeShare} />}
       {deleting && (
         <ConfirmDialog title={`Supprimer ${deleting.code} ?`} confirmLabel="Supprimer" cancelLabel="Garder" busy={busy} onConfirm={() => send(deleting, "", "DELETE")} onCancel={() => setDeleting(null)}>
           <p>Les acheteurs ne pourront plus utiliser ce code. Les commandes déjà passées ne changent pas.</p>

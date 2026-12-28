@@ -75,7 +75,8 @@ export default function CouponForm({ saved, machines, today }: Props) {
       ? await adminRequest<SaveResult<Coupon, CouponSaveError>>(`coupons/${encodeURIComponent(saved.id)}`, "PUT", draft)
       : await adminRequest<SaveResult<Coupon, CouponSaveError>>("coupons", "POST", draft);
     if (data && "ok" in data && data.ok) {
-      router.push("/admin/coupons");
+      // A new coupon: its link shows at once.
+      router.push(saved ? "/admin/coupons" : `/admin/coupons?partager=${encodeURIComponent(data.value.id)}`);
       router.refresh();
       return; // still busy: a second click would make a second coupon
     }

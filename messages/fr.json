@@ -33,6 +33,9 @@
     "removeCode": "Retirer le code {code}",
     "discount": "Code <code></code>",
     "freeShipping": "Livraison offerte",
+    "linkPrice": "<price></price> au lieu de <was></was>",
+    "linkCart": "La réduction sera déjà appliquée dans votre panier.",
+    "linkOver": "Ce lien de réduction n’est plus valable.",
     "refused": {
       "not_valid": "Ce code n’est pas valable. Vérifiez l’orthographe.",
       "expired": "Ce code a expiré.",

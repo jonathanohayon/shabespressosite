@@ -33,6 +33,9 @@
     "removeCode": "הסרת הקוד {code}",
     "discount": "קוד <code></code>",
     "freeShipping": "משלוח חינם",
+    "linkPrice": "<price></price> במקום <was></was>",
+    "linkCart": "ההנחה כבר תופיע בעגלה.",
+    "linkOver": "הקישור להנחה כבר לא בתוקף.",
     "refused": {
       "not_valid": "הקוד לא תקף. בדקו את האיות.",
       "expired": "תוקף הקוד פג.",
