@@ -13,6 +13,10 @@
         "kashrut": { "title": "כשרות", "text": "בד״ץ אהל משה לשלוש המכונות · ל-Baryton גם צומת" },
         "coffee": { "title": "איכות הקפה", "text": "Soprano: קרמה של 5 מ״מ, קפסולות או קפה טחון" }
       },
+      "seals": {
+        "badatz": { "name": "בד״ץ אהל משה", "machines": "שלוש המכונות" },
+        "tsomet": { "name": "מכון צומת", "machines": "Baryton" }
+      },
       "imageAlt": "מכונת Shabespresso בשחור וזהב על רקע כהה, בין כוס אספרסו מהבילה עם פולי קפה לבין ארבע קפסולות"
     },
     "steps": {

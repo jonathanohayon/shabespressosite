@@ -25,6 +25,12 @@ const HIGHLIGHTS = [
   },
 ] as const;
 
+/** The seals of the certificates, each with the machines it covers. */
+const SEALS = [
+  { key: "badatz", src: "/seals/badatz-ohel-moshe.webp" },
+  { key: "tsomet", src: "/seals/tsomet.webp" },
+] as const;
+
 const delay = (i: number) => ({ "--delay": `${i * 90}ms` }) as React.CSSProperties;
 
 export default async function Hero() {
@@ -34,6 +40,16 @@ export default async function Hero() {
     <section className="overflow-x-clip bg-night">
       <div className="container-page grid items-center gap-4 pt-6 pb-6 md:grid-cols-[5fr_6fr] md:gap-12 md:py-10 lg:gap-16">
         <div>
+          <ul className="hero-rise mb-4 flex gap-5 md:mb-6">
+            {SEALS.map(({ key, src }) => (
+              <li key={key}>
+                <Link href="/certificates" className="group flex flex-col items-center gap-1.5 text-xs text-line">
+                  <Image src={src} alt={t(`seals.${key}.name`)} width={80} height={80} loading="eager" className="size-16 md:size-20" />
+                  <span className="underline-offset-4 group-hover:underline">{t(`seals.${key}.machines`)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
           {/* Moves but never fades: large text counts as content on screen. */}
           <h1 className="hero-slide font-display text-4xl font-semibold leading-[1.12] text-balance text-paper sm:text-5xl lg:text-6xl">
             {t("title")}

@@ -13,6 +13,10 @@
         "kashrut": { "title": "Kashrut", "text": "Badatz Ohel Moshe for all three machines · Tsomet too for the Baryton" },
         "coffee": { "title": "Coffee quality", "text": "Soprano: 5 mm crema, capsules or ground coffee" }
       },
+      "seals": {
+        "badatz": { "name": "Badatz Ohel Moshe", "machines": "All 3 machines" },
+        "tsomet": { "name": "Tsomet Institute", "machines": "Baryton" }
+      },
       "imageAlt": "A black and gold Shabespresso machine on a dark background, between a steaming cup of espresso with coffee beans and four capsules"
     },
     "steps": {
