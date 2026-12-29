@@ -20,6 +20,9 @@
       "imageAlt": "A black and gold Shabespresso machine on a dark background, between a steaming cup of espresso with coffee beans and four capsules"
     },
     "steps": {
+      "video": "An espresso pressed by hand with the Soprano",
+      "pause": "Pause the video",
+      "play": "Play the video",
       "title": "How it works on Shabbat",
       "water": { "title": "Prepare the hot water before Shabbat", "text": "Heat it before candle lighting and keep it hot." },
       "coffee": { "title": "Add the water and coffee", "text": "Put the coffee in place, then pour the hot water into the machine." },
