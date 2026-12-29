@@ -29,7 +29,7 @@
       "press": { "title": "Pressez à la main", "text": "L’espresso coule dans la tasse, sans rien allumer." }
     },
     "machines": {
-      "title": "Trois machines, trois usages",
+      "title": "Trois machines",
       "view": "Découvrir",
       "for": {
         "soprano-shabespresso": "Pour la maison et les voyages. La plus légère, 560 g, pour capsules et café moulu.",
