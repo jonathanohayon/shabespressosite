@@ -40,6 +40,10 @@ export type Order = OrderDraft & {
   transactionId?: string | null;
   /** "hyp": the card's payment page was opened with an invoice by Hyp. See `issuerOf`. */
   invoiceBy?: InvoiceIssuer | null;
+  /** When it was given to the carrier, or was ready at the pickup point. */
+  handedAt?: Date | null;
+  /** The carrier's number, or the address of its tracking page. */
+  tracking?: string | null;
 };
 
 export type DraftResult =

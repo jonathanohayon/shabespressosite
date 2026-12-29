@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import type { PoolClient } from "pg";
 import type {
   CancelResult,
+  HandoverResult,
   DeliveryStatus,
   OrderStatus,
   PaidWith,
@@ -48,6 +49,10 @@ export type StoredOrder = Omit<Order, "customer"> & {
   invoiceNumber: string | null;
   invoiceUrl: string | null;
   email: DeliveryStatus;
+  handedAt: Date | null;
+  tracking: string | null;
+  /** The e-mail that says "shipped" or "ready". */
+  notice: DeliveryStatus;
   /** Hyp's or PayPal's number of the payment. */
   transactionId: string | null;
   /** Settled: the one that went away. See `SettleSecondPaymentResult`. */
@@ -82,6 +87,9 @@ export type OrderRow = {
   invoice_number: string | null;
   invoice_url: string | null;
   email: DeliveryStatus;
+  handed_at: Date | null;
+  tracking: string | null;
+  notice: DeliveryStatus;
   hyp_id: string | null;
   paid_with: PaidWith | "free" | null;
   paypal_capture_id: string | null;
@@ -95,17 +103,21 @@ export type OrderRow = {
   refund_hyp_id: string | null;
 };
 
+/** What is sent to the buyer, each with its column and its `_at`. */
+export type Sent = "invoice" | "email" | "notice";
+
 /**
  * Sending takes seconds. Still pending after 5 minutes means the server stopped
  * halfway, so nobody knows whether it went out.
  */
-const current = (what: "invoice" | "email" | "refund") =>
+const current = (what: Sent | "refund") =>
   `CASE WHEN ${what} = 'pending' AND ${what}_at < now() - interval '5 minutes'
         THEN 'unknown' ELSE ${what} END`;
 
 export const ORDER_COLUMNS = `id, status, locale, method, pickup_city, country, items, subtotal_agorot,
   shipping_agorot, total_agorot, foreign_amounts, coupon_id, coupon, customer, created_at, paid_at, cancelled_at,
   ${current("invoice")} AS invoice, ${current("email")} AS email,
+  handed_at, tracking, ${current("notice")} AS notice,
   invoice_by, invoice_number, invoice_url, hyp_id, paid_with, paypal_capture_id, second_with, second_id, second_outcome, typed_id, ${current("refund")} AS refund, refund_at, refund_how, refund_hyp_id`;
 
 export function toOrder(row: OrderRow): StoredOrder & { country: string } {
@@ -134,6 +146,9 @@ export function toOrder(row: OrderRow): StoredOrder & { country: string } {
     invoiceNumber: row.invoice_number,
     invoiceUrl: row.invoice_url,
     email: row.email,
+    handedAt: row.handed_at,
+    tracking: row.tracking,
+    notice: row.notice,
     paidWith: row.status === "paid" ? (row.paid_with ?? "hyp") : null,
     transactionId: row.paid_with === "paypal" ? row.paypal_capture_id : row.hyp_id,
     secondPayment: row.second_with && row.second_id ? { with: row.second_with, id: row.second_id, outcome: row.second_outcome } : null,
@@ -461,7 +476,7 @@ export async function markFailed(id: string): Promise<void> {
 
 export async function saveOutcome(
   id: string,
-  what: "invoice" | "email",
+  what: Sent,
   outcome: SendOutcome,
   document: InvoiceDocument | null = null,
 ): Promise<void> {
@@ -473,7 +488,7 @@ export async function saveOutcome(
 /** Reserves one retry; of two requests at once, the second is refused. */
 export async function claimRetry(
   id: string,
-  what: "invoice" | "email",
+  what: Sent,
   confirmedNotSent: boolean,
 ): Promise<{ ok: true; order: Order } | Extract<RetryResult, { ok: false }>> {
   return transaction(async (client) => {
@@ -501,6 +516,7 @@ export async function listOrders(filter: {
   status?: OrderStatus;
   needsAttention?: boolean;
   refunded?: boolean;
+  toPrepare?: boolean;
   after?: string;
   limit: number;
 }) {
@@ -511,13 +527,15 @@ export async function listOrders(filter: {
                     OR (second_id IS NOT NULL AND second_outcome IS NULL AND cancelled_at IS NULL)
                     OR (cancelled_at IS NULL AND refund <> 'refunded'
                          AND ((${current("invoice")}) IN ('failed', 'unknown')
-                           OR (${current("email")}) IN ('failed', 'unknown'))))
+                           OR (${current("email")}) IN ('failed', 'unknown')
+                           OR (${current("notice")}) IN ('failed', 'unknown'))))
+        AND (NOT $6 OR (status = 'paid' AND handed_at IS NULL AND cancelled_at IS NULL AND refund = 'none'))
         AND (NOT $5 OR refund = 'refunded')
         AND ($3::text IS NULL
              OR (created_at, id) < (SELECT created_at, id FROM orders WHERE id = $3))
       ORDER BY created_at DESC, id DESC
       LIMIT $4`,
-    [filter.status ?? null, filter.needsAttention ?? false, filter.after ?? null, filter.limit + 1, filter.refunded ?? false],
+    [filter.status ?? null, filter.needsAttention ?? false, filter.after ?? null, filter.limit + 1, filter.refunded ?? false, filter.toPrepare ?? false],
   );
   return rows.map(toOrder);
 }
@@ -570,6 +588,52 @@ export async function setCancelled(
       [`order:${id}`, cancelled],
     );
     return { ok: true, cancelledAt: saved[0].cancelled_at };
+  });
+}
+
+const handoverHistory = (client: PoolClient, id: string, handed: boolean) =>
+  client.query(
+    `INSERT INTO shop_history (subject, field, old_value, new_value)
+     VALUES ($1, 'handed', to_jsonb(NOT $2::boolean), to_jsonb($2::boolean))`,
+    [`order:${id}`, handed],
+  );
+
+/** Marks an order shipped, or ready at its pickup point. `notify`: the caller then sends the e-mail. */
+export async function claimHandover(
+  id: string,
+  { tracking, notify }: { tracking: string | null; notify: boolean },
+): Promise<{ ok: true; order: Order } | Extract<HandoverResult, { ok: false }>> {
+  return transaction(async (client) => {
+    const { rows } = await client.query<OrderRow>(`SELECT ${ORDER_COLUMNS} FROM orders WHERE id = $1 FOR UPDATE`, [id]);
+    if (!rows[0]) return { ok: false, error: "not_found" };
+    const { customer, ...order } = toOrder(rows[0]);
+    if (order.status !== "paid") return { ok: false, error: "not_paid" };
+    if (!customer || order.cancelledAt || order.refund !== "none") return { ok: false, error: "closed" };
+    if (order.handedAt) return { ok: false, error: "already_done" };
+    const { rows: saved } = await client.query<Pick<OrderRow, "handed_at" | "tracking">>(
+      `UPDATE orders SET handed_at = now(), tracking = $2, notice = $3, notice_at = now()
+        WHERE id = $1 RETURNING handed_at, tracking`,
+      [id, order.shipping.method === "home" ? tracking : null, notify ? "pending" : "skipped"],
+    );
+    await handoverHistory(client, id, true);
+    return { ok: true, order: { ...order, customer, handedAt: saved[0].handed_at, tracking: saved[0].tracking } };
+  });
+}
+
+/** Back among the orders to prepare. An e-mail already sent stays sent. */
+export async function undoHandover(id: string): Promise<{ ok: true } | Extract<HandoverResult, { ok: false }>> {
+  return transaction(async (client) => {
+    const { rows } = await client.query<Pick<OrderRow, "handed_at" | "notice">>(
+      `SELECT handed_at, ${current("notice")} AS notice FROM orders WHERE id = $1 FOR UPDATE`,
+      [id],
+    );
+    if (!rows[0]) return { ok: false, error: "not_found" };
+    if (rows[0].notice === "pending") return { ok: false, error: "in_progress" };
+    if (rows[0].handed_at) {
+      await client.query("UPDATE orders SET handed_at = NULL, tracking = NULL, notice = 'not_due', notice_at = NULL WHERE id = $1", [id]);
+      await handoverHistory(client, id, false);
+    }
+    return { ok: true };
   });
 }
 

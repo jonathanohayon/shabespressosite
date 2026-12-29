@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { formatAmount, formatInstant, formatMoney } from "@/components/admin/format";
 import { countryName, METHOD_NAMES } from "@/components/admin/labels";
-import { CancelledBadge, DeliveryBadge, OrderBadge, RefundBadge } from "@/components/admin/order-badges";
+import { CancelledBadge, DeliveryBadge, HandoverBadge, OrderBadge, RefundBadge } from "@/components/admin/order-badges";
 import { getAdminService, requireAdmin } from "@/lib/admin";
 import type { OrderQuery } from "@/lib/admin/types";
 
@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: "Commandes" };
 
 const FILTERS: { key: string; label: string; query: OrderQuery }[] = [
   { key: "", label: "Toutes", query: {} },
+  { key: "a-preparer", label: "À préparer", query: { toPrepare: true } },
   { key: "a-traiter", label: "À traiter", query: { needsAttention: true } },
   { key: "payees", label: "Payées", query: { status: "paid" } },
   { key: "non-confirmees", label: "Non confirmées", query: { status: "created" } },
@@ -86,6 +87,7 @@ export default async function OrdersPage({ searchParams }: Props) {
                 <span className="block xl:inline">
                   {METHOD_NAMES[order.method]}
                   {order.country !== "IL" && `, ${countryName(order.country)}`}
+                  <span className="block"><HandoverBadge order={order} /></span>
                 </span>
                 {(["invoice", "email"] as const).map((what) => (
                   <span key={what} className={order[what] === "not_due" ? "hidden xl:inline" : "mr-4 xl:mr-0"}>
