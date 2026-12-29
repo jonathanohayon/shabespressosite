@@ -7,7 +7,7 @@ type Amounts = { shippingCost: number; total: number; customs?: number };
 /**
  * Duty on the machines it is due for and on their delivery, then the country's own VAT on all of
  * that. Rounded up to a whole shekel. `shares`: what a coupon took off each product, in
- * hundredths. 0 = no such machine, or a country without a rate.
+ * hundredths. 0 = no such machine. Ask `customsUnknown` first.
  */
 export function customsFee(
   country: string,
@@ -24,6 +24,14 @@ export function customsFee(
   const factor = (10_000 + Math.round(rate.duty * 100)) * (10_000 + Math.round(rate.vat * 100)) - 100_000_000;
   return Math.ceil((hundredths * factor) / 100_000_000 / 100);
 }
+
+/** Customs are due, and the shop does not know how much: it would pay them itself, so there is no order. */
+export const customsUnknown = (
+  country: string,
+  lines: { id: string }[],
+  { customs, products }: Pick<PublicCatalog, "customs" | "products">,
+): boolean =>
+  country !== "IL" && !customs.some((r) => r.country === country) && lines.some(({ id }) => products.find((p) => p.id === id)?.customs);
 
 /** The delivery an order is charged includes the customs; `customs` says how much of it they are. */
 export const addCustoms = <T extends Amounts>(amounts: T, customs: number): T =>

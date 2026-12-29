@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HOME_DELIVERY_COST_IL, HOME_DELIVERY_COST_INTL, PICKUP_CITIES } from "@/config/shipping";
+import { seedOverride } from "@/lib/catalog/seed";
 import { NO_PICKUP_DETAILS, baseShop, toPublicCatalog } from "@/lib/catalog/base";
 import { NO_OVERRIDE } from "@/lib/catalog/pricing";
 import { buildOrderDraft } from "@/lib/payment/order";
@@ -7,7 +8,10 @@ import { products } from "@/lib/products";
 import { checkout, customer } from "./helpers";
 
 const [a, b] = products;
-const catalog = toPublicCatalog(baseShop());
+/** Customs have tests of their own. */
+const withoutCustoms = baseShop();
+withoutCustoms.overrides.set(products[2].id, { ...seedOverride(products[2].id), customs: false });
+const catalog = toPublicCatalog(withoutCustoms);
 
 function draft(over: Record<string, unknown> = {}) {
   const result = buildOrderDraft(checkout(over), catalog);

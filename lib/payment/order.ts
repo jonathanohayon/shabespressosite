@@ -7,7 +7,7 @@
 
 import { LOCALES, type Locale } from "@/config/locales";
 import { PICKUP_COST } from "@/config/shipping";
-import { addCustoms, customsFee } from "@/lib/catalog/customs";
+import { addCustoms, customsFee, customsUnknown } from "@/lib/catalog/customs";
 import { homeDeliveryFee } from "@/lib/catalog/pricing";
 import type { PublicCatalog } from "@/lib/catalog/types";
 import { findCountry } from "@/lib/countries";
@@ -120,6 +120,7 @@ function parseShipping(
     const country = findCountry(input.country);
     if (!country) return null;
     const lines = items.map(({ product, quantity }) => ({ id: product.id, quantity }));
+    if (customsUnknown(country.code, lines, catalog)) return null;
     return {
       shipping: { method: "home", cost: homeDeliveryFee(country.code, lines, catalog) },
       country: country.code,

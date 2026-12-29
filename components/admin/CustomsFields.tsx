@@ -19,8 +19,8 @@ export default function CustomsFields({ rows, onChange }: Props) {
       <div className="clear-both pt-2">
         <p className="max-w-2xl text-sm text-muted">
           Ajoutés au total du client pour les machines où « Frais de douane » est activé, dans Produits & prix. Les droits se
-          calculent sur la machine et sa livraison, puis la TVA du pays sur le tout. Pour un pays absent de cette liste, rien
-          n’est ajouté et le client règle à la livraison.
+          calculent sur la machine et sa livraison, puis la TVA du pays sur le tout. Pour un pays absent de cette liste, le
+          client ne peut pas commander ces machines : il doit d’abord vous écrire.
         </p>
         {rows.length > 0 && (
           <div className="mt-4 max-w-2xl overflow-x-auto">

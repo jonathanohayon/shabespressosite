@@ -35,7 +35,8 @@
     "shippingLater": "To be chosen",
     "customs": "Customs fees",
     "customsByCountry": "Customs fees are added, depending on the country.",
-    "customsOnArrival": "Customs fees in this country are paid on delivery.",
+    "customsToAsk": "Customs fees: to be worked out with you",
+    "customsWriteUs": "For this country, please write to us before you order: we first work out the customs fees.",
     "country": "Country",
     "chooseCountry": "Choose a country",
     "nextPay": "Continue to payment",
@@ -45,6 +46,7 @@
     "offSaleLine": "Back soon. Remove this machine to continue.",
     "privacyLink": "How we use your data",
     "offSaleBlock": "To continue, remove the machines that are off sale from your cart.",
-    "shippingToAgree": "To be agreed"
+    "shippingToAgree": "To be agreed",
+    "whatsapp": "Write on WhatsApp"
   }
 }

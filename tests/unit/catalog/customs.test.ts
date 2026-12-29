@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { CUSTOMS_RATES } from "@/config/customs";
 import { baseShop, toPublicCatalog } from "@/lib/catalog/base";
 import { customsFee, isCustomsRate } from "@/lib/catalog/customs";
 import { dollarsToShekels } from "@/lib/catalog/pricing";
@@ -46,10 +45,11 @@ describe("customs", () => {
     expect(draft.total).toBe(1920 + FEE + customs);
   });
 
-  it("are for the Baryton only, never in Israel, nor in a country without a rate", () => {
+  it("are for the Baryton only, never in Israel, and refused without a rate", () => {
     expect(order("FR", [[soprano.id, 2]]).shipping).toEqual({ method: "home", cost: 75 });
     expect(order("IL", [[baryton.id, 1]]).shipping).toEqual({ method: "home", cost: 35 });
-    expect(order("JP", [[baryton.id, 1]]).shipping).toEqual({ method: "home", cost: FEE });
+    expect(() => order("JP", [[baryton.id, 1]])).toThrow("invalid_shipping");
+    expect(order("JP", [[soprano.id, 1]]).shipping).toEqual({ method: "home", cost: 75 });
     // The Soprano in the same parcel adds nothing.
     expect(order("US", [[baryton.id, 1], [soprano.id, 1]]).shipping).toMatchObject({ customs: 225 });
   });
@@ -80,8 +80,9 @@ describe("customs", () => {
 });
 
 it("starts with valid rates, one per country", () => {
-  expect(CUSTOMS_RATES.filter((rate) => !isCustomsRate(rate))).toEqual([]);
-  expect(new Set(CUSTOMS_RATES.map((r) => r.country)).size).toBe(29);
+  const { customs } = baseShop().settings;
+  expect(customs.filter((rate) => !isCustomsRate(rate))).toEqual([]);
+  expect([customs.length, new Set(customs.map((r) => r.country)).size]).toEqual([32, 32]);
 });
 
 it("accepts percentages with two decimals, and no Israel", () => {

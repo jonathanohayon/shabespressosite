@@ -15,7 +15,7 @@
     "abroad": "Outside Israel",
     "abroadOwn": "{name}, outside Israel, per machine",
     "abroadNote": "If the order includes {names}, this price per machine replaces the general price, and the other machines add nothing.",
-    "customsNote": "For {names}, the customs fees of the delivery country are added. The cart shows them before payment, once the country is chosen.",
+    "customsNote": "For {names}, the customs fees of the delivery country are added. The cart shows them before payment, once the country is chosen. For a country without a rate, please write to us before you order.",
     "time": "Allow about 5 days in Israel. For orders abroad, message us for the delivery time to your country.",
     "warrantyTitle": "Warranty",
     "warranty": "Our machines come with a 12-month warranty. If something goes wrong, contact us.",

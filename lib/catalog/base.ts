@@ -6,7 +6,7 @@ import {
   PICKUP_CITIES,
 } from "@/config/shipping";
 import type { ShopSettings } from "@/lib/admin/types";
-import { CUSTOMS_RATES } from "@/config/customs";
+import { CUSTOMS_RATES, UNCONFIRMED_RATES } from "@/config/customs";
 import { pickupCityLabel } from "@/lib/cities";
 import { products } from "@/lib/products";
 import { toSellable } from "./pricing";
@@ -35,7 +35,7 @@ export function baseShop(orderCopyEmail: string | null = null): Shop {
     overrides: new Map(),
     settings: {
       delivery: { israel: HOME_DELIVERY_COST_IL, international: HOME_DELIVERY_COST_INTL },
-      customs: CUSTOMS_RATES,
+      customs: [...CUSTOMS_RATES, ...UNCONFIRMED_RATES].sort((a, b) => (a.country < b.country ? -1 : 1)),
       pickupPoints: PICKUP_CITIES.map((id) => ({
         id,
         name: {
