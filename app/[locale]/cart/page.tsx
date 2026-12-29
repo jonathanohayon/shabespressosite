@@ -17,7 +17,8 @@ import PaymentClosed from "@/components/payment/PaymentClosed";
 import AlreadyPaid from "@/components/payment/AlreadyPaid";
 import TileChoice, { ShopIcon, TruckIcon } from "@/components/TileChoice";
 import PaymentMethods from "@/components/payment/PaymentMethods";
-import PayPalPayment, { type Means } from "@/components/payment/PayPalPayment";
+import PayPalPayment from "@/components/payment/PayPalPayment";
+import PaymentTiles, { type Means } from "@/components/payment/PaymentTiles";
 import { payableAbroad, type ForeignCurrency } from "@/config/currencies";
 import { pickLocale } from "@/config/locales";
 import { ONLINE_PAYMENT_OPEN } from "@/config/payment";
@@ -295,9 +296,16 @@ export default function CartPage() {
 
   const request = shipping && toCheckoutRequest(locale, items, customer, shipping, code);
 
-  /** A choice between card and PayPal, when the shop has PayPal. */
-  const payPal = (card: React.ReactNode) => {
-    if (!paypalClientId) return card;
+  /** The means of payment, and what the chosen one needs. */
+  const withMeans = (card: React.ReactNode) => {
+    if (!paypalClientId) {
+      return (
+        <>
+          <PaymentTiles paypal={false} means={means} onMeans={setMeans} />
+          {card}
+        </>
+      );
+    }
     return (
       <PayPalPayment
         clientId={paypalClientId}
@@ -638,14 +646,8 @@ export default function CartPage() {
               ) : agreed.total === 0 ? (
                 <ConfirmFree request={request && { ...request, expectedTotal: 0 }} onRefused={refused} />
               ) : (
-                payPal(
+                withMeans(
                 <>
-                  {/* With PayPal, the choice above already shows what Hyp's page takes. */}
-                  {paypalClientId ? (
-                    <p className="mb-5 text-sm text-muted">{tp("securedBy")}</p>
-                  ) : (
-                    <PaymentMethods secured className="mb-5" />
-                  )}
                   <HypPayIframe
                     customer={customer}
                     shipping={shipping}

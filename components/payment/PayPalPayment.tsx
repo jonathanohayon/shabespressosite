@@ -3,18 +3,13 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { WHATSAPP_URL } from "@/components/info/contact";
-import Price from "@/components/Price";
-import TileChoice, { CardIcon } from "@/components/TileChoice";
-import { PAYPAL_PATH } from "./marks";
-import WalletMarks from "./WalletMarks";
+import PaymentTiles, { onHyp, type Means } from "./PaymentTiles";
 import type { ForeignCurrency } from "@/config/currencies";
 import { pickLocale } from "@/config/locales";
 import { useRouter } from "@/lib/navigation";
 import { checkoutAttemptId, type Refusal } from "@/lib/payment/checkout-client";
 import { capturePayPal, createPayPalOrder, openPayment, rememberOpenPayment, type OpenPayment } from "@/lib/payment/paypal-client";
 import { loadPayPal } from "@/lib/payment/paypal-sdk";
-
-export type Means = "card" | "paypal";
 
 type Props = {
   clientId: string;
@@ -33,7 +28,6 @@ type Notice = "cancelled" | "declined" | "failed";
 
 export default function PayPalPayment({ clientId, request, foreign, onRefused, means, onMeans, children }: Props) {
   const t = useTranslations("Payment.paypal");
-  const tp = useTranslations("Payment");
   const locale = pickLocale(useLocale());
   const router = useRouter();
   const currency = foreign?.currency ?? "ILS";
@@ -158,41 +152,7 @@ export default function PayPalPayment({ clientId, request, foreign, onRefused, m
           )}
         </div>
       )}
-      {!open && (
-        <div className="mb-6 mt-4">
-          <TileChoice
-            name="payment-means"
-            label={tp("methods")}
-            value={means}
-            onSelect={onMeans}
-            options={[
-              {
-                key: "card",
-                title: tp("card"),
-                icon: <CardIcon />,
-                detail: (
-                  <>
-                    <WalletMarks />
-                    {foreign && <Charged text={tp("charged.ILS")} price={<Price amount={foreign.card} />} />}
-                  </>
-                ),
-              },
-              {
-                key: "paypal",
-                title: "PayPal",
-                icon: (
-                  <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="currentColor">
-                    <path d={PAYPAL_PATH} />
-                  </svg>
-                ),
-                detail: foreign && (
-                  <Charged text={tp(`charged.${foreign.currency}`)} price={<Price amount={foreign.paypal} currency={foreign.currency} />} />
-                ),
-              },
-            ]}
-          />
-        </div>
-      )}
+      {!open && <PaymentTiles paypal means={means} onMeans={onMeans} foreign={foreign} />}
       {/* Hidden, not removed: after a refusal PayPal goes on in the same window. */}
       <section aria-label="PayPal" hidden={open !== null || means !== "paypal"}>
         {/* Hyp's page is always opened first, and it does not tell the shop when it was paid. */}
@@ -210,17 +170,7 @@ export default function PayPalPayment({ clientId, request, foreign, onRefused, m
         <div ref={target} />
         <p role="status" className="mt-3 text-sm empty:hidden">{notice && t(notice)}</p>
       </section>
-      {!resumed && <div hidden={open !== null || means !== "card"}>{children}</div>}
-    </>
-  );
-}
-
-/** What this means of payment takes from the buyer, when the two differ. */
-function Charged({ text, price }: { text: string; price: React.ReactNode }) {
-  return (
-    <>
-      <span className="block font-semibold text-ink">{price}</span>
-      <span className="block">{text}</span>
+      {!resumed && <div hidden={open !== null || !onHyp(means)}>{children}</div>}
     </>
   );
 }
