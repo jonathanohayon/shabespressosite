@@ -25,7 +25,7 @@ const HIGHLIGHTS = [
   },
 ] as const;
 
-/** The seals of the certificates, each with the machines it covers. */
+/** The seals of the certificates. The machines each one covers are in its alt text and in the "kashrut" line. */
 const SEALS = [
   { key: "badatz", src: "/seals/badatz-ohel-moshe.webp" },
   { key: "tsomet", src: "/seals/tsomet.webp" },
@@ -43,9 +43,8 @@ export default async function Hero() {
           <ul className="hero-rise mb-4 flex gap-5 md:mb-6">
             {SEALS.map(({ key, src }) => (
               <li key={key}>
-                <Link href="/certificates" className="group flex flex-col items-center gap-1.5 text-xs text-line">
-                  <Image src={src} alt={t(`seals.${key}.name`)} width={80} height={80} loading="eager" className="size-16 md:size-20" />
-                  <span className="underline-offset-4 group-hover:underline">{t(`seals.${key}.machines`)}</span>
+                <Link href="/certificates" className="block">
+                  <Image src={src} alt={`${t(`seals.${key}.name`)}: ${t(`seals.${key}.machines`)}`} width={80} height={80} loading="eager" className="size-16 md:size-20" />
                 </Link>
               </li>
             ))}
