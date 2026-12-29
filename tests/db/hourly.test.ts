@@ -24,7 +24,7 @@ async function order(age: string, over = {}) {
   return body as { orderId: string; amount: number };
 }
 const nextDay = () => query("UPDATE unconfirmed_reports SET day = day - 1");
-const listed = (html: string) => html.match(/SB[0-9A-Z]{14}/g) ?? [];
+const listed = (html: string) => html.match(/(?<=>)SB[0-9A-Z]{14}(?=<)/g) ?? [];
 
 it("lists what is still unconfirmed after 2 hours, for 60 days, to the shop only", async () => {
   const calls = stubProviders();
@@ -44,6 +44,7 @@ it("lists what is still unconfirmed after 2 hours, for 60 days, to the shop only
   const [{ to, html }] = calls.email;
   expect(to).toBe(SHOP_EMAIL);
   expect(listed(html)).toEqual([old.orderId, held.orderId]);
+  expect(html).toContain(`/admin/commandes/${old.orderId}"`);
   expect(html).toContain(`₪${old.amount}`);
   expect(html).toContain("Dana &lt;b&gt;X&lt;/b&gt;");
   for (const detail of [customer.email, customer.phone, customer.address]) expect(html).not.toContain(detail);
@@ -52,7 +53,7 @@ it("lists what is still unconfirmed after 2 hours, for 60 days, to the shop only
   expect(logs.join()).toMatch(/list of unconfirmed orders sent.*2/);
 });
 
-it("sends one e-mail a day at most and lists an order once", async () => {
+it("sends one e-mail a day at most, and nothing without news", async () => {
   const calls = stubProviders();
   const first = await order("3 hours");
   await Promise.all([runHourlyJobs(), runHourlyJobs(), runHourlyJobs()]);
@@ -71,6 +72,26 @@ it("sends one e-mail a day at most and lists an order once", async () => {
   await runHourlyJobs();
   expect(calls.email).toHaveLength(2); // nothing to say, nothing sent
   expect(await query("SELECT * FROM unconfirmed_reports")).toEqual([]);
+});
+
+it("reminds the shop once, the day after, of an order nobody has settled", async () => {
+  const calls = stubProviders();
+  const [open, paid] = [await order("3 hours"), await order("3 hours")];
+  const aDayLater = async () => {
+    await nextDay();
+    await query("UPDATE orders SET reported_at = reported_at - interval '24 hours'");
+    calls.email.length = 0;
+    await runHourlyJobs();
+    return calls.email.map((e) => listed(e.html));
+  };
+  await runHourlyJobs();
+  expect(calls.email[0].html).not.toContain(">Rappel<");
+  await confirm(redirectFor(paid));
+  const fresh = await order("3 hours");
+  expect(await aDayLater()).toEqual([[fresh.orderId, open.orderId]]);
+  expect(calls.email[0].html.match(/>Rappel</g)).toHaveLength(1);
+  expect(await aDayLater()).toEqual([[fresh.orderId]]);
+  expect(await aDayLater()).toEqual([]);
 });
 
 it.each([

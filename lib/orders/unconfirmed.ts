@@ -5,6 +5,7 @@
  */
 import "server-only";
 
+import { SITE_BASE_URL } from "@/config/brand";
 import { getOrderCopyEmail } from "@/lib/catalog";
 import { shopDate } from "@/lib/catalog/dates";
 import { transaction } from "@/lib/db";
@@ -24,14 +25,16 @@ type Row = {
   twin_id: string | null;
   twin_with: "hyp" | "paypal" | null;
   has_paypal: boolean;
+  /** Already in the list of the day before. */
+  again: boolean;
   id: string; total_agorot: number; foreign_amounts: ForeignAmounts | null; created_at: Date; customer: Customer; erased_at: Date;
 };
 
 const MEANS = { hyp: "par carte", paypal: "avec PayPal" };
 
-function remark({ twin_id, twin_with, has_paypal }: Pick<Row, "twin_id" | "twin_with" | "has_paypal">): string {
+function remark({ twin_id, twin_with, has_paypal, again }: Pick<Row, "twin_id" | "twin_with" | "has_paypal" | "again">): string {
   if (twin_id) return `Même tentative d’achat que ${twin_id}, payée ${MEANS[twin_with ?? "hyp"]}`;
-  return has_paypal ? "Page PayPal ouverte : regardez aussi dans PayPal" : "";
+  return [again && "Rappel", has_paypal && "Page PayPal ouverte : regardez aussi dans PayPal"].filter(Boolean).join(". ");
 }
 
 /** Off unless switched on: an order that looks unpaid may have been paid. */
@@ -45,21 +48,19 @@ const WHEN = new Intl.DateTimeFormat("fr-FR", {
 const DAY = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "Asia/Jerusalem" });
 
 function render(orders: Row[]) {
-  const cell = (text: string) =>
-    `<td style="padding:8px 12px 8px 0;border-bottom:1px solid #e6ddd3;">${escape(text)}</td>`;
+  const cell = (html: string) => `<td style="padding:8px 12px 8px 0;border-bottom:1px solid #e6ddd3;">${html}</td>`;
   const erases = erasesUnpaidCustomers();
   const headings = ["Commande", "Montant", "Heure", "Acheteur", "Remarque", ...(erases ? ["Coordonnées effacées le"] : [])];
   const rows = orders.map(
     ({ id, total_agorot, foreign_amounts, created_at, customer, erased_at, ...payments }) =>
-      `<tr>${[
-        id,
+      `<tr>${cell(`<a href="${SITE_BASE_URL}/admin/commandes/${id}" style="color:#c4521a;">${id}</a>`)}${[
         foreign_amounts ? formatPrice(foreign_amounts.total, foreign_amounts.currency, "fr") : money(total_agorot / 100),
         WHEN.format(created_at),
         `${customer.firstName} ${customer.lastName}`,
         remark(payments),
         ...(erases ? [DAY.format(erased_at)] : []),
       ]
-        .map(cell)
+        .map((text) => cell(escape(text)))
         .join("")}</tr>`,
   );
   const count = orders.length;
@@ -71,19 +72,20 @@ function render(orders: Row[]) {
 La plupart ont simplement abandonné. Certains ont pu payer puis fermer la page.</p>
 <p>Cherchez chaque numéro de commande dans Hyp. Si le paiement y figure, l’acheteur a payé
 sans recevoir ni facture ni e-mail, et sa commande est à préparer.</p>
-<p>Dans ce cas, ouvrez la commande dans l’admin, copiez-y le numéro de transaction de Hyp, puis cliquez
+<p>Dans ce cas, cliquez sur le numéro pour ouvrir la commande dans l’admin, copiez-y le numéro de transaction de Hyp, puis cliquez
 sur « Enregistrer le paiement ». La facture et l’e-mail partent alors, si la case reste cochée.</p>
 ${erases ? "<p>Faites-le avant la date d’effacement : ensuite, le site n’a plus les coordonnées de l’acheteur et ne peut plus envoyer sa facture.</p>\n" : ""}<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
 <tr>${headings.map((h) => `<th align="left" style="padding:8px 12px 8px 0;">${h}</th>`).join("")}</tr>
 ${rows.join("\n")}
 </table>
-<p>Chaque commande n’est signalée qu’une fois.</p>
+<p>Une commande encore non confirmée le lendemain est rappelée une fois.</p>
 </body></html>`,
   };
 }
 
 /**
- * At most one e-mail a day, and each order in one of them only. Recorded after
+ * At most one e-mail a day. An order is listed once, and once more about a day
+ * later if nobody has recorded its payment. Recorded after
  * Resend accepts it: a crash in between can repeat a list, never lose one.
  */
 export async function reportUnconfirmed(): Promise<void> {
@@ -102,15 +104,18 @@ export async function reportUnconfirmed(): Promise<void> {
     if (sentToday) return;
 
     const { rows: orders } = await client.query<Row>(
-      `SELECT id, total_agorot, foreign_amounts, created_at, customer, ${forgetAfter("now()")} AS erased_at,
+      `SELECT id, total_agorot, foreign_amounts, created_at, customer, ${forgetAfter("COALESCE(reported_at, now())")} AS erased_at,
+              reported_at IS NOT NULL AS again,
               paypal_order_id IS NOT NULL AS has_paypal, twin_id, twin_with
          FROM orders LEFT JOIN LATERAL (
            SELECT paid.id AS twin_id, COALESCE(paid.paid_with, 'hyp') AS twin_with FROM orders AS paid
             WHERE paid.attempt_id = orders.attempt_id AND paid.status = 'paid' LIMIT 1) AS twin ON true
-        WHERE status = 'created' AND reported_at IS NULL AND customer IS NOT NULL
+        WHERE status = 'created' AND customer IS NOT NULL
+          AND (reported_at IS NULL OR (twin_id IS NULL
+            AND reported_at BETWEEN now() - interval '44 hours' AND now() - interval '20 hours'))
           AND created_at < now() - interval '2 hours'
           AND created_at > now() - interval '60 days'
-        ORDER BY created_at, id`,
+        ORDER BY again, created_at, id`,
     );
     if (orders.length === 0) return;
 
@@ -126,7 +131,7 @@ export async function reportUnconfirmed(): Promise<void> {
       return;
     }
     await client.query("INSERT INTO unconfirmed_reports (day) VALUES ($1)", [today]);
-    await client.query("UPDATE orders SET reported_at = now() WHERE id = ANY($1)", [
+    await client.query("UPDATE orders SET reported_at = COALESCE(reported_at, now()) WHERE id = ANY($1)", [
       orders.map((order) => order.id),
     ]);
     console.info("[orders] list of unconfirmed orders sent", { count });
