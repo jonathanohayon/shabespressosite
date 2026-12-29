@@ -93,7 +93,7 @@ export default async function Hero() {
             {t("cta")}
           </Link>
           <div className="hero-rise" style={delay(6)}>
-            <PaymentMethods onDark className="mt-4" />
+            <PaymentMethods className="mt-4" />
           </div>
         </div>
         {/* LCP element: preloaded, and visible from the first paint.

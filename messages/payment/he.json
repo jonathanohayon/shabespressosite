@@ -11,6 +11,9 @@
     "retry": "ניסיון נוסף",
     "instalments": "או {count} תשלומים של {amount}",
     "card": "כרטיס אשראי",
+    "soon": "בקרוב",
+    "appleOnly": "במכשירי Apple",
+    "pressBelow": "בעמוד שלמטה, לחצו על הכפתור {name}.",
     "charged": {
       "ILS": "החיוב בשקלים",
       "USD": "החיוב בדולרים",

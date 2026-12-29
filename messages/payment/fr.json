@@ -11,6 +11,9 @@
     "retry": "Réessayer",
     "instalments": "ou {count} paiements de {amount}",
     "card": "Carte bancaire",
+    "soon": "Bientôt",
+    "appleOnly": "Sur appareils Apple",
+    "pressBelow": "Dans la page ci-dessous, appuyez sur le bouton {name}.",
     "charged": {
       "ILS": "Débité en shekels israéliens",
       "USD": "Débité en dollars américains",

@@ -11,6 +11,9 @@
     "retry": "Try again",
     "instalments": "or {count} payments of {amount}",
     "card": "Credit card",
+    "soon": "Coming soon",
+    "appleOnly": "On Apple devices",
+    "pressBelow": "In the page below, press the {name} button.",
     "charged": {
       "ILS": "Charged in Israeli shekels",
       "USD": "Charged in US dollars",
