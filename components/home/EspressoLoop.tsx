@@ -41,7 +41,6 @@ export default function EspressoLoop() {
     <div data-reveal="" className="relative mt-10 overflow-hidden rounded-xl bg-sand md:mt-14">
       <video
         ref={ref}
-        src="/espresso-loop.mp4"
         poster="/espresso-loop.jpg"
         aria-label={t("video")}
         muted
@@ -51,7 +50,10 @@ export default function EspressoLoop() {
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         className="aspect-video w-full object-cover md:aspect-[2/1]"
-      />
+      >
+        <source src="/espresso-loop-small.mp4" type="video/mp4" media="(max-width: 767px)" />
+        <source src="/espresso-loop.mp4" type="video/mp4" />
+      </video>
       <button
         type="button"
         onClick={toggle}
