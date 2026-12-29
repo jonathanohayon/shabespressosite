@@ -97,13 +97,13 @@ export default async function Hero() {
           </div>
         </div>
         {/* LCP element: preloaded, and visible from the first paint.
-            Edge to edge on phones; never wider than the 1024 px source. */}
+            Edge to edge on phones. The Soprano in front, the Tenor and the Baryton behind it. */}
         <div className="hero-drift -mx-5 md:mx-0">
           <Image
-            src="/hero-soprano.jpg"
+            src="/hero-range.jpg"
             alt={t("imageAlt")}
-            width={1024}
-            height={1024}
+            width={1536}
+            height={1536}
             preload
             fetchPriority="high"
             sizes="(min-width: 1152px) 560px, (min-width: 768px) 52vw, 100vw"
