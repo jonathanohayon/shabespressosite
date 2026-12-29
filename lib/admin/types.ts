@@ -16,6 +16,7 @@
  *   POST /api/admin/coupons/{id}/active   {active: boolean} → {ok: true, value: Coupon} (404)
  *   DELETE /api/admin/coupons/{id}        → 204 (404)
  *   POST /api/admin/orders/{id}/retry     RetryRequest → RetryResult (404, 409 when refused)
+ *   GET  /api/admin/orders/{id}/invoice   → 302 to the document (404)
  *   POST /api/admin/orders/{id}/cancel    {cancelled: boolean} → CancelResult (404, 409 when refused)
  *   POST /api/admin/orders/{id}/payment   RecordPaymentRequest → RecordPaymentResult (400, 404, 409)
  *   POST /api/admin/orders/{id}/refund    {amount: `foreign.total`, or `total`} → RefundResult (404, 409 when refused)
@@ -211,6 +212,11 @@ export type OrderDetail = OrderSummary & {
   typedTransactionId: string | null;
   /** Hyp's number of the refund, when it made a second transaction. */
   refundTransactionId: string | null;
+  /**
+   * Who issues the tax invoice of this order. `canOpen`: `GET /api/admin/orders/{id}/invoice`
+   * leads to it. Null while the order is not paid, and for a free one.
+   */
+  invoiceDocument: { by: "hyp" | "yeshinvoice"; number: string | null; canOpen: boolean } | null;
 };
 
 export type OrderQuery = {
@@ -398,6 +404,8 @@ export interface AdminService {
   deleteCoupon(id: string): Promise<boolean>;
   listOrders(query?: OrderQuery): Promise<OrderPage>;
   getOrder(id: string): Promise<OrderDetail | null>;
+  /** Where the owner's browser downloads the tax invoice; null = no address known. */
+  invoiceLink(orderId: string): Promise<string | null>;
   /** A cancelled order is `not_retryable`, and so is one with a refund, even an unknown one. */
   retry(orderId: string, request: RetryRequest): Promise<RetryResult>;
   setCancelled(orderId: string, cancelled: boolean): Promise<CancelResult>;

@@ -37,7 +37,7 @@ export async function recordPayment(
     return { ok: true, invoice, email, paidTwice: true };
   }
   if (!sendDocuments || !customer) return { ok: true, invoice: "skipped", email: "skipped" };
-  return { ok: true, ...(await fulfil({ ...order, customer, paidWith: "hyp" })) };
+  return { ok: true, ...(await fulfil({ ...order, customer, paidWith: "hyp", transactionId })) };
 }
 
 const reasonOf = (code: string): RefundRefusal =>

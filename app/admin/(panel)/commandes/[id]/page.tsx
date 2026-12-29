@@ -5,7 +5,7 @@ import AuditList from "@/components/admin/AuditList";
 import { gives } from "@/components/admin/coupons/coupon";
 import CancelOrder from "@/components/admin/CancelOrder";
 import { formatAmount, formatInstant, formatMoney } from "@/components/admin/format";
-import { countryName, LOCALE_NAMES, METHOD_NAMES } from "@/components/admin/labels";
+import { countryName, LOCALE_NAMES, METHOD_NAMES, ORDER_STATUS, PAID_WITH } from "@/components/admin/labels";
 import { CancelledBadge, DeliveryBadge, OrderBadge, RefundBadge } from "@/components/admin/order-badges";
 import PaidTwice, { PaidTwiceSettled } from "@/components/admin/PaidTwice";
 import RecordPayment from "@/components/admin/RecordPayment";
@@ -32,7 +32,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   /** What the buyer paid, in another currency or in shekels. The shekel value stays in `order`. */
   const { foreign } = order;
   const paid = foreign ?? order;
-  const { coupon } = order;
+  const { coupon, invoiceDocument: document } = order;
   /** In the same money as the lines around it. */
   const discount = foreign ? (foreign.discount ?? 0) : (coupon?.discount ?? 0);
   const currency = foreign?.currency ?? "ILS";
@@ -69,43 +69,83 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         ))}
 
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <section aria-labelledby="items" className="panel p-4 sm:p-6">
-          <h2 id="items" className="font-semibold">Contenu</h2>
-          <ul className="mt-3 divide-y divide-line">
-            {order.items.map((item) => (
-              <li key={item.productId} className="flex justify-between gap-4 py-3">
-                <span>
-                  {item.name}
-                  <span className="block text-sm text-muted">{item.quantity} × {format(unitPrice(item))}</span>
-                </span>
-                <span className="tabular-nums">{format(unitPrice(item) * item.quantity)}</span>
-              </li>
-            ))}
-          </ul>
-          <dl className="space-y-2 border-t border-line pt-3">
-            <Line label="Sous-total">{format(paid.subtotal)}</Line>
-            {discount > 0 && coupon && <Line label={`Coupon ${coupon.code} (${gives(coupon)})`}>−{format(discount)}</Line>}
-            <Line label="Livraison">
-              {coupon?.type === "free_shipping" ? `Offerte par le coupon ${coupon.code}` : format(paid.shippingCost)}
-            </Line>
-            <div className="flex justify-between gap-4 font-semibold">
-              <dt>Total</dt>
-              <dd className="tabular-nums">{format(paid.total)}</dd>
-            </div>
-          </dl>
-          {coupon && coupon.shippingWaived > 0 && (
-            <p className="mt-3 text-sm text-muted">Sans ce coupon, la livraison aurait coûté {formatMoney(coupon.shippingWaived)}.</p>
-          )}
-          {order.paidWith === "free" && (
-            <p className="mt-3 text-sm text-muted">Commande gratuite grâce au coupon : aucun paiement, donc rien à rembourser et pas de facture.</p>
-          )}
-          {foreign && (
-            <p className="mt-3 text-sm text-muted">
-              Valeur en shekels : {formatMoney(order.total)}. Taux de la Banque d’Israël :{" "}
-              {foreign.rate.toLocaleString("fr-FR", { maximumFractionDigits: 4 })} ₪ pour {formatAmount(1, foreign.currency)}, le {formatInstant(foreign.rateDate)}.
-            </p>
-          )}
-        </section>
+        <div className="space-y-4">
+          <section aria-labelledby="items" className="panel p-4 sm:p-6">
+            <h2 id="items" className="font-semibold">Contenu</h2>
+            <ul className="mt-3 divide-y divide-line">
+              {order.items.map((item) => (
+                <li key={item.productId} className="flex justify-between gap-4 py-3">
+                  <span>
+                    {item.name}
+                    <span className="block text-sm text-muted">{item.quantity} × {format(unitPrice(item))}</span>
+                  </span>
+                  <span className="tabular-nums">{format(unitPrice(item) * item.quantity)}</span>
+                </li>
+              ))}
+            </ul>
+            <dl className="space-y-2 border-t border-line pt-3">
+              <Line label="Sous-total">{format(paid.subtotal)}</Line>
+              {discount > 0 && coupon && <Line label={`Coupon ${coupon.code} (${gives(coupon)})`}>−{format(discount)}</Line>}
+              <Line label={order.method === "pickup" ? "Retrait" : "Prix de l’envoi"}>
+                {order.method === "pickup" ? "Gratuit" : coupon?.type === "free_shipping" ? `Offerte par le coupon ${coupon.code}` : format(paid.shippingCost)}
+              </Line>
+              <div className="flex justify-between gap-4 font-semibold">
+                <dt>Total</dt>
+                <dd className="tabular-nums">{format(paid.total)}</dd>
+              </div>
+            </dl>
+            {coupon && coupon.shippingWaived > 0 && (
+              <p className="mt-3 text-sm text-muted">Sans ce coupon, la livraison aurait coûté {formatMoney(coupon.shippingWaived)}.</p>
+            )}
+            {order.paidWith === "free" && (
+              <p className="mt-3 text-sm text-muted">Commande gratuite grâce au coupon : aucun paiement, donc rien à rembourser et pas de facture.</p>
+            )}
+            {foreign && (
+              <p className="mt-3 text-sm text-muted">
+                Valeur en shekels : {formatMoney(order.total)}. Taux de la Banque d’Israël :{" "}
+                {foreign.rate.toLocaleString("fr-FR", { maximumFractionDigits: 4 })} ₪ pour {formatAmount(1, foreign.currency)}, le {formatInstant(foreign.rateDate)}.
+              </p>
+            )}
+          </section>
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            <section aria-labelledby="customer" className="panel p-4 sm:p-6">
+              <h2 id="customer" className="font-semibold">Client</h2>
+              {customer ? (
+                <dl className="mt-3 space-y-3 break-words">
+                  <Detail label="Nom">{customer.firstName} {customer.lastName}</Detail>
+                  <Detail label="E-mail">
+                    <a href={`mailto:${customer.email}`} className="underline underline-offset-4">{customer.email}</a>
+                  </Detail>
+                  <Detail label="Téléphone">
+                    <a href={`tel:${customer.phone.replace(/[^+\d]/g, "")}`} className="underline underline-offset-4">{customer.phone}</a>
+                  </Detail>
+                  <Detail label="Adresse">
+                    {customer.address}
+                    <br />
+                    {customer.zip} {customer.city}, {countryName(customer.country)}
+                  </Detail>
+                </dl>
+              ) : (
+                <p className="mt-3 text-muted">Coordonnées supprimées : commande non payée depuis plus de 30 jours.</p>
+              )}
+              <dl className="mt-3 space-y-3">
+                <Detail label="Livraison">
+                  {METHOD_NAMES[order.method]}{city && ` : ${city}`}
+                </Detail>
+                <Detail label="Langue">{LOCALE_NAMES[order.locale]}</Detail>
+              </dl>
+            </section>
+            <section aria-labelledby="payment" className="panel p-4 sm:p-6">
+              <h2 id="payment" className="font-semibold">Paiement</h2>
+              <dl className="mt-3 space-y-3 break-words">
+                <Detail label="État">{ORDER_STATUS[order.status]}{order.paidAt && `, le ${formatInstant(order.paidAt)}`}</Detail>
+                {order.paidWith && <Detail label="Moyen">{PAID_WITH[order.paidWith]}</Detail>}
+                <Detail label="Montant">{format(paid.total)}</Detail>
+                {order.transactionId && <Detail label="Numéro de transaction">{order.transactionId}</Detail>}
+              </dl>
+            </section>
+          </div>
+        </div>
 
         <div className="space-y-4">
           <section aria-labelledby="sent" className="panel p-4 sm:p-6">
@@ -114,32 +154,27 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               {(["invoice", "email"] as const).map((what) => (
                 <div key={what}>
                   <p className="mb-2 flex justify-between gap-4">
-                    <span>{what === "invoice" ? "Facture" : "E-mail de confirmation"}</span>
+                    <span>
+                      {what === "invoice" ? "Facture (kabbalat mas)" : "E-mail de confirmation"}
+                      {what === "invoice" && document && (
+                        <span className="block text-sm text-muted">
+                          {document.by === "hyp" ? "Par Hyp" : "Par Yeshinvoice"}{document.number && `, n° ${document.number}`}
+                        </span>
+                      )}
+                    </span>
                     <DeliveryBadge what={what} status={order[what]} />
                   </p>
-                  {!order.cancelledAt && order.refund === "none" && <RetryButton orderId={order.id} what={what} status={order[what]} />}
+                  {what === "invoice" && document?.canOpen && (
+                    <a href={`/api/admin/orders/${encodeURIComponent(order.id)}/invoice`} target="_blank" rel="noopener noreferrer" className="btn btn-quiet mb-2">
+                      Ouvrir la facture
+                    </a>
+                  )}
+                  {!order.cancelledAt && order.refund === "none" && (
+                    <RetryButton orderId={order.id} what={what} status={order[what]} byHyp={what === "invoice" && document?.by === "hyp"} />
+                  )}
                 </div>
               ))}
             </div>
-          </section>
-          <section aria-labelledby="customer" className="panel p-4 sm:p-6">
-            <h2 id="customer" className="font-semibold">Client</h2>
-            {customer ? (
-              <address className="mt-3 break-words not-italic">
-                {customer.firstName} {customer.lastName}
-                <br />
-                <a href={`mailto:${customer.email}`} className="underline underline-offset-4">{customer.email}</a>
-                <br />
-                <a href={`tel:${customer.phone.replace(/[^+\d]/g, "")}`} className="underline underline-offset-4">{customer.phone}</a>
-                <br />
-                {customer.address}, {customer.zip} {customer.city}, {countryName(customer.country)}
-              </address>
-            ) : (
-              <p className="mt-3 text-muted">Coordonnées supprimées : commande non payée depuis plus de 30 jours.</p>
-            )}
-            <p className="mt-3 text-sm text-muted">
-              {METHOD_NAMES[order.method]}{city && ` : ${city}`} · Langue : {LOCALE_NAMES[order.locale]}
-            </p>
           </section>
           {order.status === "paid" && order.paidWith !== "free" && (!unsettled || order.refund !== "none") && (
             <RefundOrder
@@ -156,6 +191,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 refundedAt: order.refundedAt,
                 refundHow: order.refundHow,
                 refundTransactionId: order.refundTransactionId,
+                invoiceByHyp: document?.by === "hyp",
               }}
             />
           )}
@@ -185,6 +221,15 @@ function Line({ label, children }: { label: string; children: React.ReactNode })
     <div className="flex justify-between gap-4 text-muted">
       <dt className="min-w-0 break-words">{label}</dt>
       <dd className="shrink-0 tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
+function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd>{children}</dd>
     </div>
   );
 }

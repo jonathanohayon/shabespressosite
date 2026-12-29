@@ -4,8 +4,8 @@ import "server-only";
 import { FREE_ORDERS_GET_INVOICE } from "@/config/payment";
 import { getOrderCopyEmail, getPickupPoint } from "@/lib/catalog";
 import { sendOrderEmail } from "@/lib/email";
+import { issueInvoice, type InvoiceDocument } from "@/lib/invoice";
 import type { Order } from "@/lib/payment/order";
-import { sendInvoice } from "@/lib/yeshinvoice";
 import { saveOutcome } from "./store";
 import type { SendOutcome } from "./types";
 
@@ -39,13 +39,15 @@ async function confirmToCustomer(order: Order) {
 
 /** Call it only after claiming the order, or its retry, in the store. */
 export async function send(order: Order, what: "invoice" | "email"): Promise<SendOutcome> {
-  const outcome = await attempt(what, order.id, async () =>
-    what === "invoice"
-      ? sendInvoice(order)
-      : confirmToCustomer(order),
-  );
+  let document: InvoiceDocument | null = null;
+  const outcome = await attempt(what, order.id, async () => {
+    if (what === "email") return confirmToCustomer(order);
+    const issued = await issueInvoice(order);
+    document = issued.document;
+    return issued.outcome;
+  });
   try {
-    await saveOutcome(order.id, what, outcome);
+    await saveOutcome(order.id, what, outcome, document);
   } catch {
     // It stays pending in the table, which reads as unknown after 5 minutes.
     console.error(`[order] ${what} ${outcome}, not saved`, { orderId: order.id });

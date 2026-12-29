@@ -1,6 +1,8 @@
 /** The admin's real data. */
 import "server-only";
 
+import { hypInvoiceLink } from "@/lib/hyp";
+import { issuerOf } from "@/lib/invoice";
 import { recordPayment, refund, resolveRefund } from "@/lib/orders/by-hand";
 import { send } from "@/lib/orders/fulfil";
 import { countAttempts, paidOrders } from "@/lib/orders/stats";
@@ -39,6 +41,16 @@ const toSummary = (order: Found): OrderSummary => ({
   refundHow: order.refundHow,
 });
 
+function invoiceDocument(order: Found): OrderDetail["invoiceDocument"] {
+  if (order.status !== "paid" || order.paidWith === "free") return null;
+  const by = issuerOf(order);
+  return {
+    by,
+    number: by === "hyp" ? null : order.invoiceNumber,
+    canOpen: by === "hyp" ? order.invoice === "sent" : order.invoiceUrl !== null,
+  };
+}
+
 const toDetail = (order: Found): OrderDetail => ({
   ...toSummary(order),
   items: order.items.map(({ product, quantity }) => ({
@@ -73,6 +85,7 @@ const toDetail = (order: Found): OrderDetail => ({
   },
   typedTransactionId: order.typedTransactionId,
   refundTransactionId: order.refundTransactionId,
+  invoiceDocument: invoiceDocument(order),
 });
 
 export const adminService: AdminService = {
@@ -87,6 +100,12 @@ export const adminService: AdminService = {
   async getOrder(id) {
     const order = await findOrder(id);
     return order && toDetail(order);
+  },
+  async invoiceLink(orderId) {
+    const order = await findOrder(orderId);
+    if (!order || !invoiceDocument(order)?.canOpen) return null;
+    if (issuerOf(order) === "yeshinvoice") return order.invoiceUrl;
+    return order.transactionId ? hypInvoiceLink(order.transactionId) : null;
   },
   async retry(orderId, { what, confirmedNotSent }) {
     const claim = await claimRetry(orderId, what, confirmedNotSent === true);

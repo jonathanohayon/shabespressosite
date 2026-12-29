@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createPaymentUrl } from "@/lib/hyp";
+import { hypIssuesInvoices } from "@/lib/invoice";
 import { createOrder, newOrderId, paidOrderOf } from "@/lib/orders/store";
 import { readCheckout, refuse } from "@/lib/payment/checkout";
 import type { CreatePaymentReply } from "@/lib/payment/checkout-contract";
@@ -7,7 +8,7 @@ import type { CreatePaymentReply } from "@/lib/payment/checkout-contract";
 export async function POST(req: Request) {
   const checkout = await readCheckout(req);
   if ("refusal" in checkout) return checkout.refusal;
-  const order = { ...checkout.draft, id: newOrderId() };
+  const order = { ...checkout.draft, id: newOrderId(), invoiceBy: hypIssuesInvoices() ? ("hyp" as const) : null };
 
   let url: string;
   try {

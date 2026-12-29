@@ -87,6 +87,7 @@ function sampleOrders(now: Date): OrderDetail[] {
         : null,
       typedTransactionId: i === 22 || i === 37 ? `4000009${i}` : i === 26 ? "400000026" : null,
       refundTransactionId: null,
+      invoiceDocument: !paid || free ? null : BY_PAYPAL.has(i) ? { by: "yeshinvoice", number: `6${String(i).padStart(4, "0")}`, canOpen: true } : { by: "hyp", number: null, canOpen: i !== 1 && i !== 2 && i !== 17 },
       customerName: i === 9 ? null : `Test Buyer ${i + 1}`,
       total,
       foreign: IN_DOLLARS.has(i) || IN_EUROS.has(i)
@@ -246,6 +247,9 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
     async getOrder(id) {
       const order = orders.find((o) => o.id === id);
       return order ? structuredClone(order) : null;
+    },
+    async invoiceLink() {
+      return null;
     },
     async retry(orderId, { what, confirmedNotSent }) {
       const order = orders.find((o) => o.id === orderId);

@@ -24,7 +24,8 @@ import { query, transaction } from "@/lib/db";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
 import type { Consent } from "@/lib/payment/consent";
 import type { ForeignAmounts } from "@/lib/exchange-rate";
-import { foreignOf, toAgorot, type Order, type OrderDraft } from "@/lib/payment/order";
+import type { InvoiceDocument } from "@/lib/invoice";
+import { foreignOf, toAgorot, type InvoiceIssuer, type Order, type OrderDraft } from "@/lib/payment/order";
 import type { SendOutcome } from "./types";
 
 const ID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // 32 symbols, no I L O U
@@ -43,6 +44,9 @@ export type StoredOrder = Omit<Order, "customer"> & {
   paidAt: Date | null;
   cancelledAt: Date | null;
   invoice: DeliveryStatus;
+  /** Yeshinvoice's number and address of the document, when it gave them. */
+  invoiceNumber: string | null;
+  invoiceUrl: string | null;
   email: DeliveryStatus;
   /** Hyp's or PayPal's number of the payment. */
   transactionId: string | null;
@@ -74,6 +78,9 @@ export type OrderRow = {
   paid_at: Date | null;
   cancelled_at: Date | null;
   invoice: DeliveryStatus;
+  invoice_by: InvoiceIssuer | null;
+  invoice_number: string | null;
+  invoice_url: string | null;
   email: DeliveryStatus;
   hyp_id: string | null;
   paid_with: PaidWith | "free" | null;
@@ -99,7 +106,7 @@ const current = (what: "invoice" | "email" | "refund") =>
 export const ORDER_COLUMNS = `id, status, locale, method, pickup_city, country, items, subtotal_agorot,
   shipping_agorot, total_agorot, foreign_amounts, coupon_id, coupon, customer, created_at, paid_at, cancelled_at,
   ${current("invoice")} AS invoice, ${current("email")} AS email,
-  hyp_id, paid_with, paypal_capture_id, second_with, second_id, second_outcome, typed_id, ${current("refund")} AS refund, refund_at, refund_how, refund_hyp_id`;
+  invoice_by, invoice_number, invoice_url, hyp_id, paid_with, paypal_capture_id, second_with, second_id, second_outcome, typed_id, ${current("refund")} AS refund, refund_at, refund_how, refund_hyp_id`;
 
 export function toOrder(row: OrderRow): StoredOrder & { country: string } {
   const cost = row.shipping_agorot / 100;
@@ -123,6 +130,9 @@ export function toOrder(row: OrderRow): StoredOrder & { country: string } {
     paidAt: row.paid_at,
     cancelledAt: row.cancelled_at,
     invoice: row.invoice,
+    invoiceBy: row.invoice_by,
+    invoiceNumber: row.invoice_number,
+    invoiceUrl: row.invoice_url,
     email: row.email,
     paidWith: row.status === "paid" ? (row.paid_with ?? "hyp") : null,
     transactionId: row.paid_with === "paypal" ? row.paypal_capture_id : row.hyp_id,
@@ -151,8 +161,8 @@ export async function createOrder(
   const { shipping } = order;
   const sql = `INSERT INTO orders (id, attempt_id, locale, method, pickup_city, country, items,
                          subtotal_agorot, shipping_agorot, total_agorot, customer,
-                         marketing_accepted, marketing_version, discount_agorot, coupon_id, coupon)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`;
+                         marketing_accepted, marketing_version, discount_agorot, coupon_id, coupon, invoice_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`;
   const values = [
     order.id,
     attemptId ?? order.id,
@@ -169,6 +179,7 @@ export async function createOrder(
     consent.version,
     toAgorot(order.coupon?.discount ?? 0),
     ...couponValues(order),
+    order.invoiceBy ?? null,
   ];
   await (client ? client.query(sql, values) : query(sql, values));
 }
@@ -452,8 +463,11 @@ export async function saveOutcome(
   id: string,
   what: "invoice" | "email",
   outcome: SendOutcome,
+  document: InvoiceDocument | null = null,
 ): Promise<void> {
   await query(`UPDATE orders SET ${what} = $2, ${what}_at = now() WHERE id = $1`, [id, outcome]);
+  if (!document?.number && !document?.url) return;
+  await query("UPDATE orders SET invoice_number = $2, invoice_url = $3 WHERE id = $1", [id, document.number, document.url]);
 }
 
 /** Reserves one retry; of two requests at once, the second is refused. */

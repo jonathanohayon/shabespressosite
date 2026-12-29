@@ -16,48 +16,11 @@ import {
   YESHINVOICE_DOCUMENT_URL,
 } from "@/config/payment";
 import type { ForeignAmounts } from "@/lib/exchange-rate";
+import { machineLines, SHIPPING_LABEL } from "@/lib/invoice-lines";
 import type { SendOutcome } from "@/lib/orders/types";
-import { foreignOf, toAgorot, type Order } from "@/lib/payment/order";
+import { foreignOf, type Order } from "@/lib/payment/order";
 
 const TIMEOUT_MS = 20_000;
-
-const SHIPPING_LABEL: Record<"fr" | "en" | "he", string> = {
-  fr: "Livraison",
-  en: "Shipping",
-  he: "משלוח",
-};
-
-const COUPON_LABEL: Record<"fr" | "en" | "he", string> = {
-  fr: "code promo",
-  en: "coupon",
-  he: "קופון",
-};
-
-type InvoiceLine = { name: string; sku: string; quantity: number; price: number };
-
-/**
- * The machines at the price paid: the coupon is taken off each line, not written as a line
- * of its own. A discount that does not divide by the quantity makes two lines, one
- * hundredth apart, so that quantity × price adds up to exactly what was charged.
- */
-function machineLines(order: Order, foreign: ForeignAmounts | null): InvoiceLine[] {
-  const { coupon, locale } = order;
-  const shares = (foreign ? foreign.shares : coupon?.shares) ?? {};
-  return order.items.flatMap(({ product, quantity }) => {
-    const { id: sku } = product;
-    const price = foreign ? foreign.unitPrices[sku] : product.price;
-    const share = shares[sku] ?? 0;
-    if (!coupon || !share) return [{ name: product.name, sku, quantity, price }];
-    const name = `${product.name} (${COUPON_LABEL[locale]} ${coupon.code})`;
-    const paid = toAgorot(price) * quantity - share;
-    const unit = Math.floor(paid / quantity);
-    const dearer = paid - unit * quantity;
-    return [
-      { name, sku, quantity: quantity - dearer, price: unit / 100 },
-      ...(dearer ? [{ name, sku, quantity: dearer, price: (unit + 1) / 100 }] : []),
-    ];
-  });
-}
 
 type YeshinvoiceProduct = {
   description: string;
@@ -157,12 +120,26 @@ function foreignDocument(order: Order, foreign: ForeignAmounts, now: Date) {
   };
 }
 
+/** Where the issued document is. Called only with one that exists. */
+type OnDocument = (document: { number: string | null; url: string | null }) => void;
+
+/** The admin sends the owner there, so only an address of Yeshinvoice is kept. */
+function documentUrl(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 500) return null;
+  try {
+    const { protocol, hostname, href } = new URL(value);
+    return protocol === "https:" && /^(.+\.)?(yeshinvoice\.co\.il|yeshbe\.co)$/.test(hostname) ? href : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * "failed" only when Yeshinvoice says no, so that no document exists. A throw, a
  * timeout or an unreadable reply is "unknown": a second try could then issue a
  * second tax invoice.
  */
-export async function sendInvoice(order: Order): Promise<SendOutcome> {
+export async function sendInvoice(order: Order, onDocument?: OnDocument): Promise<SendOutcome> {
   const SecretKey = process.env.YESHINVOICE_SECRET_KEY;
   const UserKey = process.env.YESHINVOICE_USER_KEY;
   if (!SecretKey || !UserKey) {
@@ -174,7 +151,7 @@ export async function sendInvoice(order: Order): Promise<SendOutcome> {
   if (foreign) {
     return post(YESHINVOICE_DOCUMENT_URL, foreignDocument(order, foreign, new Date()), {
       Authorization: JSON.stringify({ secret: SecretKey, userkey: UserKey }),
-    });
+    }, onDocument);
   }
   return post(YESHINVOICE_BASE_URL, {
     SecretKey,
@@ -190,17 +167,28 @@ export async function sendInvoice(order: Order): Promise<SendOutcome> {
     Products: buildProducts(order),
     Coupons: [],
     Businesses: [],
-  });
+  }, {}, onDocument);
 }
 
-async function post(url: string, body: object, headers: Record<string, string> = {}): Promise<SendOutcome> {
+async function post(url: string, body: object, headers: Record<string, string>, onDocument?: OnDocument): Promise<SendOutcome> {
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  const reply = (await res.json()) as { Success?: unknown } | null;
-  if (reply?.Success === true) return "sent";
+  const reply = (await res.json()) as { Success?: unknown; ReturnValue?: unknown } | null;
+  if (reply?.Success === true) {
+    const { ReturnValue: made } = reply;
+    // Documented for createDocument only: another reply still means that it was sent.
+    if (typeof made === "object" && made !== null) {
+      const { docNumber, url, pdfurl } = made as Record<string, unknown>;
+      onDocument?.({
+        number: /^\d{1,20}$/.test(String(docNumber)) ? String(docNumber) : null,
+        url: documentUrl(url) ?? documentUrl(pdfurl),
+      });
+    }
+    return "sent";
+  }
   return reply?.Success === false ? "failed" : "unknown";
 }

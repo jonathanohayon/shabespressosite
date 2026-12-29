@@ -20,6 +20,7 @@ export const deliveryLabel = (what: "invoice" | "email", status: DeliveryStatus)
 
 export const needsAttention = (status: DeliveryStatus) => status === "failed" || status === "unknown";
 
+export const PAID_WITH = { hyp: "Carte, par Hyp", paypal: "PayPal", free: "Rien à payer (coupon)" };
 export const LOCALE_NAMES: Record<string, string> = { fr: "Français", en: "Anglais", he: "Hébreu" };
 export const METHOD_NAMES: Record<string, string> = { home: "Livraison à domicile", pickup: "Retrait en ville" };
 

@@ -13,7 +13,7 @@ type Props = {
   order: Pick<
     OrderDetail,
     "id" | "createdAt" | "total" | "foreign" | "customerName" | "transactionId" | "invoice" | "refund" | "refundedAt" | "refundHow" | "refundTransactionId"
-  > & { paidWith: PaidWith | null };
+  > & { paidWith: PaidWith | null; invoiceByHyp: boolean };
 };
 
 /** Sends the money back through Hyp or PayPal, whichever took it. "Annulée" is something else: a mark that moves no money. */
@@ -125,7 +125,13 @@ export default function RefundOrder({ order }: Props) {
             <strong>{amount}</strong> {paidWith === "paypal" ? "repartent vers le client, avec PayPal." : "repartent sur la carte du client, par Hyp."} <strong>Vous ne pourrez pas revenir en arrière.</strong>
           </p>
           {busy && <p role="status">{place} peut mettre jusqu’à 30 secondes à répondre. Ne fermez pas cette page.</p>}
-          {hasInvoice && <p>La facture n’est pas annulée automatiquement : faites-le dans Yeshinvoice.</p>}
+          {hasInvoice && (
+            <p>
+              {order.invoiceByHyp
+                ? "Hyp annonce créer lui-même la facture d’annulation. Vérifiez dans Hyp qu’elle existe bien."
+                : "La facture n’est pas annulée automatiquement : faites-le dans Yeshinvoice."}
+            </p>
+          )}
         </ConfirmDialog>
       )}
     </section>

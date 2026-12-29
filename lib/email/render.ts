@@ -2,13 +2,16 @@
  * Branded order-confirmation email renderer, used by the sender in `lib/email`.
  */
 
+import { ASSET_BASE_URL } from "@/config/brand";
 import { isRtl, pickLocale, type Locale } from "@/config/locales";
 import { formatPrice } from "@/lib/format-price";
 import type { PickupPoint } from "@/lib/catalog/types";
 import type { OrderCoupon } from "@/lib/coupons/types";
 import type { ForeignAmounts } from "@/lib/exchange-rate";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
-import { escape, layout } from "./layout";
+import { hasDetails } from "@/lib/pickup";
+import { PHONE, WHATSAPP_URL } from "@/components/info/contact";
+import { escape, layout, SERIF } from "./layout";
 import { EMAIL_STRINGS, type EmailStrings } from "./strings";
 
 export type RenderInput = {
@@ -21,6 +24,8 @@ export type RenderInput = {
   shipping?: ShippingChoice;
   locale: string;
   orderId: string;
+  /** A free order gets no invoice, so none is announced. */
+  paidWith?: "hyp" | "paypal" | "free" | null;
   /** For a pickup order; null = only the city is known. */
   pickupPoint?: PickupPoint | null;
 };
@@ -38,10 +43,25 @@ const typed = (text: string): string =>
     .replace(/\d[\d:.]*\s?[–-]\s?[\d:.]*\d/g, (range) => `<span dir="ltr">${range}</span>`)
     .replace(/\r?\n/g, "<br>");
 
+/** Small copies of the machines' photos, in `public/email`. A machine without one is shown without. */
+const PHOTOS: Record<string, string> = {
+  "soprano-shabespresso": "soprano",
+  "tenor-shabespresso": "tenor",
+  "platinium-shabespresso": "baryton",
+};
+
+const label = (text: string, color = "#9a7255") =>
+  `<p style="margin:0 0 12px;font-size:12px;letter-spacing:0.18em;text-transform:uppercase;color:${color};">${escape(text)}</p>`;
+
+const button = (href: string, text: string, main: boolean) =>
+  `<a class="btn" href="${escape(href)}" style="display:inline-block;margin:10px 4px 0;padding:13px 24px;border-radius:999px;border:1px solid #c4521a;background:${main ? "#c4521a" : "#ffffff"};color:${main ? "#ffffff" : "#a8430f"};font-size:15px;font-weight:700;text-decoration:none;text-align:center;">${escape(text)}</a>`;
+
+const callable = (phone: string) => `tel:${phone.replace(/[^+\d]/g, "")}`;
+
 /** Only the lines the shop filled in. */
 function pickupDetails(t: EmailStrings, locale: Locale, point: PickupPoint, align: string): string {
   // Digits and "+" keep their order inside a Hebrew line.
-  const phone = point.phone && `<a dir="ltr" href="tel:${point.phone.replace(/[^+\d]/g, "")}" style="color:#c4521a;">${escape(point.phone)}</a>`;
+  const phone = point.phone && `<a dir="ltr" href="${callable(point.phone)}" style="color:#a8430f;font-weight:700;white-space:nowrap;">${escape(point.phone)}</a>`;
   const rows: [string, string][] = [
     [t.pickupAddress, typed(point.address[locale])],
     [t.pickupHours, typed(point.hours[locale])],
@@ -50,140 +70,137 @@ function pickupDetails(t: EmailStrings, locale: Locale, point: PickupPoint, alig
   return rows
     .filter(([, value]) => value)
     .map(
-      ([label, value]) =>
-        `<p align="${align}" style="margin:12px 0 0;font-size:14px;line-height:1.6;color:#1c0f08;"><span style="color:#7a5c45;">${escape(label)}</span><br>${value}</p>`,
+      ([name, value]) =>
+        `<p align="${align}" style="margin:14px 0 0;font-size:16px;line-height:1.55;color:#1c0f08;"><span style="font-size:13px;color:#7a5c45;">${escape(name)}</span><br>${value}</p>`,
     )
     .join("");
 }
 
-function shippingLineLabel(t: EmailStrings, city: string, shipping?: ShippingChoice): string {
-  if (!shipping) return "";
-  return shipping.method === "pickup"
-    ? t.shippingPickup.replace("{city}", city)
-    : t.shippingHome;
+function pickupBlock(t: EmailStrings, locale: Locale, point: PickupPoint | null, city: string, align: string): string {
+  const address = point?.address[locale].trim();
+  const buttons = [
+    address && button(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address.replace(/\s+/g, " "))}`, t.directions, true),
+    point?.phone && button(callable(point.phone), t.call, false),
+  ].filter(Boolean).join("");
+  const note = point?.instructions[locale].trim() || (point && hasDetails(point) ? t.pickupReady : t.pickupNote.replace("{city}", city));
+  return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="background:#fdf6ee;border-radius:18px;border:1px solid #ecd9c4;">
+          <tr><td align="${align}" style="padding:24px 24px 26px;">
+            ${label(t.pickupTitle, "#a8430f")}
+            <p style="margin:0;font-family:${SERIF};font-size:28px;font-weight:700;color:#1c0f08;line-height:1.2;">${escape(city)}</p>
+            ${point ? pickupDetails(t, locale, point, align) : ""}
+            <p style="margin:16px 0 0;font-size:15px;line-height:1.6;color:#5c4332;">${typed(note)}</p>
+            ${buttons && `<div align="center" style="margin:12px 0 0;text-align:center;">${buttons}</div>`}
+          </td></tr>
+        </table>`;
+}
+
+function deliveryBlock(t: EmailStrings, locale: Locale, c: Customer, align: string): string {
+  let country = c.country;
+  try {
+    country = new Intl.DisplayNames(locale, { type: "region" }).of(c.country) ?? c.country;
+  } catch {
+    // The code is still readable.
+  }
+  return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="background:#fdf6ee;border-radius:18px;border:1px solid #ecd9c4;">
+          <tr><td align="${align}" style="padding:24px;">
+            ${label(t.shippingTo, "#a8430f")}
+            <p style="margin:0;font-size:16px;line-height:1.65;color:#1c0f08;">
+              <strong>${escape(c.firstName)} ${escape(c.lastName)}</strong><br>
+              ${escape(c.address)}<br>
+              ${escape(c.city)}${c.zip ? ` · ${escape(c.zip)}` : ""}<br>
+              ${escape(country)}<br>
+              <span dir="ltr">${escape(c.phone)}</span>
+            </p>
+            <p style="margin:16px 0 0;font-size:15px;line-height:1.6;color:#5c4332;">${escape(c.country === "IL" ? t.deliveryIsrael : t.deliveryAbroad)}</p>
+          </td></tr>
+        </table>`;
 }
 
 export function renderOrderEmail(input: RenderInput): RenderedEmail {
   const locale = pickLocale(input.locale);
   const t = EMAIL_STRINGS[locale];
-  const dir = isRtl(locale) ? "rtl" : "ltr";
-  const align = dir === "rtl" ? "right" : "left";
-  const moneyAlign = dir === "rtl" ? "left" : "right";
+  const align = isRtl(locale) ? "right" : "left";
+  const moneyAlign = isRtl(locale) ? "left" : "right";
 
-  const { foreign } = input;
+  const { foreign, customer, coupon, pickupPoint: point = null, shipping } = input;
   const amount = (n: number) => (foreign ? formatPrice(n, foreign.currency, locale) : money(n));
   const priceOf = ({ product }: CartLine) => (foreign ? foreign.unitPrices[product.id] : product.price);
   const subtotal = input.items.reduce((s, it) => s + priceOf(it) * it.quantity, 0);
-  const shippingCost = foreign?.shippingCost ?? (input.shipping?.method === "home" ? input.shipping.cost : 0);
-  const { pickupPoint: point, coupon } = input;
+  const shippingCost = foreign?.shippingCost ?? (shipping?.method === "home" ? shipping.cost : 0);
   const discount = (foreign ? foreign.discount : coupon?.discount) ?? 0;
-  const cityId = input.shipping?.method === "pickup" ? input.shipping.pickupCity : "";
-  const city = point?.name[locale] || cityId;
-  const shippingLabel = shippingLineLabel(t, city, input.shipping);
+  const pickup = shipping?.method === "pickup" ? shipping.pickupCity : null;
+  const city = point?.name[locale] || pickup || "";
 
   const itemsRows = input.items
-    .map(
-      (line) => `
-      <tr>
-        <td align="${align}" style="padding:12px 0;border-bottom:1px solid rgba(196,82,26,0.12);font-family:Georgia,'Times New Roman',serif;color:#1c0f08;font-size:15px;">
-          ${escape(line.product.name)}
-          <span style="color:#9a7255;font-size:13px;"> · ${t.qty} ${line.quantity}</span>
-        </td>
-        <td align="${moneyAlign}" style="padding:12px 0;border-bottom:1px solid rgba(196,82,26,0.12);font-family:Georgia,'Times New Roman',serif;color:#1c0f08;font-size:15px;white-space:nowrap;">
-          ${amount(priceOf(line) * line.quantity)}
-        </td>
-      </tr>`,
-    )
+    .map((line) => {
+      const { id, name } = line.product;
+      const photo = PHOTOS[id];
+      return `
+              <tr>
+                ${photo ? `<td class="photo" width="96" style="width:96px;padding:12px 0;"><img class="photo" src="${ASSET_BASE_URL}/email/${photo}.jpg" alt="" width="96" height="96" style="display:block;width:96px;height:96px;border-radius:14px;border:0;"></td>` : ""}
+                <td${photo ? "" : ' colspan="2"'} align="${align}" style="padding:12px 16px;font-family:${SERIF};color:#1c0f08;font-size:18px;line-height:1.35;">
+                  ${escape(name)}<br>
+                  <span style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;color:#7a5c45;font-size:14px;">${escape(t.qty)} ${line.quantity}</span>
+                </td>
+                <td align="${moneyAlign}" style="padding:12px 0;font-family:${SERIF};color:#1c0f08;font-size:18px;white-space:nowrap;">${amount(priceOf(line) * line.quantity)}</td>
+              </tr>`;
+    })
     .join("");
 
-  const addr = input.customer;
-
-  const addressBlock =
-    input.shipping?.method === "pickup"
-      ? `<p style="margin:0 0 10px;font-size:12px;letter-spacing:0.25em;text-transform:uppercase;color:#9a7255;">${escape(t.pickupTitle)}</p>
-        <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="background:#fdf6ee;border-radius:14px;border:1px solid rgba(196,82,26,0.18);">
-          <tr><td align="${align}" style="padding:18px 22px;">
-            <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:700;color:#c4521a;line-height:1.2;">📍 ${escape(city)}</p>
-            ${point ? pickupDetails(t, locale, point, align) : ""}
-            <p style="margin:10px 0 0;font-size:14px;line-height:1.6;color:#7a5c45;">${typed(point?.instructions[locale] || t.pickupNote.replace("{city}", city))}</p>
-            <p style="margin:14px 0 0;font-size:14px;color:#1c0f08;">${escape(addr.firstName)} ${escape(addr.lastName)} · <span style="color:#7a5c45;">${escape(addr.phone)}</span></p>
-          </td></tr>
-        </table>`
-      : `<p style="margin:0 0 10px;font-size:12px;letter-spacing:0.25em;text-transform:uppercase;color:#9a7255;">${escape(t.shippingTo)}</p>
-        <p style="margin:0;font-size:15px;line-height:1.7;color:#1c0f08;">
-          ${escape(addr.firstName)} ${escape(addr.lastName)}<br>
-          ${escape(addr.address)}<br>
-          ${escape(addr.city)}${addr.zip ? ` · ${escape(addr.zip)}` : ""}<br>
-          ${escape(addr.country)}<br>
-          <span style="color:#7a5c45;">${escape(addr.phone)}</span>
-        </p>`;
-
-  const shippingRow = input.shipping
-    ? `<tr>
-        <td align="${align}" style="padding:8px 0 0;color:#7a5c45;font-size:14px;">${escape(t.shipping)} · ${escape(shippingLabel)}${coupon?.shippingWaived ? ` · ${escape(coupon.code)}` : ""}</td>
-        <td align="${moneyAlign}" style="padding:8px 0 0;color:#1c0f08;font-size:14px;">${shippingCost === 0 ? "—" : amount(shippingCost)}</td>
-      </tr>`
-    : "";
-
-  // The minus stays in front of the amount inside a Hebrew line.
-  const discountRow =
-    coupon && discount
-      ? `<tr>
-        <td align="${align}" style="padding:8px 0 0;color:#7a5c45;font-size:14px;">${escape(t.discount)} · ${escape(coupon.code)}</td>
-        <td align="${moneyAlign}" style="padding:8px 0 0;color:#1c0f08;font-size:14px;"><span dir="ltr">−${amount(discount)}</span></td>
-      </tr>`
-      : "";
+  const sum = (name: string, value: string) => `
+              <tr>
+                <td align="${align}" style="padding:6px 0;color:#7a5c45;font-size:15px;">${name}</td>
+                <td align="${moneyAlign}" style="padding:6px 0;color:#1c0f08;font-size:15px;white-space:nowrap;">${value}</td>
+              </tr>`;
+  const how = pickup !== null ? t.shippingPickup.replace("{city}", city) : t.shippingHome;
+  const sums = [
+    sum(escape(t.subtotal), amount(subtotal)),
+    // The minus stays in front of the amount inside a Hebrew line.
+    coupon && discount ? sum(`${escape(t.discount)} · ${escape(coupon.code)}`, `<span dir="ltr">−${amount(discount)}</span>`) : "",
+    shipping ? sum(`${escape(how)}${coupon?.shippingWaived ? ` · ${escape(coupon.code)}` : ""}`, shippingCost === 0 ? escape(t.free) : amount(shippingCost)) : "",
+  ].join("");
 
   const html = layout({
     locale,
     title: t.subject,
-    preheader: t.preheader,
+    preheader: `${t.orderId} ${input.orderId} · ${t.preheader}`,
+    hero: `<h1 style="margin:6px 0 0;font-family:${SERIF};font-weight:700;font-size:36px;line-height:1.2;color:#fdf6ee;">${escape(t.greeting)}, ${escape(customer.firstName)}.</h1>
+              <p style="margin:14px auto 0;max-width:420px;font-size:16px;line-height:1.6;color:#e6d3bf;">${escape(t.intro)}</p>
+              <table role="presentation" align="center" cellspacing="0" cellpadding="0" border="0" style="margin:26px auto 0;border:1px solid #c9a45c;border-radius:14px;">
+                <tr><td align="center" style="padding:13px 26px 14px;">
+                  <span style="font-size:12px;letter-spacing:0.18em;text-transform:uppercase;color:#e2c57f;">${escape(t.orderId)}</span><br>
+                  <strong dir="ltr" style="font-family:'Courier New',Courier,monospace;font-size:19px;line-height:1.6;letter-spacing:0.04em;color:#ffffff;">${escape(input.orderId)}</strong>
+                </td></tr>
+              </table>`,
     rows: () => `<tr>
-            <td align="${align}" style="padding:36px 40px 8px;">
-              <h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:34px;line-height:1.2;color:#1c0f08;">
-                ${escape(t.greeting)}, ${escape(addr.firstName)}.
-              </h1>
-              <p style="margin:14px 0 0;font-size:16px;line-height:1.6;color:#7a5c45;">${escape(t.intro)}</p>
-            </td>
-          </tr>
-          <tr><td style="padding:24px 40px 0;"><div style="height:1px;background:linear-gradient(to right,transparent,rgba(196,82,26,0.25),transparent);"></div></td></tr>
-          <tr>
-            <td align="${align}" style="padding:24px 40px 0;">
-              <p style="margin:0;font-size:12px;letter-spacing:0.25em;text-transform:uppercase;color:#9a7255;">${escape(t.orderId)}</p>
-              <p style="margin:6px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:18px;color:#1c0f08;">${escape(input.orderId)}</p>
+            <td class="pad" style="padding:34px 40px 0;">
+              ${pickup !== null ? pickupBlock(t, locale, point, city, align) : deliveryBlock(t, locale, customer, align)}
             </td>
           </tr>
           <tr>
-            <td align="${align}" style="padding:28px 40px 0;">
-              <p style="margin:0 0 12px;font-size:12px;letter-spacing:0.25em;text-transform:uppercase;color:#9a7255;">${escape(t.items)}</p>
-              <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
-                ${itemsRows}
+            <td class="pad" align="${align}" style="padding:36px 40px 0;">
+              ${label(t.items)}
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">${itemsRows}
+              </table>
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin-top:12px;border-top:1px solid #ecd9c4;">
+                <tr><td colspan="2" style="height:10px;font-size:0;line-height:0;">&nbsp;</td></tr>${sums}
                 <tr>
-                  <td align="${align}" style="padding:14px 0 0;color:#7a5c45;font-size:14px;">${escape(t.subtotal)}</td>
-                  <td align="${moneyAlign}" style="padding:14px 0 0;color:#1c0f08;font-size:14px;">${amount(subtotal)}</td>
-                </tr>
-                ${discountRow}
-                ${shippingRow}
-                <tr>
-                  <td align="${align}" style="padding:18px 0 0;border-top:1px solid rgba(196,82,26,0.18);font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:18px;color:#1c0f08;">${escape(t.total)}</td>
-                  <td align="${moneyAlign}" style="padding:18px 0 0;border-top:1px solid rgba(196,82,26,0.18);font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:24px;color:#c4521a;">${amount(foreign?.total ?? input.total)}</td>
+                  <td align="${align}" style="padding:14px 0 0;font-family:${SERIF};font-weight:700;font-size:20px;color:#1c0f08;">${escape(t.total)}</td>
+                  <td align="${moneyAlign}" style="padding:14px 0 0;font-family:${SERIF};font-weight:700;font-size:28px;color:#c4521a;white-space:nowrap;">${amount(foreign?.total ?? input.total)}</td>
                 </tr>
               </table>
+              ${input.paidWith === "free" ? "" : `<p style="margin:16px 0 0;font-size:14px;line-height:1.6;color:#7a5c45;">${escape(t.invoiceNote)}</p>`}
             </td>
           </tr>
           <tr>
-            <td align="${align}" style="padding:32px 40px 0;">
-              ${addressBlock}
-            </td>
-          </tr>
-          <tr>
-            <td align="center" style="padding:40px 40px 16px;">
-              <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:18px;font-style:italic;color:#1c0f08;">${escape(t.thanks)}</p>
-              <p style="margin:8px 0 0;font-size:13px;color:#7a5c45;letter-spacing:0.1em;">— ${escape(t.signature)}</p>
+            <td class="pad" align="center" style="padding:40px 40px 38px;">
+              <p style="margin:0;font-family:${SERIF};font-size:21px;font-style:italic;line-height:1.4;color:#1c0f08;">${escape(t.thanks)}</p>
+              <p style="margin:8px 0 0;font-size:14px;color:#7a5c45;">${escape(t.signature)}</p>
             </td>
           </tr>`,
-    footer: `<p style="margin:0 0 8px;font-size:13px;color:#7a5c45;">${escape(t.contact)}</p>
-              <p style="margin:0;font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:#9a7255;">${escape(t.footer)}</p>`,
+    footer: `<p style="margin:0;font-size:14px;line-height:1.6;color:#5c4332;">${escape(t.contact)}</p>
+              <p style="margin:6px 0 0;font-size:14px;line-height:1.6;"><a href="${WHATSAPP_URL}" style="color:#a8430f;font-weight:700;">WhatsApp</a> · <a dir="ltr" href="${PHONE.href}" style="color:#a8430f;font-weight:700;">${PHONE.display}</a></p>
+              <p style="margin:16px 0 0;font-size:12px;color:#7a5c45;">${escape(t.footer)}</p>`,
   });
 
   return { subject: t.subject, html };

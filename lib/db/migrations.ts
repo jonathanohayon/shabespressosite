@@ -291,4 +291,15 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
       CREATE INDEX coupon_tries_at ON coupon_tries (at);
     `,
   },
+  {
+    // `invoice_by`: 'hyp' when the card's payment page was opened with an invoice by Hyp.
+    // Null = Yeshinvoice, as before. Number and address: what Yeshinvoice answered.
+    id: "019-invoice-document",
+    sql: `
+      ALTER TABLE orders
+        ADD COLUMN invoice_by text CHECK (invoice_by IN ('hyp', 'yeshinvoice')),
+        ADD COLUMN invoice_number text,
+        ADD COLUMN invoice_url text;
+    `,
+  },
 ];
