@@ -20,6 +20,9 @@
       "imageAlt": "Une machine Shabespresso noire et dorée sur fond sombre, entre une tasse d’espresso fumante entourée de grains de café et quatre capsules"
     },
     "steps": {
+      "video": "Un espresso pressé à la main avec la Soprano",
+      "pause": "Mettre la vidéo en pause",
+      "play": "Lire la vidéo",
       "title": "Comment ça marche pendant Shabbat",
       "water": { "title": "Préparez l’eau chaude avant Shabbat", "text": "Faites-la chauffer avant l’allumage des bougies et gardez-la au chaud." },
       "coffee": { "title": "Ajoutez l’eau et le café", "text": "Mettez le café en place, puis versez l’eau chaude dans la machine." },

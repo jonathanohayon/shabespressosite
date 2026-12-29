@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import EspressoLoop from "./EspressoLoop";
 
 const STEPS = ["water", "coffee", "press"] as const;
 
@@ -22,6 +23,7 @@ export default async function Steps() {
             </li>
           ))}
         </ol>
+        <EspressoLoop />
       </div>
     </section>
   );
