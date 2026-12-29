@@ -93,5 +93,5 @@ export async function markPaid(order: StoredOrder, payment: Payment): Promise<Pa
     await Promise.all([saveOutcome(orderId, "invoice", "failed"), saveOutcome(orderId, "email", "failed")]);
     return { ...paid, invoice: "failed", email: "failed" };
   }
-  return { ...paid, ...(await fulfil({ ...order, customer, paidWith: payment.with })) };
+  return { ...paid, ...(await fulfil({ ...order, customer, paidWith: payment.with, transactionId: payment.id })) };
 }

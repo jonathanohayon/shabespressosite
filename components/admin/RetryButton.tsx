@@ -7,10 +7,10 @@ import { adminRequest } from "./api";
 import ConfirmDialog from "./ConfirmDialog";
 import { needsAttention } from "./labels";
 
-type Props = { orderId: string; what: RetryRequest["what"]; status: DeliveryStatus };
+type Props = { orderId: string; what: RetryRequest["what"]; status: DeliveryStatus; /** Hyp issued it with the payment: it is only looked for again. */ byHyp?: boolean };
 
 /** Sends again what failed. After an unknown result the admin first checks that nothing went out. */
-export default function RetryButton({ orderId, what, status }: Props) {
+export default function RetryButton({ orderId, what, status, byHyp = false }: Props) {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -29,7 +29,8 @@ export default function RetryButton({ orderId, what, status }: Props) {
     }
     if (!data || !("ok" in data)) setMessage("Pas de réponse du serveur. Rechargez la page avant de recommencer.");
     else if (!data.ok) setMessage("Ce renvoi n’est plus possible. Rechargez la page.");
-    else if (data.status === "sent") setMessage("Envoi réussi.");
+    else if (data.status === "sent") setMessage(byHyp ? "Document trouvé dans Hyp." : "Envoi réussi.");
+    else if (byHyp) setMessage("Hyp ne montre pas de document pour ce paiement. S’il n’y en a pas non plus dans votre espace Hyp, créez-le à la main.");
     else setMessage("L’envoi n’a pas abouti.");
     router.refresh();
   }
@@ -37,8 +38,8 @@ export default function RetryButton({ orderId, what, status }: Props) {
   return (
     <div>
       {needsAttention(status) && (
-        <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => (status === "unknown" ? setAsking(true) : send())}>
-          {busy ? "Envoi…" : `Renvoyer ${thing}`}
+        <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => (byHyp ? send(true) : status === "unknown" ? setAsking(true) : send())}>
+          {byHyp ? (busy ? "Recherche…" : "Chercher à nouveau dans Hyp") : busy ? "Envoi…" : `Renvoyer ${thing}`}
         </button>
       )}
       <p role="status" className="mt-2 text-sm text-muted empty:hidden">{message}</p>

@@ -30,8 +30,17 @@ export type OrderDraft = {
   coupon?: OrderCoupon | null;
 };
 
-/** `paidWith`: how it was paid, for the invoice. */
-export type Order = OrderDraft & { id: string; paidWith?: "hyp" | "paypal" | "free" | null };
+export type InvoiceIssuer = "hyp" | "yeshinvoice";
+
+export type Order = OrderDraft & {
+  id: string;
+  /** How it was paid, for the invoice. */
+  paidWith?: "hyp" | "paypal" | "free" | null;
+  /** Hyp's or PayPal's number of the payment. */
+  transactionId?: string | null;
+  /** "hyp": the card's payment page was opened with an invoice by Hyp. See `issuerOf`. */
+  invoiceBy?: InvoiceIssuer | null;
+};
 
 export type DraftResult =
   | { ok: true; draft: OrderDraft }

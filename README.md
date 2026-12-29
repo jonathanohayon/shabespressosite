@@ -52,6 +52,7 @@ NEXT_PUBLIC_BASE_URL=http://localhost:3000 npx next build
 |---|---|---|
 | `HYP_TERMINAL`, `HYP_PASSP`, `HYP_KEY` | Payment | Checkout fails |
 | `YESHINVOICE_SECRET_KEY`, `YESHINVOICE_USER_KEY` | Tax invoice | Payment works, no invoice is issued |
+| `HYP_INVOICES` | `on`: Hyp issues the tax invoice of each card payment (its invoicing module must be active on the terminal), and Yeshinvoice only those of PayPal | Yeshinvoice issues them all |
 | `RESEND_API_KEY` | Order e-mails | Payment works, no e-mail is sent |
 | `EMAIL_FROM` | Sender of the e-mails | Falls back to Resend's test sender |
 | `ORDER_COPY_EMAIL` | The shop's copy of each order, until an address is saved in the admin settings | The shop gets no copy, and no list of unconfirmed orders |

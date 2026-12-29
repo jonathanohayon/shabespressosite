@@ -38,13 +38,15 @@ export function useFakeEnv() {
 type Reply = () => Response | Promise<Response>;
 
 /** Replaces every provider; records each call. */
-export function stubProviders(over: Partial<Record<"sign" | "verify" | "invoice" | "email" | "cancel" | "refund", Reply>> = {}) {
+export function stubProviders(over: Partial<Record<"sign" | "verify" | "invoice" | "email" | "cancel" | "refund" | "hypInvoiceLink" | "hypInvoice", Reply>> = {}) {
   const calls = {
     sign: [] as URL[],
     verify: [] as string[],
     cancel: [] as Record<string, string>[],
     refund: [] as Record<string, string>[],
     invoice: [] as Record<string, unknown>[],
+    /** Payments whose invoice was asked of Hyp. */
+    hypInvoice: [] as (string | null)[],
     email: [] as {
       to: string; subject: string; html: string; key: string | null;
       replyTo?: string; headers?: Record<string, string>;
@@ -63,6 +65,12 @@ export function stubProviders(over: Partial<Record<"sign" | "verify" | "invoice"
         calls.refund.push(Object.fromEntries(url.searchParams));
         return over.refund?.() ?? new Response("Id=405577499&CCode=0&ACode=0476241&HeshASM=EZ");
       }
+      if (url.searchParams.get("ACTION") === "PrintHesh") {
+        const id = url.searchParams.get("TransId");
+        calls.hypInvoice.push(id);
+        return over.hypInvoiceLink?.() ?? new Response(`Masof=${FAKE.HYP_TERMINAL}&TransId=${id}&action=PrintHesh&type=EZCOUNT&signature=fake`);
+      }
+      if (action === "PrintHesh") return over.hypInvoice?.() ?? new Response("%PDF-1.4 fake");
       if (url.searchParams.get("What") === "SIGN") {
         calls.sign.push(url);
         return over.sign?.() ?? new Response("action=pay&Amount=1&signature=fake");

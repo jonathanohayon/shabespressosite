@@ -48,7 +48,7 @@ async function recorded(sendDocuments = false, transactionId = HYP_ID) {
 const history = async (id: string) =>
   (await admin.listAudit(`order:${id}`)).map(({ field, oldValue, newValue }) => [field, oldValue, newValue]);
 const text = (body: string) => () => new Response(body);
-const none = { sign: [], verify: [], cancel: [], refund: [], invoice: [], email: [] };
+const none = { sign: [], verify: [], cancel: [], refund: [], invoice: [], hypInvoice: [], email: [] };
 
 describe("recording a payment", () => {
   it("pays the order and sends everything once, whatever arrives together", async () => {

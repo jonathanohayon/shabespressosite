@@ -13,6 +13,7 @@ import {
 } from "@/config/payment";
 import { SITE_BASE_URL } from "@/config/brand";
 import { HYP_PAGE_LANG } from "@/config/locales";
+import { hypInvoiceLines } from "@/lib/invoice-lines";
 import type { Order } from "@/lib/payment/order";
 
 const HYP_TIMEOUT_MS = 15_000;
@@ -96,6 +97,14 @@ export async function createPaymentUrl(order: Order): Promise<string> {
     city: c.city,
   });
   if (c.zip) params.set("zip", c.zip);
+  if (order.invoiceBy === "hyp") {
+    // Hyp issues the tax invoice with the payment and e-mails it to `email`.
+    // https://developers.hyp.co.il/pay/invoicing/basic-invoicing
+    params.set("SendHesh", "True");
+    params.set("Pritim", "True");
+    params.set("heshDesc", hypInvoiceLines(order));
+    params.set("EZ.lang", order.locale === "he" ? "he" : "en");
+  }
 
   const res = await fetch(`${HYP_BASE_URL}?${params.toString()}`, {
     signal: AbortSignal.timeout(HYP_TIMEOUT_MS),
@@ -121,6 +130,42 @@ export async function verifyRedirect(forwarded: string): Promise<boolean> {
   if (!res.ok) throw new Error("Hyp VERIFY unavailable");
   const codes = new URLSearchParams((await res.text()).trim()).getAll("CCode");
   return codes.length === 1 && codes[0] === "0";
+}
+
+/**
+ * The address where a browser downloads the invoice of a payment. Hyp signs it: it carries
+ * neither the key nor the password, and one that did would be refused here.
+ */
+export async function hypInvoiceLink(transactionId: string): Promise<string | null> {
+  const { Masof, PassP, KEY } = creds();
+  const params = new URLSearchParams({
+    action: "APISign", What: "SIGN", KEY, PassP, Masof, TransId: transactionId, type: "EZCOUNT", ACTION: "PrintHesh",
+  });
+  try {
+    const res = await fetch(`${HYP_BASE_URL}?${params}`, { cache: "no-store", signal: AbortSignal.timeout(HYP_TIMEOUT_MS) });
+    const body = (await res.text()).trim();
+    const signed = new URLSearchParams(body);
+    const names = [...signed.keys()].map((name) => name.toLowerCase());
+    if (!res.ok || !signed.get("signature") || signed.get("TransId") !== transactionId) return null;
+    if (/[\s<>"]/.test(body) || names.includes("key") || names.includes("passp") || body.includes(KEY) || body.includes(PassP)) return null;
+    return `${HYP_BASE_URL}?${body}`;
+  } catch {
+    // The cause is dropped on purpose: it can carry the URL and its keys.
+    return null;
+  }
+}
+
+/** True only when Hyp hands out a PDF for this payment. */
+export async function hypInvoiceExists(transactionId: string): Promise<boolean> {
+  const link = await hypInvoiceLink(transactionId);
+  if (!link) return false;
+  try {
+    const res = await fetch(link, { cache: "no-store", signal: AbortSignal.timeout(HYP_TIMEOUT_MS) });
+    const start = new TextDecoder("latin1").decode((await res.arrayBuffer()).slice(0, 5));
+    return res.ok && start === "%PDF-";
+  } catch {
+    return false;
+  }
 }
 
 export type RefundAnswer =

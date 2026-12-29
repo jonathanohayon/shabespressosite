@@ -14,14 +14,21 @@ export type EmailStrings = {
   qty: string;
   subtotal: string;
   discount: string;
-  shipping: string;
   shippingPickup: string;
   shippingHome: string;
+  free: string;
   total: string;
+  invoiceNote: string;
   shippingTo: string;
+  deliveryIsrael: string;
+  deliveryAbroad: string;
   pickupTitle: string;
   /** Shown while the shop has written no instructions for the city. */
   pickupNote: string;
+  /** The same, once the address or the phone is known. */
+  pickupReady: string;
+  directions: string;
+  call: string;
   pickupAddress: string;
   pickupHours: string;
   pickupContact: string;
@@ -37,20 +44,26 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     preheader: "Confirmation de votre commande — Shabespresso",
     greeting: "Merci",
     intro:
-      "Votre commande est confirmée. Nous préparons votre commande avec le plus grand soin.",
-    orderId: "Commande",
+      "Votre commande est confirmée. Nous la préparons avec le plus grand soin.",
+    orderId: "Commande n°",
     items: "Récapitulatif",
     qty: "qté",
     subtotal: "Sous-total",
     discount: "Remise",
-    shipping: "Livraison",
-    shippingPickup: "Retrait sur place — {city}",
+    shippingPickup: "Retrait à {city}",
     shippingHome: "Livraison à domicile",
+    free: "Gratuit",
     total: "Total",
+    invoiceNote: "Votre facture arrive dans un e-mail séparé.",
     shippingTo: "Adresse de livraison",
+    deliveryIsrael: "Comptez environ 5 jours pour la livraison.",
+    deliveryAbroad: "Nous vous écrirons pour vous donner le délai de livraison vers votre pays.",
     pickupTitle: "Point de retrait",
     pickupNote:
       "Nous vous contacterons pour fixer l’horaire de retrait à {city}.",
+    pickupReady: "Merci d’appeler avant de venir, et gardez votre numéro de commande sous la main.",
+    directions: "Voir l’itinéraire",
+    call: "Appeler",
     pickupAddress: "Adresse",
     pickupHours: "Horaires",
     pickupContact: "Contact",
@@ -63,19 +76,25 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     subject: "Thank you for your Shabespresso order ☕",
     preheader: "Your order is confirmed — Shabespresso",
     greeting: "Thank you",
-    intro: "Your order is confirmed. We are preparing your order with care.",
-    orderId: "Order",
+    intro: "Your order is confirmed. We are preparing it with care.",
+    orderId: "Order number",
     items: "Summary",
     qty: "qty",
     subtotal: "Subtotal",
     discount: "Discount",
-    shipping: "Shipping",
-    shippingPickup: "Pickup at — {city}",
+    shippingPickup: "Pickup in {city}",
     shippingHome: "Home delivery",
+    free: "Free",
     total: "Total",
+    invoiceNote: "Your invoice comes in a separate e-mail.",
     shippingTo: "Shipping address",
+    deliveryIsrael: "Delivery takes about 5 days.",
+    deliveryAbroad: "We will write to you with the delivery time to your country.",
     pickupTitle: "Pickup location",
     pickupNote: "We will contact you to schedule pickup at {city}.",
+    pickupReady: "Please call before you come, and keep your order number at hand.",
+    directions: "Get directions",
+    call: "Call",
     pickupAddress: "Address",
     pickupHours: "Opening hours",
     pickupContact: "Contact",
@@ -88,19 +107,25 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     subject: "תודה על ההזמנה ב-Shabespresso ☕",
     preheader: "אישור ההזמנה שלך — Shabespresso",
     greeting: "תודה",
-    intro: "ההזמנה שלך אושרה. אנחנו מכינים את ההזמנה שלך בקפידה.",
-    orderId: "הזמנה",
+    intro: "ההזמנה שלך אושרה. אנחנו מכינים אותה בקפידה.",
+    orderId: "מספר הזמנה",
     items: "סיכום",
     qty: "כמות",
     subtotal: "סכום ביניים",
     discount: "הנחה",
-    shipping: "משלוח",
-    shippingPickup: "איסוף עצמי — {city}",
+    shippingPickup: "איסוף עצמי: {city}",
     shippingHome: "משלוח עד הבית",
+    free: "חינם",
     total: "סה״כ",
+    invoiceNote: "החשבונית נשלחת אליך במייל נפרד.",
     shippingTo: "כתובת למשלוח",
+    deliveryIsrael: "המשלוח מגיע תוך כ-5 ימים.",
+    deliveryAbroad: "נכתוב לך כדי לעדכן מתי המשלוח צפוי להגיע לארץ שלך.",
     pickupTitle: "נקודת איסוף",
     pickupNote: "ניצור איתך קשר לתיאום מועד האיסוף ב{city}.",
+    pickupReady: "נא להתקשר לפני ההגעה, ולהחזיק את מספר ההזמנה בהישג יד.",
+    directions: "הוראות הגעה",
+    call: "להתקשר",
     pickupAddress: "כתובת",
     pickupHours: "שעות פתיחה",
     pickupContact: "ליצירת קשר",

@@ -62,7 +62,7 @@ export default async function OrdersPage({ searchParams }: Props) {
             <span>Date</span>
             <span>Client</span>
             <span>Paiement</span>
-            <span>Remise</span>
+            <span>Livraison</span>
             <span>Facture</span>
             <span>E-mail</span>
             <span className="text-right">Montant</span>
