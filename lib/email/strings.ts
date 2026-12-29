@@ -1,5 +1,5 @@
 /**
- * Email copy in fr/en/he, used by the order-confirmation renderer.
+ * Email copy in fr/en/he, used by the renderer of the order e-mails.
  */
 
 import type { Locale } from "@/config/locales";
@@ -32,6 +32,11 @@ export type EmailStrings = {
   pickupAddress: string;
   pickupHours: string;
   pickupContact: string;
+  /** Sent when the order leaves, or waits at the pickup point. */
+  shipped: { subject: string; title: string; intro: string };
+  ready: { subject: string; title: string; intro: string };
+  tracking: string;
+  track: string;
   thanks: string;
   signature: string;
   contact: string;
@@ -67,6 +72,10 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     pickupAddress: "Adresse",
     pickupHours: "Horaires",
     pickupContact: "Contact",
+    shipped: { subject: "Votre commande est en route ☕", title: "C’est parti !", intro: "{name}, votre commande vient de partir." },
+    ready: { subject: "Votre commande vous attend ☕", title: "C’est prêt !", intro: "{name}, vous pouvez venir chercher votre commande." },
+    tracking: "Numéro de suivi",
+    track: "Suivre mon colis",
     thanks: "Merci de votre confiance.",
     signature: "L’équipe Shabespresso",
     contact: "Une question ? Répondez simplement à cet email.",
@@ -98,6 +107,10 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     pickupAddress: "Address",
     pickupHours: "Opening hours",
     pickupContact: "Contact",
+    shipped: { subject: "Your order is on its way ☕", title: "It’s on its way!", intro: "{name}, your order has just left." },
+    ready: { subject: "Your order is ready ☕", title: "It’s ready!", intro: "{name}, you can come and pick up your order." },
+    tracking: "Tracking number",
+    track: "Track my parcel",
     thanks: "Thank you for your trust.",
     signature: "The Shabespresso team",
     contact: "A question? Just reply to this email.",
@@ -129,6 +142,10 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     pickupAddress: "כתובת",
     pickupHours: "שעות פתיחה",
     pickupContact: "ליצירת קשר",
+    shipped: { subject: "ההזמנה שלך בדרך ☕", title: "יצאנו לדרך!", intro: "{name}, ההזמנה שלך יצאה עכשיו." },
+    ready: { subject: "ההזמנה שלך מוכנה ☕", title: "זה מוכן!", intro: "{name}, אפשר לבוא לאסוף את ההזמנה." },
+    tracking: "מספר מעקב",
+    track: "מעקב אחר החבילה",
     thanks: "תודה על האמון.",
     signature: "צוות Shabespresso",
     contact: "שאלה? פשוט השב/י למייל הזה.",

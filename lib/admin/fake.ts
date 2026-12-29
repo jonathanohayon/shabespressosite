@@ -103,6 +103,10 @@ function sampleOrders(now: Date): OrderDetail[] {
       locale: LOCALES[i % LOCALES.length],
       invoice: !paid ? "not_due" : i === 1 ? "failed" : i === 2 ? "unknown" : i === 17 || free ? "skipped" : "sent",
       email: !paid ? "not_due" : i === 3 ? "failed" : i === 17 ? "skipped" : "sent",
+      // The last twelve days are still to prepare; 13 has failed to tell its buyer.
+      handedAt: paid && i > 8 ? createdAt : null,
+      notice: !paid || i <= 8 ? "not_due" : i === 13 ? "failed" : "sent",
+      tracking: paid && i > 8 && !pickup ? `RR${String(i).padStart(9, "0")}IL` : null,
       items: [{ productId: product.id, name: product.name, unitPrice: product.price, quantity }],
       subtotal,
       coupon,
@@ -138,11 +142,11 @@ function sampleCoupons(today: string): Coupon[] {
 function toSummary(order: OrderDetail): OrderSummary {
   const {
     id, status, createdAt, paidAt, cancelledAt, refund, refundedAt, refundHow,
-    customerName, total, foreign, method, country, locale, invoice, email,
+    customerName, total, foreign, method, country, locale, invoice, email, handedAt, notice,
   } = order;
   return {
     id, status, createdAt, paidAt, cancelledAt, refund, refundedAt, refundHow,
-    customerName, total, foreign, method, country, locale, invoice, email,
+    customerName, total, foreign, method, country, locale, invoice, email, handedAt, notice,
   };
 }
 
@@ -230,14 +234,15 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       coupons = coupons.filter((c) => c !== coupon);
       return true;
     },
-    async listOrders({ status, needsAttention, refunded, cursor } = {}) {
+    async listOrders({ status, needsAttention, refunded, toPrepare, cursor } = {}) {
       const open = (o: OrderDetail) =>
         o.refund === "unknown" ||
         (o.secondPayment?.outcome === null && !o.cancelledAt) ||
         (!o.cancelledAt && o.refund !== "refunded" &&
-          [o.invoice, o.email].some((s) => s === "failed" || s === "unknown"));
+          [o.invoice, o.email, o.notice].some((s) => s === "failed" || s === "unknown"));
       const found = orders.filter(
-        (o) => (!status || o.status === status) && (!needsAttention || open(o)) && (!refunded || o.refund === "refunded"),
+        (o) => (!status || o.status === status) && (!needsAttention || open(o)) && (!refunded || o.refund === "refunded") &&
+          (!toPrepare || (o.status === "paid" && !o.handedAt && !o.cancelledAt && o.refund === "none")),
       );
       const start = cursor ? found.findIndex((o) => o.id === cursor) + 1 : 0;
       const page = found.slice(start, start + PAGE_SIZE);
@@ -274,6 +279,23 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
         order.cancelledAt = cancelled ? clock().toISOString() : null;
       }
       return { ok: true, cancelledAt: order.cancelledAt };
+    },
+    async handOver(orderId, request) {
+      const order = orders.find((o) => o.id === orderId);
+      if (!order) return { ok: false, error: "not_found" };
+      const before = order.handedAt !== null;
+      if (request.done) {
+        if (order.status !== "paid") return { ok: false, error: "not_paid" };
+        if (order.cancelledAt || order.refund !== "none") return { ok: false, error: "closed" };
+        if (before) return { ok: false, error: "already_done" };
+      }
+      if (before !== request.done) record(`order:${orderId}`, { handed: before }, { handed: request.done });
+      Object.assign(order, {
+        handedAt: request.done ? clock().toISOString() : null,
+        tracking: request.done && order.method === "home" ? request.tracking : null,
+        notice: !request.done ? "not_due" : request.notify ? "sent" : "skipped",
+      } satisfies Partial<OrderDetail>);
+      return { ok: true, notice: order.notice };
     },
     async recordPayment(orderId, { transactionId, sendDocuments }) {
       if (!/^[1-9]\d{3,14}$/.test(transactionId)) return { ok: false, error: "invalid_transaction" };

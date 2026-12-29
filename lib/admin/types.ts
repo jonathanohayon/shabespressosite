@@ -18,6 +18,7 @@
  *   POST /api/admin/orders/{id}/retry     RetryRequest → RetryResult (404, 409 when refused)
  *   GET  /api/admin/orders/{id}/invoice   → 302 to the document (404)
  *   POST /api/admin/orders/{id}/cancel    {cancelled: boolean} → CancelResult (404, 409 when refused)
+ *   POST /api/admin/orders/{id}/handover  HandoverRequest → HandoverResult (400, 404, 409 when refused)
  *   POST /api/admin/orders/{id}/payment   RecordPaymentRequest → RecordPaymentResult (400, 404, 409)
  *   POST /api/admin/orders/{id}/refund    {amount: `foreign.total`, or `total`} → RefundResult (404, 409 when refused)
  *   POST /api/admin/orders/{id}/refund/outcome  {saw: RefundSeen} → ResolveRefundResult (404, 409)
@@ -154,6 +155,10 @@ export type OrderSummary = {
   locale: Locale;
   invoice: DeliveryStatus;
   email: DeliveryStatus;
+  /** When the order was given to the carrier, or was ready at its pickup point; null = still to prepare. */
+  handedAt: IsoUtc | null;
+  /** The e-mail that told the buyer so. "skipped": the owner chose to send none. */
+  notice: DeliveryStatus;
 };
 
 export type PaidWith = "hyp" | "paypal";
@@ -188,6 +193,8 @@ export type OrderDetail = OrderSummary & {
    * `foreign.discount`. `shippingWaived`: the delivery that free shipping took off.
    */
   coupon: Pick<OrderCoupon, "code" | "type" | "value" | "discount" | "shippingWaived"> | null;
+  /** The carrier's number, or the address of its tracking page. */
+  tracking: string | null;
   /** Pickup point id, for a pickup order. */
   pickupCity: string | null;
   /** null like `customerName`. */
@@ -227,6 +234,8 @@ export type OrderQuery = {
    */
   needsAttention?: boolean;
   refunded?: boolean;
+  /** Paid, not handed over yet, neither cancelled nor being refunded. */
+  toPrepare?: boolean;
   /** `nextCursor` of the previous page. */
   cursor?: string;
 };
@@ -235,7 +244,7 @@ export type OrderQuery = {
 export type OrderPage = { orders: OrderSummary[]; nextCursor: string | null };
 
 export type RetryRequest = {
-  what: "invoice" | "email";
+  what: "invoice" | "email" | "notice";
   /**
    * Required when the status is `unknown`: the admin has looked and found that
    * nothing was sent. Without it a second tax invoice could be issued. For an
@@ -252,6 +261,23 @@ export type RetryResult =
 export type CancelResult =
   | { ok: true; cancelledAt: IsoUtc | null }
   | { ok: false; error: "not_found" | "not_paid" };
+
+/** `done: false` undoes it, and unsends nothing. `tracking` counts for a home delivery only. */
+export type HandoverRequest = { done: true; tracking: string | null; notify: boolean } | { done: false };
+
+export type HandoverResult =
+  | { ok: true; notice: DeliveryStatus }
+  | {
+      ok: false;
+      error:
+        | "not_found"
+        | "not_paid"
+        /** Cancelled, or with a refund, even an unknown one. */
+        | "closed"
+        | "already_done"
+        /** Its e-mail is leaving at this moment. */
+        | "in_progress";
+    };
 
 /**
  * For a buyer who paid but never came back to this site. Nothing here can ask
@@ -409,6 +435,7 @@ export interface AdminService {
   /** A cancelled order is `not_retryable`, and so is one with a refund, even an unknown one. */
   retry(orderId: string, request: RetryRequest): Promise<RetryResult>;
   setCancelled(orderId: string, cancelled: boolean): Promise<CancelResult>;
+  handOver(orderId: string, request: HandoverRequest): Promise<HandoverResult>;
   recordPayment(orderId: string, request: RecordPaymentRequest): Promise<RecordPaymentResult>;
   refund(orderId: string, amount: number): Promise<RefundResult>;
   resolveRefund(orderId: string, saw: RefundSeen): Promise<ResolveRefundResult>;

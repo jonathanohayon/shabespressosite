@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import AuditList from "@/components/admin/AuditList";
 import { gives } from "@/components/admin/coupons/coupon";
+import HandOver from "@/components/admin/HandOver";
 import CancelOrder from "@/components/admin/CancelOrder";
 import { formatAmount, formatInstant, formatMoney } from "@/components/admin/format";
 import { countryName, LOCALE_NAMES, METHOD_NAMES, ORDER_STATUS, PAID_WITH } from "@/components/admin/labels";
@@ -150,6 +151,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         </div>
 
         <div className="space-y-4">
+          {order.status === "paid" && (order.handedAt || (!order.cancelledAt && order.refund === "none")) && (
+            <HandOver
+              order={{ id: order.id, method: order.method, handedAt: order.handedAt, tracking: order.tracking, notice: order.notice }}
+              closed={order.cancelledAt !== null || order.refund !== "none"}
+              email={customer?.email ?? null}
+            />
+          )}
           <section aria-labelledby="sent" className="panel p-4 sm:p-6">
             <h2 id="sent" className="font-semibold">Envois au client</h2>
             <div className="mt-3 space-y-4">

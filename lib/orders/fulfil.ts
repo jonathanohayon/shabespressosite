@@ -3,10 +3,10 @@ import "server-only";
 
 import { FREE_ORDERS_GET_INVOICE } from "@/config/payment";
 import { getOrderCopyEmail, getPickupPoint } from "@/lib/catalog";
-import { sendOrderEmail } from "@/lib/email";
+import { sendNoticeEmail, sendOrderEmail } from "@/lib/email";
 import { issueInvoice, type InvoiceDocument } from "@/lib/invoice";
 import type { Order } from "@/lib/payment/order";
-import { saveOutcome } from "./store";
+import { saveOutcome, type Sent } from "./store";
 import type { SendOutcome } from "./types";
 
 /** Logs carry the order id and nothing about the customer or the provider reply. */
@@ -31,17 +31,18 @@ async function pickupPointOf({ shipping }: Order) {
 }
 
 /** A buyer who replies writes to the shop. */
-async function confirmToCustomer(order: Order) {
-  // The confirmation matters more than the address for replies.
+async function writeToCustomer(order: Order, what: "email" | "notice") {
+  // The e-mail matters more than the address for replies.
   const replyTo = await getOrderCopyEmail().catch(() => null);
+  if (what === "notice") return sendNoticeEmail(order, await pickupPointOf(order), replyTo);
   return sendOrderEmail(order, order.customer.email, "customer", await pickupPointOf(order), replyTo);
 }
 
 /** Call it only after claiming the order, or its retry, in the store. */
-export async function send(order: Order, what: "invoice" | "email"): Promise<SendOutcome> {
+export async function send(order: Order, what: Sent): Promise<SendOutcome> {
   let document: InvoiceDocument | null = null;
   const outcome = await attempt(what, order.id, async () => {
-    if (what === "email") return confirmToCustomer(order);
+    if (what !== "invoice") return writeToCustomer(order, what);
     const issued = await issueInvoice(order);
     document = issued.document;
     return issued.outcome;

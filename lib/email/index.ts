@@ -5,7 +5,7 @@ import { EMAIL_FROM } from "@/config/brand";
 import type { PickupPoint } from "@/lib/catalog/types";
 import type { SendOutcome } from "@/lib/orders/types";
 import { foreignOf, type Order } from "@/lib/payment/order";
-import { renderOrderEmail } from "./render";
+import { renderNoticeEmail, renderOrderEmail } from "./render";
 
 const TIMEOUT_MS = 10_000;
 
@@ -18,6 +18,14 @@ export async function sendOrderEmail(
 ): Promise<SendOutcome> {
   const { subject, html } = renderOrderEmail({ ...order, orderId: order.id, pickupPoint, foreign: foreignOf(order) });
   return sendEmail({ to, subject, html, ...(replyTo && { replyTo }) }, `order/${audience}/${order.id}`);
+}
+
+/** Tells the buyer that the order has left, or waits at the pickup point. */
+export async function sendNoticeEmail(order: Order, pickupPoint: PickupPoint | null, replyTo: string | null): Promise<SendOutcome> {
+  const { subject, html } = renderNoticeEmail({ ...order, orderId: order.id, pickupPoint });
+  // Marked again after an undo, it is another e-mail.
+  const key = `order/notice/${order.id}/${order.handedAt?.getTime() ?? 0}`;
+  return sendEmail({ to: order.customer.email, subject, html, ...(replyTo && { replyTo }) }, key);
 }
 
 /**

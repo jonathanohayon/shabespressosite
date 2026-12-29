@@ -302,4 +302,16 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
         ADD COLUMN invoice_url text;
     `,
   },
+  {
+    // `handed_at`: given to the carrier, or ready at the pickup point. `notice`: the e-mail that says so.
+    id: "020-order-handover",
+    sql: `
+      ALTER TABLE orders
+        ADD COLUMN handed_at timestamptz,
+        ADD COLUMN tracking text,
+        ADD COLUMN notice text NOT NULL DEFAULT 'not_due'
+          CHECK (notice IN ('not_due', 'pending', 'sent', 'failed', 'unknown', 'skipped')),
+        ADD COLUMN notice_at timestamptz;
+    `,
+  },
 ];

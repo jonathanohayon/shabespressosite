@@ -6,7 +6,7 @@ import { issuerOf } from "@/lib/invoice";
 import { recordPayment, refund, resolveRefund } from "@/lib/orders/by-hand";
 import { send } from "@/lib/orders/fulfil";
 import { countAttempts, paidOrders } from "@/lib/orders/stats";
-import { claimRetry, findOrder, listOrders, setCancelled, settleSecondPayment } from "@/lib/orders/store";
+import { claimHandover, claimRetry, findOrder, listOrders, setCancelled, settleSecondPayment, undoHandover } from "@/lib/orders/store";
 import { overrideOf } from "@/lib/catalog/base";
 import { listHistory, loadShop, saveOverride, saveSettings } from "@/lib/catalog/store";
 import { deleteCoupon, listCoupons, saveCoupon, setCouponActive } from "@/lib/coupons/store";
@@ -36,6 +36,8 @@ const toSummary = (order: Found): OrderSummary => ({
   locale: order.locale,
   invoice: order.invoice,
   email: order.email,
+  handedAt: order.handedAt?.toISOString() ?? null,
+  notice: order.notice,
   refund: order.refund,
   refundedAt: order.refundedAt?.toISOString() ?? null,
   refundHow: order.refundHow,
@@ -70,6 +72,7 @@ const toDetail = (order: Found): OrderDetail => ({
         shippingWaived: order.coupon.shippingWaived,
       }
     : null,
+  tracking: order.tracking,
   pickupCity: order.shipping.method === "pickup" ? order.shipping.pickupCity : null,
   customer: order.customer,
   paidWith: order.paidWith ?? null,
@@ -89,8 +92,8 @@ const toDetail = (order: Found): OrderDetail => ({
 });
 
 export const adminService: AdminService = {
-  async listOrders({ status, needsAttention, refunded, cursor } = {}) {
-    const found = await listOrders({ status, needsAttention, refunded, after: cursor, limit: PAGE_SIZE });
+  async listOrders({ status, needsAttention, refunded, toPrepare, cursor } = {}) {
+    const found = await listOrders({ status, needsAttention, refunded, toPrepare, after: cursor, limit: PAGE_SIZE });
     const page = found.slice(0, PAGE_SIZE);
     return {
       orders: page.map(toSummary),
@@ -116,6 +119,15 @@ export const adminService: AdminService = {
     return result.ok
       ? { ok: true, cancelledAt: result.cancelledAt?.toISOString() ?? null }
       : result;
+  },
+  async handOver(orderId, request) {
+    if (!request.done) {
+      const undone = await undoHandover(orderId);
+      return undone.ok ? { ok: true, notice: "not_due" } : undone;
+    }
+    const claim = await claimHandover(orderId, request);
+    if (!claim.ok) return claim;
+    return { ok: true, notice: request.notify ? await send(claim.order, "notice") : "skipped" };
   },
   recordPayment,
   refund,

@@ -15,8 +15,11 @@ const INVOICE: Record<DeliveryStatus, string> = {
   skipped: "Sans facture (choix)",
 };
 
-export const deliveryLabel = (what: "invoice" | "email", status: DeliveryStatus) =>
-  what === "email" && status === "sent" ? "Envoyé" : what === "email" && status === "skipped" ? "Non envoyé (choix)" : INVOICE[status];
+export const deliveryLabel = (what: "invoice" | "email" | "notice", status: DeliveryStatus) =>
+  what !== "invoice" && status === "sent" ? "Envoyé" : what !== "invoice" && status === "skipped" ? "Non envoyé (choix)" : INVOICE[status];
+
+/** Said of an order handed over. */
+export const HANDED = { home: "Expédiée", pickup: "Prête" };
 
 export const needsAttention = (status: DeliveryStatus) => status === "failed" || status === "unknown";
 

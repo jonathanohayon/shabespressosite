@@ -17,6 +17,7 @@ const FIELDS: Record<string, string> = {
   tipsEmail: "E-mail de conseils",
   reviewEmail: "E-mail de demande d’avis",
   cancelled: "Annulée",
+  handed: "Expédiée ou prête",
   paid: "Paiement enregistré à la main",
   refunded: "Remboursée",
   paidTwice: "Payée deux fois",
@@ -79,6 +80,7 @@ function describe(entry: AuditEntry, value: unknown): string {
     }
     case "available":
     case "cancelled":
+    case "handed":
     case "paid":
       return value ? "oui" : "non";
     case "paidTwice":
