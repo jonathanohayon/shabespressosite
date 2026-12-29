@@ -39,7 +39,6 @@
     "missing": "To continue, check: {fields}.",
     "missingMethod": "Choose pickup or delivery to continue.",
     "missingCity": "Choose the city where you will come.",
-    "missingCountry": "Choose the country of delivery.",
     "offSaleLine": "Back soon. Remove this machine to continue.",
     "privacyLink": "How we use your data",
     "offSaleBlock": "To continue, remove the machines that are off sale from your cart.",

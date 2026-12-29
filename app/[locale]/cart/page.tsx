@@ -129,19 +129,19 @@ export default function CartPage() {
   }, [step]);
 
   const errors = useMemo(() => {
-    const e: Partial<Record<FieldName, string>> = {};
+    const e: Partial<Record<FieldName | "country", string>> = {};
     // Only what this order needs: somebody who comes to fetch it is asked for no address.
-    const required: FieldName[] = ["firstName", "lastName", "email", "phone", ...(method === "home" ? (["address", "city"] as const) : [])];
-    for (const name of required) if (!info[name].trim()) e[name] = t("errorRequired");
+    const required: (FieldName | "country")[] = ["firstName", "lastName", "email", "phone", ...(method === "home" ? (["country", "address", "city"] as const) : [])];
+    for (const name of required) if (!(name === "country" ? country : info[name].trim())) e[name] = t("errorRequired");
     if (info.email.trim() && !EMAIL_RE.test(info.email.trim())) e.email = t("errorEmail");
     if (method === "home" && abroad && !info.zip.trim()) e.zip = t("errorZipNonIL");
     // The carrier calls before it comes.
     if (method === "home" && !abroad && info.phone.trim() && !isIsraeliPhone(info.phone)) e.phone = t("errorPhoneIL");
     return e;
-  }, [info, method, abroad, t]);
-  const invalidFields = Object.keys(errors) as FieldName[];
+  }, [info, method, abroad, country, t]);
+  const invalidFields = Object.keys(errors) as (keyof typeof errors)[];
 
-  const shippingValid = method === "home" ? country !== "" : pickup && pickupPoint !== undefined;
+  const shippingValid = method === "home" || (pickup && pickupPoint !== undefined);
 
   // Memoised: a new object identity would restart the payment form.
   const customer = useMemo<PayProps["customer"]>(
@@ -221,7 +221,7 @@ export default function CartPage() {
     e.preventDefault();
     if (hasOffSale || !shippingValid || invalidFields.length > 0) {
       setInfoTried(true);
-      const first = shippingValid ? invalidFields[0] : !method ? "shipping-method" : pickup ? "pickup-city" : "country";
+      const first = shippingValid ? invalidFields[0] : method ? "pickup-city" : "shipping-method";
       if (first) e.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
       return;
     }
@@ -497,33 +497,21 @@ export default function CartPage() {
                     </>
                   )}
                   {method === "home" && (
-                    <>
-                      <TileChoice
-                        name="delivery-zone"
-                        label={t("homeDelivery")}
-                        value={abroad ? "abroad" : "israel"}
-                        onSelect={(key) => setAbroad(key === "abroad")}
-                        options={[
-                          { key: "israel", title: countryName("IL", locale), detail: <ShopPrice shekels={feeTo("IL")} /> },
-                          { key: "abroad", title: t("abroad"), detail: <ShopPrice shekels={feeTo(countryAbroad)} /> },
-                        ]}
-                      />
-                      {abroad && (
-                        <CountrySelect
-                          locale={locale}
-                          label={t("country")}
-                          placeholder={t("chooseCountry")}
-                          invalid={infoTried && !countryAbroad}
-                          value={countryAbroad}
-                          onChange={setCountryAbroad}
-                        />
-                      )}
-                    </>
+                    <TileChoice
+                      name="delivery-zone"
+                      label={t("homeDelivery")}
+                      value={abroad ? "abroad" : "israel"}
+                      onSelect={(key) => setAbroad(key === "abroad")}
+                      options={[
+                        { key: "israel", title: countryName("IL", locale), detail: <ShopPrice shekels={feeTo("IL")} /> },
+                        { key: "abroad", title: t("abroad"), detail: <ShopPrice shekels={feeTo(countryAbroad)} /> },
+                      ]}
+                    />
                   )}
                 </div>
                 {infoTried && !shippingValid && (
                   <p role="alert" className="mt-3 text-sm text-danger">
-                    {t(!method ? "missingMethod" : pickup ? "missingCity" : "missingCountry")}
+                    {t(method ? "missingCity" : "missingMethod")}
                   </p>
                 )}
               </fieldset>
@@ -536,6 +524,18 @@ export default function CartPage() {
                 {field("phone", "tel", "tel")}
                 {method === "home" && (
                   <>
+                    {abroad && (
+                      <div className="sm:col-span-2">
+                        <CountrySelect
+                          locale={locale}
+                          label={t("country")}
+                          placeholder={t("chooseCountry")}
+                          error={infoTried ? errors.country : undefined}
+                          value={countryAbroad}
+                          onChange={setCountryAbroad}
+                        />
+                      </div>
+                    )}
                     <div className="sm:col-span-2">{field("address", "street-address")}</div>
                     {field("city", "address-level2")}
                     {abroad && field("zip", "postal-code")}

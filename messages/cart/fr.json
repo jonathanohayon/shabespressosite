@@ -39,7 +39,6 @@
     "missing": "Pour continuer, vérifiez : {fields}.",
     "missingMethod": "Choisissez le retrait ou la livraison pour continuer.",
     "missingCity": "Choisissez la ville où vous viendrez.",
-    "missingCountry": "Choisissez le pays de livraison.",
     "offSaleLine": "Bientôt de retour. Retirez cette machine pour continuer.",
     "privacyLink": "Comment nous utilisons vos données",
     "offSaleBlock": "Retirez du panier les machines qui ne sont plus en vente pour continuer.",
