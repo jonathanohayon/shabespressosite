@@ -10,11 +10,11 @@ type Props = {
   label: string;
   /** Shown while nothing is chosen. */
   placeholder: string;
-  invalid?: boolean;
+  error?: string;
 };
 
 /** The countries a parcel is sent to from Israel. Native select: works with the phone picker, the keyboard and browser autofill. */
-export default function CountrySelect({ value, onChange, locale, label, placeholder, invalid = false }: Props) {
+export default function CountrySelect({ value, onChange, locale, label, placeholder, error }: Props) {
   const id = useId();
   const countries = useMemo(
     () =>
@@ -36,8 +36,9 @@ export default function CountrySelect({ value, onChange, locale, label, placehol
         value={value}
         onChange={(e) => onChange(e.target.value)}
         required
-        aria-invalid={invalid || undefined}
-        className={`h-12 w-full rounded-lg border bg-surface px-3 text-base text-ink ${invalid ? "border-danger" : "border-line"}`}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className={`h-12 w-full rounded-lg border bg-surface px-3 text-base text-ink ${error ? "border-danger" : "border-line"}`}
       >
         <option value="" disabled>{placeholder}</option>
         {countries.map((c) => (
@@ -46,6 +47,11 @@ export default function CountrySelect({ value, onChange, locale, label, placehol
           </option>
         ))}
       </select>
+      {error && (
+        <p id={`${id}-error`} className="mt-1 text-sm text-danger">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
