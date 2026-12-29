@@ -34,7 +34,7 @@ describe("checking a promo code", () => {
 describe("an order with a promo code", () => {
   const customer = { firstName: "T", lastName: "B", email: "t@example.test", phone: "0500000000", address: "1", city: "V", country: "IL" };
   it("sends the code only when there is one", () => {
-    const send = (code?: string | null) => toCheckoutRequest("fr", [], customer, { method: "home" }, false, code);
+    const send = (code?: string | null) => toCheckoutRequest("fr", [], customer, { method: "home" }, code);
     expect(send("WELCOME")).toMatchObject({ coupon: "WELCOME" });
     expect(send(null)).not.toHaveProperty("coupon");
     expect(send()).not.toHaveProperty("coupon");

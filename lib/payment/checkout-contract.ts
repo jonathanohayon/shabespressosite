@@ -34,7 +34,7 @@ export type CreatePaymentRequest = {
   attemptId?: string;
   /**
    * The marketing box, never ticked in advance. `version` is `CONSENT_VERSION`,
-   * the wording shown. Absent = no.
+   * the wording shown. Absent = no: the checkout has not shown it since 2026-12-29.
    */
   marketingConsent?: { accepted: boolean; version: ConsentVersion };
 };

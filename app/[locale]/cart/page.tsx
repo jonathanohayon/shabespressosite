@@ -20,7 +20,6 @@ import PaymentMethods from "@/components/payment/PaymentMethods";
 import PayPalPayment, { type Means } from "@/components/payment/PayPalPayment";
 import { payableAbroad, type ForeignCurrency } from "@/config/currencies";
 import { pickLocale } from "@/config/locales";
-import { CONSENT_VERSION, CONSENT_WORDINGS } from "@/config/marketing-consent";
 import { HYP_RETURNS_BUYERS, ONLINE_PAYMENT_OPEN } from "@/config/payment";
 import { useCart } from "@/context/CartContext";
 import { useCatalog, useRefreshCatalog } from "@/context/CatalogContext";
@@ -80,8 +79,6 @@ export default function CartPage() {
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({});
   /** Set by the first try to continue: from then on every missing answer is named. */
   const [infoTried, setInfoTried] = useState(false);
-  /** Never ticked in advance, and never needed to pay. */
-  const [marketing, setMarketing] = useState(false);
   const [method, setMethod] = useState<"pickup" | "home" | null>(null);
   const [pickupCity, setPickupCity] = useState("");
   const [quote, setQuote] = useState<Quote>(null);
@@ -293,7 +290,7 @@ export default function CartPage() {
     <Price amount={aboutTotal} currency={shown.currency} about className="block text-end text-sm font-normal text-muted" />
   );
 
-  const request = shipping && toCheckoutRequest(locale, items, customer, shipping, marketing, code);
+  const request = shipping && toCheckoutRequest(locale, items, customer, shipping, code);
 
   /** A choice between card and PayPal, when the shop has PayPal. */
   const payPal = (card: React.ReactNode) => {
@@ -481,7 +478,8 @@ export default function CartPage() {
                             setPickupCity(point.id);
                           }}
                           title={t("pickupIn", { city: point.name[pickLocale(locale)] })}
-                          detail={point.address[pickLocale(locale)]}
+                          // Once chosen, the address is in the details below.
+                          detail={chosen ? undefined : point.address[pickLocale(locale)]}
                           price={t("free")}
                         />
                         {chosen && <PickupDetails point={point} className="mt-3 rounded-lg border border-line bg-paper p-4" />}
@@ -529,19 +527,8 @@ export default function CartPage() {
                   })}
                 </p>
               )}
-              <label className="mt-6 flex cursor-pointer items-start gap-3 py-2 text-sm leading-relaxed text-muted">
-                <input
-                  type="checkbox"
-                  name="marketing"
-                  checked={marketing}
-                  onChange={(e) => setMarketing(e.target.checked)}
-                  className="mt-0.5 h-5 w-5 shrink-0 accent-copper"
-                />
-                {/* Not in messages/: the order stores which version was read. */}
-                <span>{CONSENT_WORDINGS[CONSENT_VERSION][pickLocale(locale)]}</span>
-              </label>
               {/* A new tab: the details already typed stay here. */}
-              <Link href="/privacy" target="_blank" className="ms-8 inline-flex min-h-11 items-center text-sm text-muted underline underline-offset-4 hover:text-ink">
+              <Link href="/privacy" target="_blank" className="mt-5 inline-flex min-h-11 items-center text-sm text-muted underline underline-offset-4 hover:text-ink">
                 {t("privacyLink")}
               </Link>
               {infoTried && hasOffSale && (
@@ -549,7 +536,7 @@ export default function CartPage() {
                   {t("offSaleBlock")}
                 </p>
               )}
-              <button type="submit" className="btn-primary mt-6 w-full">
+              <button type="submit" className="btn-primary mt-4 w-full">
                 {t("nextPay")}
                 <Arrow />
               </button>
@@ -642,7 +629,6 @@ export default function CartPage() {
                     customer={customer}
                     shipping={shipping}
                     expectedTotal={agreed.total}
-                    marketing={marketing}
                     coupon={code}
                     onQuote={setQuote}
                     onRefused={refused}
