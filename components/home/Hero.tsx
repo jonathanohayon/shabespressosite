@@ -2,6 +2,7 @@ import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import PaymentMethods from "@/components/payment/PaymentMethods";
 import { Link } from "@/lib/navigation";
+import HeroVideo from "./HeroVideo";
 
 /** Each line leads to the section that backs it up. */
 const HIGHLIGHTS = [
@@ -97,18 +98,21 @@ export default async function Hero() {
           </div>
         </div>
         {/* LCP element: preloaded, and visible from the first paint.
-            Edge to edge on phones. The Soprano in front, the Tenor and the Baryton behind it. */}
+            Edge to edge on phones. The Soprano in front, the Tenor and the Baryton behind it;
+            then the Soprano at work, in a video. */}
         <div className="hero-drift -mx-5 md:mx-0">
-          <Image
-            src="/hero-range.jpg"
-            alt={t("imageAlt")}
-            width={1536}
-            height={1536}
-            preload
-            fetchPriority="high"
-            sizes="(min-width: 1152px) 560px, (min-width: 768px) 52vw, 100vw"
-            className="photo-fade hero-settle mx-auto h-auto w-full max-w-xl"
-          />
+          <HeroVideo>
+            <Image
+              src="/hero-range.jpg"
+              alt={t("imageAlt")}
+              width={1536}
+              height={1536}
+              preload
+              fetchPriority="high"
+              sizes="(min-width: 1152px) 560px, (min-width: 768px) 52vw, 100vw"
+              className="photo-fade hero-settle mx-auto h-auto w-full max-w-xl"
+            />
+          </HeroVideo>
         </div>
       </div>
     </section>
