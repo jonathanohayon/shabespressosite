@@ -26,14 +26,17 @@ export async function loadShop(client?: PoolClient): Promise<Shop> {
   const shop = baseShop(process.env.ORDER_COPY_EMAIL?.trim() || null);
   for (const { key, value } of rows) {
     if (key === SETTINGS) {
-      shop.settings = parseSettings(value) ?? shop.settings;
+      shop.settings = parseSettings(value, shop.settings.customs) ?? shop.settings;
     } else {
       const id = key.slice(productKey("").length);
-      const override = parseOverride(value, seedOverride(id).deliveryAbroad);
+      const override = parseOverride(value, seedOverride(id));
       if (override) shop.overrides.set(id, override);
     }
   }
-  return shop;
+  // The last good rate, however old: a fee in dollars must have a price in shekels.
+  const dollarSql = "SELECT rate FROM exchange_rates WHERE currency = 'USD'";
+  const [dollar] = client ? (await client.query<{ rate: number }>(dollarSql)).rows : await query<{ rate: number }>(dollarSql);
+  return dollar ? { ...shop, dollar: dollar.rate } : shop;
 }
 
 /** Checks, saves and writes the history together, or does nothing. Returns the errors. */

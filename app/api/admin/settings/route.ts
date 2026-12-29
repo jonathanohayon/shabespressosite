@@ -6,9 +6,9 @@ import { readJson } from "@/lib/payment/read-json";
 
 export const PUT = adminRoute(async (req) => {
   // Room for 50 cities with every detail filled in.
-  const settings = parseSettings(await readJson(req, 300_000));
-  if (!settings) return adminJson({ error: "invalid_request" }, 400);
   const admin = await getAdminService();
+  const settings = parseSettings(await readJson(req, 300_000), (await admin.getSettings()).customs);
+  if (!settings) return adminJson({ error: "invalid_request" }, 400);
   const result = await admin.saveSettings(settings);
   if (!result.ok) return adminJson(result, 400);
   refreshShopPages();

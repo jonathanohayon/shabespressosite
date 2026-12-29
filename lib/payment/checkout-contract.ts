@@ -46,6 +46,7 @@ export type CreatePaymentReply = {
   /** Before the discount. */
   subtotal: WholeShekels;
   discount: WholeShekels;
+  /** Customs included. */
   shippingCost: WholeShekels;
   currency: "ILS";
 };
@@ -58,6 +59,7 @@ export type CreatePayPalReply = {
   amount: number;
   subtotal: number;
   discount: number;
+  /** Customs included. */
   shippingCost: number;
   currency: Currency;
 };

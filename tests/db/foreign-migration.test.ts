@@ -6,6 +6,7 @@ vi.mock("@/config/payment", async (load) => ({
   FOREIGN_OPEN: { USD: true, EUR: true },
 }));
 
+import { CUSTOMS_RATES } from "@/config/customs";
 import { adminService } from "@/lib/admin/service";
 import { MIGRATIONS } from "@/lib/db/migrations";
 import { getRates } from "@/lib/orders/rates";
@@ -35,14 +36,16 @@ it("keeps orders in shekels and in dollars, while the version before still runs"
   await add("SBSHEKELS", null);
   await add("SBDOLLARS", DOLLARS);
   await old.query("INSERT INTO dollar_rate (rate, published_at) VALUES (33330, now())");
+  await old.query(`INSERT INTO shop_values VALUES ('settings', '{"kept":1}')`);
   const before = (await old.query("SELECT * FROM orders ORDER BY id")).rows;
 
   // The first query of the new version migrates.
   expect((await getRates()).USD?.tenThousandths).toBe(33330);
   expect(await adminService.getOrder("SBSHEKELS")).toMatchObject({ total: 324, foreign: null });
   expect(await adminService.getOrder("SBDOLLARS")).toMatchObject({ total: 324, foreign: { currency: "USD", ...DOLLARS } });
+  expect((await old.query("SELECT value FROM shop_values")).rows).toEqual([{ value: { kept: 1, customs: CUSTOMS_RATES } }]);
   const after = (await old.query("SELECT * FROM orders ORDER BY id")).rows;
-  expect(after).toEqual(before.map((row) => ({ ...row, discount_agorot: 0, coupon_id: null, coupon: null, confirmation: null, invoice_by: null, invoice_number: null, invoice_url: null, handed_at: null, tracking: null, notice: "not_due", notice_at: null, foreign_amounts: row.dollars && { currency: "USD", ...DOLLARS } })));
+  expect(after).toEqual(before.map((row) => ({ ...row, discount_agorot: 0, coupon_id: null, coupon: null, confirmation: null, invoice_by: null, invoice_number: null, invoice_url: null, handed_at: null, tracking: null, notice: "not_due", notice_at: null, customs_agorot: 0, foreign_amounts: row.dollars && { currency: "USD", ...DOLLARS } })));
 
   // What the version before does goes on working: read, add an order, keep its rate.
   await add("SBMEANWHILE", null);

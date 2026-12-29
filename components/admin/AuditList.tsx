@@ -1,6 +1,7 @@
 import type { AuditEntry, ShopSettings } from "@/lib/admin/types";
 import type { Sale } from "@/lib/catalog/types";
 import type { CouponInput } from "@/lib/coupons/types";
+import { findCountry } from "@/lib/countries";
 import { products } from "@/lib/products";
 import { gives, appliesTo, TYPES } from "./coupons/coupon";
 import { formatDay, formatInstant, formatMoney } from "./format";
@@ -11,6 +12,8 @@ const FIELDS: Record<string, string> = {
   available: "Disponible",
   delivery: "Frais de livraison",
   deliveryAbroad: "Livraison à l’étranger",
+  deliveryAbroadUsd: "Livraison à l’étranger, en dollars",
+  customs: "Frais de douane",
   pickupPoints: "Points de retrait",
   orderCopyEmail: "Copie des commandes",
   banner: "Bandeau",
@@ -98,6 +101,24 @@ function describe(entry: AuditEntry, value: unknown): string {
     case "deliveryAbroad":
       if (value === 0) return "gratuite";
       return typeof value === "number" ? `${formatMoney(value)} par machine` : "frais général";
+    case "deliveryAbroadUsd":
+      return typeof value === "number" ? `${value} $ par machine` : "aucune";
+    case "customs": {
+      if (typeof value === "boolean") return value ? "oui" : "non";
+      // Only the countries that changed: the table is long.
+      const rate = (table: unknown, code: string) => (table as ShopSettings["customs"]).find(({ country }) => country === code);
+      const [before, after] = [entry.oldValue, entry.newValue] as ShopSettings["customs"][];
+      const changed = [...new Set([...before, ...after].map(({ country }) => country))].filter(
+        (code) => JSON.stringify(rate(before, code)) !== JSON.stringify(rate(after, code)),
+      );
+      return changed
+        .map((code) => {
+          const now = rate(value, code);
+          const percent = (n: number) => `${String(n).replace(".", ",")} %`;
+          return `${findCountry(code)?.name ?? code} ${now ? `${percent(now.duty)} et TVA ${percent(now.vat)}` : "aucun"}`;
+        })
+        .join(", ");
+    }
     case "pickupPoints":
       return (value as ShopSettings["pickupPoints"]).filter((p) => p.active).map((p) => p.name.fr).join(", ") || "aucune";
     case "orderCopyEmail":

@@ -11,6 +11,8 @@ export const NO_OVERRIDE: ProductOverride = {
   sale: null,
   available: true,
   deliveryAbroad: null,
+  deliveryAbroadUsd: null,
+  customs: false,
 };
 
 export type OverrideError =
@@ -26,9 +28,9 @@ const isPrice = (value: unknown): value is number =>
 /** Every reason an override cannot be saved; empty = valid. */
 export function overrideErrors(base: Product, override: ProductOverride): OverrideError[] {
   const errors: OverrideError[] = [];
-  const { price, sale, deliveryAbroad } = override;
+  const { price, sale, deliveryAbroad, deliveryAbroadUsd } = override;
   if (price !== null && !isPrice(price)) errors.push("invalid_price");
-  if (deliveryAbroad !== null && deliveryAbroad !== 0 && !isPrice(deliveryAbroad)) {
+  if ([deliveryAbroad, deliveryAbroadUsd].some((fee) => fee !== null && fee !== 0 && !isPrice(fee))) {
     errors.push("invalid_delivery_abroad");
   }
   if (sale) {
@@ -46,7 +48,15 @@ function isRunning(sale: Sale, now: Date): boolean {
   return (!sale.startsOn || today >= sale.startsOn) && (!sale.endsOn || today <= sale.endsOn);
 }
 
-export function toSellable(base: Product, override: ProductOverride, now: Date): SellableProduct {
+/** Used only until the Bank of Israel has answered once. */
+export const USUAL_DOLLAR = 35_000;
+
+/** Down, because a buyer in dollars sees the shekels rounded up: $99 stays $99. */
+export const dollarsToShekels = (dollars: number, tenThousandths: number): WholeShekels =>
+  Math.floor((dollars * tenThousandths) / 10_000);
+
+/** `dollar`: shekels for one dollar, in ten-thousandths. */
+export function toSellable(base: Product, override: ProductOverride, now: Date, dollar = USUAL_DOLLAR): SellableProduct {
   const regular = override.price ?? base.price;
   // A sale that is no longer below the price must never raise it.
   const sale =
@@ -61,7 +71,9 @@ export function toSellable(base: Product, override: ProductOverride, now: Date):
     originalPrice: regular,
     sale,
     available: override.available,
-    deliveryAbroad: override.deliveryAbroad,
+    deliveryAbroad:
+      override.deliveryAbroadUsd === null ? override.deliveryAbroad : dollarsToShekels(override.deliveryAbroadUsd, dollar),
+    customs: override.customs,
   };
 }
 

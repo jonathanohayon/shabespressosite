@@ -97,7 +97,7 @@ export default async function ProductPage({ params }: Props) {
 
             <AddToCartButton slug={slug} id={MAIN_BUTTON_ID} className="mt-8 w-full" />
             {abroad !== null && (
-              <p className="mt-4 text-sm text-muted">{t.rich("deliveryAbroad", { price: () => <ShopPrice shekels={abroad} exact /> })}</p>
+              <p className="mt-4 text-sm text-muted">{t.rich(found.customs ? "deliveryAbroadCustoms" : "deliveryAbroad", { price: () => <ShopPrice shekels={abroad} exact /> })}</p>
             )}
             <PaymentMethods className="mt-5" />
             <Reassurance className="mt-5 border-t border-line pt-4" />

@@ -8,6 +8,7 @@ import { NO_PICKUP_DETAILS } from "@/lib/catalog/base";
 import type { PickupPoint } from "@/lib/catalog/types";
 import { hasPartialText } from "@/lib/pickup";
 import { adminRequest, saveFailure } from "./api";
+import CustomsFields, { type CustomsRow } from "./CustomsFields";
 import PickupFields from "./PickupFields";
 import Switch from "./Switch";
 
@@ -19,12 +20,16 @@ const LANGUAGES = [
 
 const ERRORS: Record<SettingsSaveError, string> = {
   invalid_delivery_fee: "Les frais de livraison doivent être des nombres entiers, 0 ou plus.",
+  invalid_customs: "Frais de douane : chaque pays a besoin de deux pourcentages de 0 à 100, avec deux décimales au plus.",
   invalid_pickup_point: "Points de retrait : le nom est obligatoire dans les trois langues et différent pour chaque point proposé, le téléphone est un numéro (chiffres, espaces, +, -, points et parenthèses).",
   invalid_order_copy_email: "L’adresse e-mail pour la copie des commandes n’est pas valide.",
   invalid_banner: "Un bandeau affiché a besoin de son texte dans les trois langues.",
 };
 
 const toNumber = (text: string) => (text.trim() === "" ? NaN : Number(text));
+
+const percent = (value: number) => String(value).replace(".", ",");
+const toPercent = (text: string) => toNumber(text.replace(",", "."));
 
 /** The id is what orders store, so it is set once, when the point is added. */
 function newId(name: string, taken: Set<string>): string {
@@ -50,6 +55,9 @@ export default function SettingsForm({ settings }: { settings: ShopSettings }) {
   const router = useRouter();
   const [israel, setIsrael] = useState(String(settings.delivery.israel));
   const [international, setInternational] = useState(String(settings.delivery.international));
+  const [customs, setCustoms] = useState<CustomsRow[]>(
+    settings.customs.map(({ country, duty, vat }) => ({ country, duty: percent(duty), vat: percent(vat) })),
+  );
   const [cities, setCities] = useState<City[]>(settings.pickupPoints.map((p) => ({ ...p, key: p.id })));
   const [email, setEmail] = useState(settings.orderCopyEmail ?? "");
   const [banner, setBanner] = useState(settings.banner);
@@ -72,6 +80,7 @@ export default function SettingsForm({ settings }: { settings: ShopSettings }) {
     });
     const next: ShopSettings = {
       delivery: { israel: toNumber(israel), international: toNumber(international) },
+      customs: customs.map(({ country, duty, vat }) => ({ country, duty: toPercent(duty), vat: toPercent(vat) })),
       pickupPoints,
       orderCopyEmail: email.trim() || null,
       banner,
@@ -115,6 +124,14 @@ export default function SettingsForm({ settings }: { settings: ShopSettings }) {
           </label>
         </div>
       </fieldset>
+
+      <CustomsFields
+        rows={customs}
+        onChange={(rows) => {
+          setCustoms(rows);
+          setDone(false);
+        }}
+      />
 
       <fieldset className="panel p-4 sm:p-6">
         <legend className="float-left w-full text-lg font-semibold">Points de retrait</legend>

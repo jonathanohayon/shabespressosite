@@ -14,6 +14,8 @@ const SEED: Record<string, ProductOverride> = {
     sale: { price: 1920, startsOn: null, endsOn: null },
     available: true,
     deliveryAbroad: 500,
+    deliveryAbroadUsd: 99,
+    customs: true,
   },
 };
 

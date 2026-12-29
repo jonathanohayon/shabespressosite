@@ -7,12 +7,13 @@
 
 import { LOCALES, type Locale } from "@/config/locales";
 import { PICKUP_COST } from "@/config/shipping";
+import { addCustoms, customsFee } from "@/lib/catalog/customs";
 import { homeDeliveryFee } from "@/lib/catalog/pricing";
 import type { PublicCatalog } from "@/lib/catalog/types";
 import { findCountry } from "@/lib/countries";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
 import { payableAbroad, type ForeignCurrency } from "@/config/currencies";
-import { inForeign, type ForeignAmounts, type Rates } from "@/lib/exchange-rate";
+import { inForeign, toForeign, type ForeignAmounts, type Rates } from "@/lib/exchange-rate";
 import { applyCoupon } from "@/lib/coupons/discount";
 import type { Coupon, CouponRefusal, OrderCoupon } from "@/lib/coupons/types";
 import type { CreatePaymentError } from "./checkout-contract";
@@ -231,6 +232,14 @@ export function buildOrderDraft(
         ...dated, unitPrices: amounts.unitPrices, subtotal: amounts.subtotal, discount: amounts.discount,
         shares: amounts.shares, shippingCost: amounts.shippingCost, total: amounts.total,
       };
+    }
+  }
+  if (shipping.method === "home") {
+    const customs = customsFee(delivery.country, lines, { shares: kept?.shares, shippingCost: shipping.cost }, catalog);
+    if (customs) {
+      shipping = { ...shipping, cost: shipping.cost + customs, customs };
+      total += toAgorot(customs);
+      if (foreign && rate) foreign = addCustoms(foreign, toForeign(customs, rate));
     }
   }
   if (foreign && expectedTotal !== undefined && expectedTotal !== foreign.total) {
