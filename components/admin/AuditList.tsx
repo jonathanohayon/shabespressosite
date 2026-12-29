@@ -34,6 +34,7 @@ const COUPON_FIELDS: Record<string, string> = {
   name: "Nom interne",
   type: "Ce qu’il donne",
   value: "Réduction",
+  freeQuantity: "Machines offertes",
   productId: "Machine",
   minimumSubtotal: "Sous-total minimum",
   oncePerOrder: "Une fois par commande",
@@ -51,6 +52,7 @@ function describeCoupon(field: string, value: unknown): string {
     case "minimumSubtotal": return typeof value === "number" ? formatMoney(value) : "aucun";
     case "startsOn":
     case "endsOn": return typeof value === "string" ? formatDay(value) : "aucun";
+    case "freeQuantity": return value === null ? "aucune" : String(value);
     case "maxUses": return value === null ? "illimitées" : String(value);
     case "oncePerOrder":
     case "oncePerCustomer":

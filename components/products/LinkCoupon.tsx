@@ -26,7 +26,7 @@ export default function LinkCoupon({ slug, className = "" }: { slug: string; cla
     asked.current = true;
     // Before the answer: the buyer may already be on the way to the cart.
     saveCode(code);
-    void apply(code, [{ id, quantity: 1 }]);
+    void apply(code);
   }, [id, apply]);
 
   if (!machine?.available || (!rule && !refusal)) return null;

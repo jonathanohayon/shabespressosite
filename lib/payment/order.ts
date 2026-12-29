@@ -171,7 +171,9 @@ function parseCustomer(input: unknown, { shipping: { method }, country }: { ship
 export const couponRefused = (refusal: CouponRefusal): Extract<CreatePaymentError, { error: "coupon_refused" }> =>
   refusal.reason === "minimum_not_reached"
     ? { error: "coupon_refused", reason: refusal.reason, minimum: refusal.minimum }
-    : { error: "coupon_refused", reason: refusal.reason };
+    : refusal.reason === "quantity_not_reached"
+      ? { error: "coupon_refused", reason: refusal.reason, quantity: refusal.quantity, free: refusal.free }
+      : { error: "coupon_refused", reason: refusal.reason };
 
 /**
  * `rates`: null = that money cannot be charged now. A buyer who asked for it is then
@@ -221,8 +223,8 @@ export function buildOrderDraft(
     const applied = applyCoupon(coupon, lines, shipping.cost);
     if (!applied.ok) return { ok: false, problem: couponRefused(applied) };
     const { discount, shares, shippingWaived, shippingCost } = applied.amounts;
-    const { id, code, type, value } = coupon;
-    kept = { id, code, type, value, discount, shares, shippingWaived };
+    const { id, code, type, value, freeQuantity } = coupon;
+    kept = { id, code, type, value, freeQuantity, discount, shares, shippingWaived };
     if (shipping.method === "home") shipping = { ...shipping, cost: shippingCost };
     total = toAgorot(applied.amounts.total);
     if (dated && rate) {

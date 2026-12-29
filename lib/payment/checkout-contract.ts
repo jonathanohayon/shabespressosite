@@ -89,7 +89,7 @@ export type CreatePaymentError =
     }
   /** 409: an order of this attempt is paid. Forget the attempt; the next purchase is another one. */
   | { error: "already_paid"; orderId: string }
-  /** 409: take the coupon off, or show why it does not apply. Nothing was recorded. `minimum`: whole shekels. */
+  /** 409: take the coupon off, or show why it does not apply. Nothing was recorded. `minimum`: whole shekels. `quantity`: machines. */
   | ({ error: "coupon_refused" } & CouponRefusal)
   /** 429: too many wrong codes. Without a coupon the order goes through. */
   | { error: "too_many_tries"; retryAfterSeconds: number }

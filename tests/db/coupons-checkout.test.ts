@@ -29,10 +29,10 @@ const pickup = { method: "pickup", city: "Jerusalem" };
 const card = (over: Body = {}) => call(cardRoute, checkout(over));
 const paypalOrder = (over: Body = {}) => call(paypalRoute, checkout(over));
 const free = (over: Body = {}) => call(freeRoute, checkout({ shipping: pickup, expectedTotal: 0, ...over }));
-const check = (code: unknown, ip?: string, items = checkout().items) => call(checkRoute, { code, items }, ip);
+const check = (code: unknown, ip?: string) => call(checkRoute, { code }, ip);
 const today = shopDate(new Date());
 const input = (over: Partial<CouponInput> = {}): CouponInput => ({
-  code: "SAMPLE10", name: "Internal name", type: "percent", value: 10, productId: null, minimumSubtotal: null, oncePerOrder: false,
+  code: "SAMPLE10", name: "Internal name", type: "percent", value: 10, freeQuantity: null, productId: null, minimumSubtotal: null, oncePerOrder: false,
   startsOn: today, endsOn: null, maxUses: null, oncePerCustomer: false, ...over,
 });
 async function coupon(over: Partial<CouponInput> = {}) {
@@ -72,7 +72,7 @@ describe("checking a code", () => {
     await coupon({ maxUses: 5 });
     expect(await check("  sample10 ")).toMatchObject({ status: 200 });
     expect((await check("sample10")).body).toEqual({
-      ok: true, coupon: { code: "SAMPLE10", type: "percent", value: 10, productId: null, minimumSubtotal: null, oncePerOrder: false },
+      ok: true, coupon: { code: "SAMPLE10", type: "percent", value: 10, freeQuantity: null, productId: null, minimumSubtotal: null, oncePerOrder: false },
     });
   });
 
@@ -83,21 +83,25 @@ describe("checking a code", () => {
     await coupon({ code: "ENDED", startsOn: addDays(today, -5), endsOn: addDays(today, -1) });
     await coupon({ code: "OTHER", productId: products[1].id });
     await coupon({ code: "BIG", minimumSubtotal: 2 * price + 1 });
+    await coupon({ code: "GIFT", type: "buy_get", value: 2, freeQuantity: 1 });
     await coupon({ code: "LASTDAY", startsOn: addDays(today, -5), endsOn: today });
     expect((await check("LASTDAY")).status).toBe(200);
     for (const [code, answer] of [
       ["NOPE", refused("not_valid")], ["OFF", refused("not_valid")], ["LATER", refused("not_valid")], ["ENDED", refused("expired")],
-      ["OTHER", refused("not_applicable")], ["BIG", refused("minimum_not_reached", { minimum: 2 * price + 1 })],
+      // The cart works these out by itself: the check gives their rule.
+      ["OTHER", refused("not_applicable")], ["GIFT", refused("quantity_not_reached", { quantity: 3, free: 1 })], ["BIG", refused("minimum_not_reached", { minimum: 2 * price + 1 })],
     ] as const) {
       await query("DELETE FROM coupon_tries");
-      for (const reply of [await check(code), await card({ coupon: code }), await paypalOrder({ coupon: code }), await free({ coupon: code })]) {
+      const checked = await check(code);
+      if (["OTHER", "BIG", "GIFT"].includes(code)) expect(checked).toMatchObject({ status: 200, body: { ok: true, coupon: { code } } });
+      else expect({ status: checked.status, body: checked.body }).toEqual(answer);
+      for (const reply of [await card({ coupon: code }), await paypalOrder({ coupon: code }), await free({ coupon: code })]) {
         expect({ status: reply.status, body: reply.body }).toEqual(answer);
       }
     }
     expect(await query("SELECT 1 FROM orders")).toEqual([]);
     expect((await check(5)).status).toBe(400);
     expect((await card({ coupon: 5 })).status).toBe(400);
-    expect((await check("LASTDAY", undefined, [])).status).toBe(400);
   });
 
   it("stops guesses from one address on every route, and never an order without a coupon", async () => {
@@ -139,6 +143,18 @@ describe("a discounted order", () => {
     const { current } = (await admin.getStats({ preset: "today" }))!;
     expect(current).toMatchObject({ revenue: total, deliveryRevenue: 35, byProduct: [{ revenue: 2 * price - discount }] });
     expect(await uses()).toBe(1);
+  });
+
+  it("a sale price and a free machine: charged, kept with the order and shown in the admin", async () => {
+    const { id } = products[0];
+    await coupon({ code: "SALE", type: "fixed_price", value: price - 50, productId: id });
+    await coupon({ code: "GIFT", type: "buy_get", value: 1, freeQuantity: 1 });
+    const sale = await payCard({ coupon: "SALE" });
+    expect(sale.amount).toBe(2 * (price - 50) + 35);
+    expect((await admin.getOrder(sale.orderId))!.coupon).toMatchObject({ type: "fixed_price", value: price - 50, freeQuantity: null, discount: 100 });
+    const gift = await payCard({ coupon: "GIFT" });
+    expect(gift.amount).toBe(price + 35);
+    expect((await admin.getOrder(gift.orderId))!.coupon).toMatchObject({ type: "buy_get", value: 1, freeQuantity: 1, discount: price });
   });
 
   it("by PayPal, in shekels and in dollars: the parts add up to the amount charged", async () => {

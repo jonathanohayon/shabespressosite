@@ -8,7 +8,7 @@ import { couponErrors } from "@/lib/coupons/rules";
 import type { Coupon, CouponInput, CouponSaveError } from "@/lib/coupons/types";
 import { adminRequest, saveFailure } from "../api";
 import Switch from "../Switch";
-import { hasOnce, problem, summary, TYPES, warnings, type FieldName, type Machine } from "./coupon";
+import { hasOnce, problem, scopes, summary, TYPES, warnings, type FieldName, type Machine } from "./coupon";
 
 type Props = {
   /** null = a new coupon: its type is chosen first. */
@@ -26,7 +26,8 @@ export default function CouponForm({ saved, machines, today }: Props) {
   const [code, setCode] = useState(saved?.code ?? "");
   const [name, setName] = useState(saved?.name ?? "");
   const [value, setValue] = useState(saved?.value ? String(saved.value) : "");
-  const [to, setTo] = useState<"all" | "product" | "subtotal">(saved?.productId ? "product" : saved?.minimumSubtotal ? "subtotal" : "all");
+  const [freeQuantity, setFreeQuantity] = useState(saved?.freeQuantity ? String(saved.freeQuantity) : "1");
+  const [chosen, setTo] = useState<"all" | "product" | "subtotal">(saved?.productId ? "product" : saved?.minimumSubtotal ? "subtotal" : "all");
   const [productId, setProductId] = useState(saved?.productId ?? "");
   const [min, setMin] = useState(saved?.minimumSubtotal ? String(saved.minimumSubtotal) : "");
   const [once, setOnce] = useState(saved?.oncePerOrder ?? false);
@@ -42,14 +43,17 @@ export default function CouponForm({ saved, machines, today }: Props) {
   const [refused, setRefused] = useState<CouponSaveError[]>([]);
   const [failure, setFailure] = useState<string | null>(null);
 
+  const allowed = scopes(type ?? "amount");
+  const to = allowed.includes(chosen) ? chosen : allowed[0];
   const draft: CouponInput | null = type && {
     code: code.trim(),
     name: name.trim(),
     type,
     value: type === "free_shipping" ? 0 : toNumber(value),
-    productId: to === "product" && type !== "free_shipping" ? productId : null,
+    freeQuantity: type === "buy_get" ? toNumber(freeQuantity) : null,
+    productId: to === "product" ? productId : null,
     minimumSubtotal: to === "subtotal" ? toNumber(min) : null,
-    oncePerOrder: once && to !== "subtotal" && type !== "free_shipping",
+    oncePerOrder: once && to !== "subtotal" && type !== "free_shipping" && type !== "buy_get",
     startsOn,
     endsOn: noEnd ? null : endsOn,
     maxUses: limited ? toNumber(maxUses) : null,
@@ -96,7 +100,7 @@ export default function CouponForm({ saved, machines, today }: Props) {
           <div className="grid gap-3 sm:grid-cols-3">
             {TYPES.map((k) => (
               <label key={k.type} className="flex cursor-pointer gap-3 rounded-lg border border-line p-4 has-[:checked]:border-copper has-[:checked]:bg-paper">
-                <input type="radio" name="type" checked={type === k.type} onChange={() => { setType(k.type); setValue(""); if (k.type === "free_shipping" && to === "product") setTo("all"); }} className={RADIO} />
+                <input type="radio" name="type" checked={type === k.type} onChange={() => { setType(k.type); setValue(""); }} className={RADIO} />
                 <span>
                   <span className="block font-semibold">{k.title}</span>
                   <span className="mt-1 block text-sm text-muted">{k.detail}</span>
@@ -104,8 +108,14 @@ export default function CouponForm({ saved, machines, today }: Props) {
               </label>
             ))}
           </div>
-          {type && type !== "free_shipping" && (
-            <Text name="value" label={type === "percent" ? "Réduction (%)" : "Réduction (₪)"} value={value} onChange={setValue} error={error("value")} numeric className="sm:max-w-56" />
+          {type === "buy_get" && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Text name="value" label="Machines achetées" value={value} onChange={setValue} error={error("value")} numeric />
+              <Text name="freeQuantity" label="Machines offertes" value={freeQuantity} onChange={setFreeQuantity} error={error("freeQuantity")} hint="Les moins chères de la commande." numeric />
+            </div>
+          )}
+          {type && type !== "free_shipping" && type !== "buy_get" && (
+            <Text name="value" label={type === "percent" ? "Réduction (%)" : type === "fixed_price" ? "Prix avec le code (₪)" : "Réduction (₪)"} value={value} onChange={setValue} error={error("value")} numeric className="sm:max-w-56" />
           )}
         </Group>
 
@@ -119,14 +129,14 @@ export default function CouponForm({ saved, machines, today }: Props) {
             </Group>
 
             <Group title="S’applique à">
-              <fieldset className="space-y-1">
+              {allowed.length > 1 && <fieldset className="space-y-1">
                 <legend className="sr-only">S’applique à</legend>
                 {([["all", "Tous les produits"], ["product", "Une seule machine"], ["subtotal", "Les commandes à partir d’un montant"]] as const)
-                  .filter(([key]) => key !== "product" || type !== "free_shipping")
+                  .filter(([key]) => allowed.includes(key))
                   .map(([key, label]) => (
                   <Option key={key} name="to" label={label} checked={to === key} onSelect={() => setTo(key)} />
                 ))}
-              </fieldset>
+              </fieldset>}
               {to === "product" && (
                 <label className="block sm:max-w-80">
                   <span className="text-sm">Machine</span>

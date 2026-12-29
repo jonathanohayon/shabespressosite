@@ -129,7 +129,7 @@ function sampleOrders(now: Date): OrderDetail[] {
 /** 1 for the first machine, 2 used more often than its limit, 3 over, 4 switched off and free. */
 function sampleCoupons(today: string): Coupon[] {
   const base = {
-    productId: null, minimumSubtotal: null, oncePerOrder: false, startsOn: "2026-01-01", endsOn: null, maxUses: null,
+    freeQuantity: null, productId: null, minimumSubtotal: null, oncePerOrder: false, startsOn: "2026-01-01", endsOn: null, maxUses: null,
     oncePerCustomer: false, active: true, uses: 0,
   };
   return [

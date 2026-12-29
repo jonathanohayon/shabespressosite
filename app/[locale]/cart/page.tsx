@@ -113,7 +113,7 @@ export default function CartPage() {
     if (!hydrated || items.length === 0 || promoRestored.current) return;
     promoRestored.current = true;
     const saved = savedCode();
-    if (saved) void applyPromo(saved, items.map(({ product, quantity }) => ({ id: product.id, quantity })));
+    if (saved) void applyPromo(saved);
   }, [hydrated, items, applyPromo]);
 
   // The cart can be reached long after the first page: prices are read again here.
@@ -248,7 +248,7 @@ export default function CartPage() {
     // The page's own figures were out of date.
     if (reason.kind !== "payment_unavailable") void refreshCatalog();
     // The code itself may have changed since: its new rule gives the new lines.
-    if (reason.kind === "price_changed" && code) void promo.apply(code, ordered.map(({ id, quantity }) => ({ id, quantity })));
+    if (reason.kind === "price_changed" && code) void promo.apply(code);
     // The next purchase is another attempt.
     if (reason.kind === "already_paid") forgetAttempt();
     if (reason.kind !== "invalid" && reason.kind !== "payment_unavailable") setRefusal(reason);
@@ -428,7 +428,7 @@ export default function CartPage() {
           </ul>
 
           {ONLINE_PAYMENT_OPEN && !locked && (
-            <PromoCode code={promo.rule?.code ?? null} refusal={promoRefusal} busy={promo.busy} onApply={(text) => void promo.apply(text, ordered.map(({ id, quantity }) => ({ id, quantity })))} onRemove={() => promo.remove()} />
+            <PromoCode code={promo.rule?.code ?? null} refusal={promoRefusal} busy={promo.busy} onApply={(text) => void promo.apply(text)} onRemove={() => promo.remove()} />
           )}
 
           <dl className="space-y-2 border-t border-line pt-4">

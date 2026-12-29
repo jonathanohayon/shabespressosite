@@ -11,9 +11,14 @@ import type { WholeShekels } from "@/lib/catalog/types";
 export type CouponRule = {
   /** As the shop wrote it. */
   code: string;
-  type: "amount" | "percent" | "free_shipping";
-  /** Whole shekels, or 1 to 100, or 0 for free shipping. */
+  type: "amount" | "percent" | "free_shipping" | "fixed_price" | "buy_get";
+  /**
+   * Whole shekels off, or 1 to 100, or 0 for free shipping, or the price itself for
+   * "fixed_price" (always one product), or how many machines to pay for with "buy_get".
+   */
   value: number;
+  /** "buy_get" only: the machines given on top of `value`, once per order, the cheapest ones. */
+  freeQuantity: number | null;
   /** null = every product. */
   productId: string | null;
   /** Of the products, delivery excluded. With it, an amount is taken once off the whole order. */
@@ -39,7 +44,11 @@ export type DiscountedAmounts = {
   total: number;
 };
 
-export type CouponMismatch = { reason: "minimum_not_reached"; minimum: WholeShekels } | { reason: "not_applicable" };
+export type CouponMismatch =
+  | { reason: "minimum_not_reached"; minimum: WholeShekels }
+  /** `quantity`: the machines the cart needs, the `free` ones included. */
+  | { reason: "quantity_not_reached"; quantity: number; free: number }
+  | { reason: "not_applicable" };
 
 /** Like `toForeign`, but down: here a rounding up would be the shop's loss. */
 const toForeignDown = (shekels: number, { tenThousandths }: Pick<ExchangeRate, "tenThousandths">): number =>
@@ -61,6 +70,19 @@ function split(whole: number, lines: { id: string; weight: number; room: number 
   return Object.fromEntries(lines.map(({ id }, i) => [id, shares[i]]));
 }
 
+/** The `count` cheapest machines, as lines. */
+function cheapestUnits(lines: CouponLine[], count: number): CouponLine[] {
+  let left = count;
+  return [...lines]
+    .sort((a, b) => a.price - b.price)
+    .map((line) => {
+      const quantity = Math.min(left, line.quantity);
+      left -= quantity;
+      return { ...line, quantity };
+    })
+    .filter(({ quantity }) => quantity > 0);
+}
+
 /**
  * `rate` = in dollars or euros. The discount is decided in shekels, rounded up to a whole
  * one, then converted and rounded down; only one that leaves no shekel leaves no dollar.
@@ -73,13 +95,18 @@ export function applyCoupon(
   rate?: Pick<ExchangeRate, "tenThousandths"> | null,
 ): { ok: true; amounts: DiscountedAmounts } | ({ ok: false } & CouponMismatch) {
   const { type, value, productId, minimumSubtotal, oncePerOrder } = rule;
+  const freeQuantity = type === "buy_get" ? (rule.freeQuantity ?? 0) : 0;
   const delivery = shippingCost ?? 0;
   const inShekels = lines.reduce((sum, { price, quantity }) => sum + price * quantity, 0);
   if (minimumSubtotal !== null && inShekels < minimumSubtotal) {
     return { ok: false, reason: "minimum_not_reached", minimum: minimumSubtotal };
   }
-  const eligible = lines.filter(({ id }) => productId === null || id === productId);
+  // A price that is already as low is left alone: a coupon never raises it.
+  const eligible = lines.filter(({ id, price }) => (productId === null || id === productId) && (type !== "fixed_price" || price > value));
   if (!eligible.length) return { ok: false, reason: "not_applicable" };
+  if (type === "buy_get" && eligible.reduce((sum, { quantity }) => sum + quantity, 0) < value + freeQuantity) {
+    return { ok: false, reason: "quantity_not_reached", quantity: value + freeQuantity, free: freeQuantity };
+  }
 
   const plain = rate
     ? inForeign(lines, delivery, rate)
@@ -95,23 +122,24 @@ export function applyCoupon(
     return { ok: true, amounts };
   }
 
-  const cheapest = eligible.reduce((low, line) => (line.price < low.price ? line : low));
-  const units = oncePerOrder ? [{ ...cheapest, quantity: 1 }] : eligible;
+  /** What is taken off one machine of this price, for the types that work machine by machine. */
+  const offEach = (price: number) => (type === "buy_get" ? price : type === "fixed_price" ? price - value : Math.min(value, price));
+  const units = type === "buy_get" ? cheapestUnits(eligible, freeQuantity) : oncePerOrder ? cheapestUnits(eligible, 1) : eligible;
   const base = units.reduce((sum, { price, quantity }) => sum + price * quantity, 0);
   const off =
     type === "percent"
       ? Math.ceil((base * value) / 100)
       : minimumSubtotal !== null
         ? Math.min(value, base)
-        : units.reduce((sum, { price, quantity }) => sum + Math.min(value, price) * quantity, 0);
+        : units.reduce((sum, { price, quantity }) => sum + offEach(price) * quantity, 0);
 
   const convertedBase = units.reduce((sum, { id, quantity }) => sum + unitPrices[id] * quantity, 0);
   const discount = !rate ? off : off === base ? convertedBase : toForeignDown(off, rate);
   // An amount is the same on each machine, whatever its price.
-  const perUnit = type === "amount" && minimumSubtotal === null;
+  const perUnit = type !== "percent" && minimumSubtotal === null;
   const shares = split(discount, units.map(({ id, price, quantity }) => ({
     id,
-    weight: (perUnit ? Math.min(value, price) : price) * quantity,
+    weight: (perUnit ? offEach(price) : price) * quantity,
     room: unitPrices[id] * quantity,
   })));
   return {
@@ -132,7 +160,7 @@ export function canCostNothing(
   { type, value, productId, minimumSubtotal }: Pick<CouponRule, "type" | "value" | "productId" | "minimumSubtotal">,
   products: { id: string; price: WholeShekels }[],
 ): boolean {
-  if (type === "free_shipping") return false;
+  if (type !== "percent" && type !== "amount") return false;
   return products.some(({ id, price }) => {
     if (productId !== null && id !== productId) return false;
     const least = Math.max(price, minimumSubtotal ?? 0);

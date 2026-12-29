@@ -42,6 +42,7 @@
       "used_up": "הקוד כבר נוצל במספר הפעמים המרבי.",
       "already_used": "כבר השתמשתם בקוד הזה עם כתובת האימייל הזאת.",
       "minimum_not_reached": "הקוד תקף בקניית מכונות החל מ-<minimum></minimum>.",
+      "quantity_not_reached": "עם {quantity} מכונות שהקוד חל עליהן בעגלה, {free, plural, one {הזולה ביותר במתנה} other {# הזולות ביותר במתנה}}.",
       "not_applicable": "הקוד לא חל על אף מכונה בעגלה.",
       "too_many_tries": "יותר מדי ניסיונות. נסו שוב בעוד {minutes, plural, one {דקה} other {# דקות}}, או הזמינו בלי קוד.",
       "unavailable": "לא ניתן לבדוק את הקוד כרגע. נסו שוב."
