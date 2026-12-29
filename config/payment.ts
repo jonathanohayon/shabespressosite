@@ -12,17 +12,11 @@ import type { Locale } from "@/config/locales";
  * false = the shop takes orders on WhatsApp: no personal details asked, no payment
  * link given, no order recorded, no payment methods shown. true reopens everything.
  * Reopened on 2026-12-22 by the owner's decision, although Hyp does not yet bring
- * buyers back: see HYP_RETURNS_BUYERS.
+ * buyers back: it keeps them on its own page after they pay, so the owner finds the
+ * payment in Hyp and records it by hand. The checkout does not say so, by the owner's
+ * decision of 2026-12-29.
  */
 export const ONLINE_PAYMENT_OPEN: boolean = true;
-
-/**
- * false = Hyp keeps buyers on its own page after they pay, so the site does not
- * confirm the order: the owner finds the payment in Hyp and records it by hand.
- * Buyers are told so above the payment page. true, once a real payment came back,
- * removes that sentence.
- */
-export const HYP_RETURNS_BUYERS: boolean = false;
 
 /**
  * true = a buyer abroad who chose this money pays in it with PayPal. Prices are shown in it either way.
