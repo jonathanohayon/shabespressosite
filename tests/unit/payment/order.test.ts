@@ -172,6 +172,15 @@ describe("rejections", () => {
     expect(errorOf(checkout({ customer: { ...customer, ...over } }))).toBe("invalid_customer");
   });
 
+  it("asks for no address when the buyer comes to fetch the order", () => {
+    const { firstName, lastName, email, phone } = customer;
+    const shipping = { method: "pickup", city: "Jerusalem" };
+    const result = buildOrderDraft(checkout({ shipping, customer: { firstName, lastName, email, phone } }), catalog);
+    expect(result).toMatchObject({ ok: true, draft: { customer: { address: "", city: "", country: "IL" }, shipping: { cost: 0 } } });
+    expect(errorOf(checkout({ shipping, customer: { firstName, lastName, email } }))).toBe("invalid_customer");
+    expect(errorOf(checkout({ shipping, customer: { firstName, lastName, email, phone, address: 1 } }))).toBe("invalid_customer");
+  });
+
   it("requires a zip outside Israel only", () => {
     expect(errorOf(checkout({ shipping: { method: "home", country: "FR" } }))).toBe("invalid_customer");
   });

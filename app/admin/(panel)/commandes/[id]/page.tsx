@@ -119,11 +119,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   <Detail label="Téléphone">
                     <a href={`tel:${customer.phone.replace(/[^+\d]/g, "")}`} className="underline underline-offset-4">{customer.phone}</a>
                   </Detail>
-                  <Detail label="Adresse">
-                    {customer.address}
-                    <br />
-                    {customer.zip} {customer.city}, {countryName(customer.country)}
-                  </Detail>
+                  {customer.address && (
+                    <Detail label="Adresse">
+                      {customer.address}
+                      <br />
+                      {customer.zip} {customer.city}, {countryName(customer.country)}
+                    </Detail>
+                  )}
                 </dl>
               ) : (
                 <p className="mt-3 text-muted">Coordonnées supprimées : commande non payée depuis plus de 30 jours.</p>

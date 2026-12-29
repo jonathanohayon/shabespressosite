@@ -132,7 +132,8 @@ function text(input: Record<string, unknown>, field: keyof typeof MAX_LENGTH) {
   return trimmed;
 }
 
-function parseCustomer(input: unknown, country: string): Customer | null {
+/** `address` and `city` are "" for a pickup: the buyer is not asked for them. */
+function parseCustomer(input: unknown, { shipping: { method }, country }: { shipping: ShippingChoice; country: string }): Customer | null {
   if (!isRecord(input)) return null;
   const firstName = text(input, "firstName");
   const lastName = text(input, "lastName");
@@ -141,7 +142,8 @@ function parseCustomer(input: unknown, country: string): Customer | null {
   const address = text(input, "address");
   const city = text(input, "city");
   const zip = text(input, "zip");
-  if (!firstName || !lastName || !email || !phone || !address || !city) return null;
+  if (!firstName || !lastName || !email || !phone || address === null || city === null) return null;
+  if (method === "home" && (!address || !city)) return null;
   if (!EMAIL_RE.test(email)) return null;
   if (zip === null || (country !== "IL" && !zip)) return null;
   return {
@@ -188,7 +190,7 @@ export function buildOrderDraft(
   const delivery = parseShipping(input.shipping, items, catalog);
   if (!delivery) return { ok: false, problem: { error: "invalid_shipping" } };
 
-  const customer = parseCustomer(input.customer, delivery.country);
+  const customer = parseCustomer(input.customer, delivery);
   if (!customer) return { ok: false, problem: { error: "invalid_customer" } };
 
   const offSale = catalog.products.filter((p) => !p.available).map((p) => p.id);
