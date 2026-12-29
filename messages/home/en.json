@@ -29,7 +29,7 @@
       "press": { "title": "Press by hand", "text": "The espresso runs into the cup, with nothing to switch on." }
     },
     "machines": {
-      "title": "Three machines, three ways to use them",
+      "title": "Three machines",
       "view": "View",
       "for": {
         "soprano-shabespresso": "For home and travel. The light one, at 560 g, for capsules and ground coffee.",

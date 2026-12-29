@@ -1,7 +1,7 @@
 /**
  * Payment methods that work on Hyp's page: only what this terminal
  * was seen to offer there (22 December 2026: card and Google Pay).
- * Apple Pay is on in the account, and shown only to devices that can use it.
+ * Apple Pay is on in the account; its button is greyed out on a device that cannot use it.
  * PayPal is not on Hyp's page: it is added once the server has its keys.
  * "bit" is ready, greyed out at the payment step: add the word below once the
  * method shows on Hyp's page for this terminal, never before.
