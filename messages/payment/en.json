@@ -2,7 +2,6 @@
   "Payment": {
     "methods": "Payment methods",
     "securedBy": "Secure payment by Hyp",
-    "stepCart": "Cart",
     "stepDetails": "Your details",
     "stepPay": "Payment",
     "stepDone": "Step completed",

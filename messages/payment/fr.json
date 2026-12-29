@@ -2,7 +2,6 @@
   "Payment": {
     "methods": "Moyens de paiement",
     "securedBy": "Paiement sécurisé par Hyp",
-    "stepCart": "Panier",
     "stepDetails": "Coordonnées",
     "stepPay": "Paiement",
     "stepDone": "Étape terminée",

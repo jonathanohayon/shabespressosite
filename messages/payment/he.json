@@ -2,7 +2,6 @@
   "Payment": {
     "methods": "אמצעי תשלום",
     "securedBy": "תשלום מאובטח באמצעות Hyp",
-    "stepCart": "עגלה",
     "stepDetails": "פרטים",
     "stepPay": "תשלום",
     "stepDone": "השלב הושלם",

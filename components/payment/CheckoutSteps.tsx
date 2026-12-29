@@ -1,18 +1,17 @@
 import { useTranslations } from "next-intl";
 
 const STEPS = [
-  { id: "cart", label: "stepCart" },
   { id: "details", label: "stepDetails" },
   { id: "pay", label: "stepPay" },
 ] as const;
 
-/** Where the buyer is. The delivery choice is part of the details. */
+/** Where the buyer is. The cart and the delivery choice are on the page of the details. */
 export default function CheckoutSteps({ current }: { current: "details" | "pay" }) {
   const t = useTranslations("Payment");
   const index = STEPS.findIndex((s) => s.id === current);
 
   return (
-    <ol className="mt-6 flex max-w-xl items-center gap-1.5 text-[0.8125rem] sm:gap-3 sm:text-sm">
+    <ol className="mt-6 flex max-w-sm items-center gap-1.5 text-[0.8125rem] sm:gap-3 sm:text-sm">
       {STEPS.map(({ id, label }, i) => (
         <li
           key={id}
