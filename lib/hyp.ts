@@ -93,9 +93,10 @@ export async function createPaymentUrl(order: Order): Promise<string> {
     ClientLName: c.lastName,
     email: c.email,
     cell: c.phone,
-    street: c.address,
-    city: c.city,
   });
+  // A buyer who comes to fetch the order gives no address.
+  if (c.address) params.set("street", c.address);
+  if (c.city) params.set("city", c.city);
   if (c.zip) params.set("zip", c.zip);
   if (order.invoiceBy === "hyp") {
     // Hyp issues the tax invoice with the payment and e-mails it to `email`.
