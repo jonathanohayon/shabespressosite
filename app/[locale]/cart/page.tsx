@@ -30,11 +30,12 @@ import { linesOf, type Agreed, type OrderLines } from "@/lib/payment/agreed-line
 import { applyCoupon } from "@/lib/coupons/discount";
 import { savedCode } from "@/lib/coupons/link";
 import { countryName } from "@/lib/countries";
-import { addCustoms, customsFee } from "@/lib/catalog/customs";
+import { addCustoms, customsFee, customsUnknown } from "@/lib/catalog/customs";
 import { homeDeliveryFee } from "@/lib/catalog/pricing";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
 import PickupDetails from "@/components/pickup/PickupDetails";
 import { Link } from "@/lib/navigation";
+import { WHATSAPP_URL } from "@/components/info/contact";
 import { isIsraeliPhone } from "@/lib/phone";
 import { forgetAttempt, toCheckoutRequest, type Refusal } from "@/lib/payment/checkout-client";
 
@@ -130,6 +131,8 @@ export default function CartPage() {
     headingRef.current?.scrollIntoView({ block: "center" });
   }, [step]);
 
+  /** Before a country is chosen, it says that customs will be added. */
+  const customsToCome = method === "home" && customsUnknown(country, items.map(({ product }) => product), catalog);
   const errors = useMemo(() => {
     const e: Partial<Record<FieldName | "country", string>> = {};
     // Only what this order needs: somebody who comes to fetch it is asked for no address.
@@ -139,8 +142,9 @@ export default function CartPage() {
     if (method === "home" && abroad && !info.zip.trim()) e.zip = t("errorZipNonIL");
     // The carrier calls before it comes.
     if (method === "home" && !abroad && info.phone.trim() && !isIsraeliPhone(info.phone)) e.phone = t("errorPhoneIL");
+    if (country && customsToCome) e.country = t("customsWriteUs");
     return e;
-  }, [info, method, abroad, country, t]);
+  }, [info, method, abroad, country, customsToCome, t]);
   const invalidFields = Object.keys(errors) as (keyof typeof errors)[];
 
   const shippingValid = method === "home" || (pickup && pickupPoint !== undefined);
@@ -180,8 +184,6 @@ export default function CartPage() {
     );
   }
 
-  /** A machine that customs are due for goes abroad, and the shop does not know what they are there. */
-  const customsUnknown = method === "home" && country !== "IL" && items.some(({ product }) => catalog.products.find(({ id }) => id === product.id)?.customs);
   const hasOffSale = items.some((i) => !i.available);
   const feeTo = (code: string) =>
     homeDeliveryFee(
@@ -453,10 +455,10 @@ export default function CartPage() {
                     <dt className="text-muted">{t("customs")}</dt>
                     <dd><Price amount={lines.customs} currency={currency} about={about} /></dd>
                   </div>
-                ) : customsUnknown && (
+                ) : customsToCome && (
                   <div>
                     <dt className="sr-only">{t("customs")}</dt>
-                    <dd className="text-sm text-muted">{t(country ? "customsOnArrival" : "customsByCountry")}</dd>
+                    <dd className="text-sm text-muted">{t(country ? "customsToAsk" : "customsByCountry")}</dd>
                   </div>
                 )}
                 {code && !codeRefused && (
@@ -558,10 +560,15 @@ export default function CartPage() {
                           locale={locale}
                           label={t("country")}
                           placeholder={t("chooseCountry")}
-                          error={infoTried ? errors.country : undefined}
+                          error={infoTried || customsToCome && country ? errors.country : undefined}
                           value={countryAbroad}
                           onChange={setCountryAbroad}
                         />
+                        {customsToCome && country && (
+                          <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-copper underline underline-offset-4">
+                            {t("whatsapp")}
+                          </a>
+                        )}
                       </div>
                     )}
                     <div className="sm:col-span-2">{field("address", "street-address")}</div>

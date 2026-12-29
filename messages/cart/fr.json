@@ -35,7 +35,8 @@
     "shippingLater": "À choisir",
     "customs": "Frais de douane",
     "customsByCountry": "Des frais de douane s’ajoutent, selon le pays.",
-    "customsOnArrival": "Les frais de douane de ce pays se règlent à la livraison.",
+    "customsToAsk": "Frais de douane : à calculer avec vous",
+    "customsWriteUs": "Pour ce pays, écrivez-nous avant de commander : nous calculons d’abord les frais de douane.",
     "country": "Pays",
     "chooseCountry": "Choisissez un pays",
     "nextPay": "Continuer vers le paiement",
@@ -45,6 +46,7 @@
     "offSaleLine": "Bientôt de retour. Retirez cette machine pour continuer.",
     "privacyLink": "Comment nous utilisons vos données",
     "offSaleBlock": "Retirez du panier les machines qui ne sont plus en vente pour continuer.",
-    "shippingToAgree": "À préciser"
+    "shippingToAgree": "À préciser",
+    "whatsapp": "Écrire sur WhatsApp"
   }
 }

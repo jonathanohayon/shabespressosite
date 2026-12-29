@@ -6,7 +6,7 @@ vi.mock("@/config/payment", async (load) => ({
   FOREIGN_OPEN: { USD: true, EUR: true },
 }));
 
-import { CUSTOMS_RATES } from "@/config/customs";
+import { CUSTOMS_RATES, UNCONFIRMED_RATES } from "@/config/customs";
 import { adminService } from "@/lib/admin/service";
 import { MIGRATIONS } from "@/lib/db/migrations";
 import { getRates } from "@/lib/orders/rates";
@@ -43,7 +43,7 @@ it("keeps orders in shekels and in dollars, while the version before still runs"
   expect((await getRates()).USD?.tenThousandths).toBe(33330);
   expect(await adminService.getOrder("SBSHEKELS")).toMatchObject({ total: 324, foreign: null });
   expect(await adminService.getOrder("SBDOLLARS")).toMatchObject({ total: 324, foreign: { currency: "USD", ...DOLLARS } });
-  expect((await old.query("SELECT value FROM shop_values")).rows).toEqual([{ value: { kept: 1, customs: CUSTOMS_RATES } }]);
+  expect((await old.query("SELECT value FROM shop_values")).rows).toEqual([{ value: { kept: 1, customs: [...CUSTOMS_RATES, ...UNCONFIRMED_RATES] } }]);
   const after = (await old.query("SELECT * FROM orders ORDER BY id")).rows;
   expect(after).toEqual(before.map((row) => ({ ...row, discount_agorot: 0, coupon_id: null, coupon: null, confirmation: null, invoice_by: null, invoice_number: null, invoice_url: null, handed_at: null, tracking: null, notice: "not_due", notice_at: null, customs_agorot: 0, foreign_amounts: row.dollars && { currency: "USD", ...DOLLARS } })));
 

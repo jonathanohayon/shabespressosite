@@ -1,4 +1,4 @@
-import { CUSTOMS_RATES } from "@/config/customs";
+import { CUSTOMS_RATES, UNCONFIRMED_RATES } from "@/config/customs";
 
 /**
  * Applied in order, once each, at start. Never edit one that has reached
@@ -326,5 +326,15 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
       UPDATE shop_values SET value = value || '${JSON.stringify({ customs: CUSTOMS_RATES })}'::jsonb
         WHERE key = 'settings' AND NOT value ? 'customs';
     `,
+  },
+  {
+    // Only the countries that the owner has not added.
+    id: "022-more-customs",
+    sql: UNCONFIRMED_RATES.map(
+      (rate) => `
+      UPDATE shop_values SET value = jsonb_set(value, '{customs}', (value->'customs') || '${JSON.stringify([rate])}'::jsonb)
+        WHERE key = 'settings' AND value ? 'customs'
+          AND NOT value->'customs' @> '${JSON.stringify([{ country: rate.country }])}'::jsonb;`,
+    ).join(""),
   },
 ];

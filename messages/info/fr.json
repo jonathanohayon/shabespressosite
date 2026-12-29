@@ -15,7 +15,7 @@
     "abroad": "Hors d'Israël",
     "abroadOwn": "{name}, hors d'Israël, par machine",
     "abroadNote": "Si la commande contient {names}, ce prix par machine remplace le prix général, et les autres machines n'ajoutent rien.",
-    "customsNote": "Pour {names}, les frais de douane du pays de livraison s'ajoutent. Le panier les affiche avant le paiement, une fois le pays choisi.",
+    "customsNote": "Pour {names}, les frais de douane du pays de livraison s'ajoutent. Le panier les affiche avant le paiement, une fois le pays choisi. Pour un pays sans tarif, écrivez-nous avant de commander.",
     "time": "En Israël, comptez environ 5 jours. Pour un envoi à l'étranger, écrivez-nous pour connaître le délai vers votre pays.",
     "warrantyTitle": "Garantie",
     "warranty": "Nos machines sont garanties 12 mois. En cas de problème, écrivez-nous.",
