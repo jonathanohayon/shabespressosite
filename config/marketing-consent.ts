@@ -1,5 +1,6 @@
 /**
- * The unticked box at checkout that asks to send marketing e-mails. Browser-safe.
+ * The unticked box that asked at checkout to send marketing e-mails. Browser-safe.
+ * Not shown since 2026-12-29, by the owner's decision: kept for the orders that answered it.
  *
  * An order stores the version the buyer saw, so a published version is evidence:
  * never edit or remove one. To change the wording, add a version and make it
