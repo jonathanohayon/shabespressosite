@@ -16,6 +16,7 @@ import { inForeign, type ForeignAmounts, type Rates } from "@/lib/exchange-rate"
 import { applyCoupon } from "@/lib/coupons/discount";
 import type { Coupon, CouponRefusal, OrderCoupon } from "@/lib/coupons/types";
 import type { CreatePaymentError } from "./checkout-contract";
+import { isIsraeliPhone } from "@/lib/phone";
 
 export type OrderDraft = {
   locale: Locale;
@@ -149,6 +150,8 @@ function parseCustomer(input: unknown, { shipping: { method }, country }: { ship
   if (!firstName || !lastName || !email || !phone || address === null || city === null) return null;
   if (method === "home" && (!address || !city)) return null;
   if (!EMAIL_RE.test(email)) return null;
+  // The carrier calls before it comes.
+  if (method === "home" && country === "IL" && !isIsraeliPhone(phone)) return null;
   if (zip === null || (country !== "IL" && !zip)) return null;
   return {
     firstName,

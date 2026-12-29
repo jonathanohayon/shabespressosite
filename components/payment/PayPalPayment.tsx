@@ -4,7 +4,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { WHATSAPP_URL } from "@/components/info/contact";
 import Price from "@/components/Price";
-import Choice from "./Choice";
+import TileChoice, { CardIcon } from "@/components/TileChoice";
+import { PAYPAL_PATH } from "./marks";
+import WalletMarks from "./WalletMarks";
 import type { ForeignCurrency } from "@/config/currencies";
 import { pickLocale } from "@/config/locales";
 import { useRouter } from "@/lib/navigation";
@@ -157,25 +159,39 @@ export default function PayPalPayment({ clientId, request, foreign, onRefused, m
         </div>
       )}
       {!open && (
-        <fieldset className="mb-5 mt-4 space-y-3">
-          <legend className="sr-only">{tp("methods")}</legend>
-          <Choice
+        <div className="mb-6 mt-4">
+          <TileChoice
             name="payment-means"
-            checked={means === "card"}
-            onSelect={() => onMeans("card")}
-            title={tp("card")}
-            detail={foreign ? tp("charged.ILS") : undefined}
-            price={foreign && <Price amount={foreign.card} />}
+            label={tp("methods")}
+            value={means}
+            onSelect={onMeans}
+            options={[
+              {
+                key: "card",
+                title: tp("card"),
+                icon: <CardIcon />,
+                detail: (
+                  <>
+                    <WalletMarks />
+                    {foreign && <Charged text={tp("charged.ILS")} price={<Price amount={foreign.card} />} />}
+                  </>
+                ),
+              },
+              {
+                key: "paypal",
+                title: "PayPal",
+                icon: (
+                  <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="currentColor">
+                    <path d={PAYPAL_PATH} />
+                  </svg>
+                ),
+                detail: foreign && (
+                  <Charged text={tp(`charged.${foreign.currency}`)} price={<Price amount={foreign.paypal} currency={foreign.currency} />} />
+                ),
+              },
+            ]}
           />
-          <Choice
-            name="payment-means"
-            checked={means === "paypal"}
-            onSelect={() => onMeans("paypal")}
-            title="PayPal"
-            detail={foreign ? tp(`charged.${foreign.currency}`) : undefined}
-            price={foreign && <Price amount={foreign.paypal} currency={foreign.currency} />}
-          />
-        </fieldset>
+        </div>
       )}
       {/* Hidden, not removed: after a refusal PayPal goes on in the same window. */}
       <section aria-label="PayPal" hidden={open !== null || means !== "paypal"}>
@@ -195,6 +211,16 @@ export default function PayPalPayment({ clientId, request, foreign, onRefused, m
         <p role="status" className="mt-3 text-sm empty:hidden">{notice && t(notice)}</p>
       </section>
       {!resumed && <div hidden={open !== null || means !== "card"}>{children}</div>}
+    </>
+  );
+}
+
+/** What this means of payment takes from the buyer, when the two differ. */
+function Charged({ text, price }: { text: string; price: React.ReactNode }) {
+  return (
+    <>
+      <span className="block font-semibold text-ink">{price}</span>
+      <span className="block">{text}</span>
     </>
   );
 }
