@@ -57,8 +57,8 @@ export const products: Product[] = [
     price: 295,
     originalPrice: 295,
     currency: "ILS",
-    image: "/soprano.jpg",
-    images: ["/soprano.jpg", "/soprano-capsules.png", "/soprano-video.mp4"],
+    image: "/soprano-hero.jpg",
+    images: ["/soprano-hero.jpg", "/soprano.jpg", "/soprano-capsules.png", "/soprano-video.mp4"],
     features: {
       fr: [
         "Sans batterie ni électricité",
