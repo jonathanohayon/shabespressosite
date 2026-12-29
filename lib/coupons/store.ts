@@ -18,6 +18,7 @@ export type CouponRow = {
   name: string;
   type: Coupon["type"];
   value: number;
+  free_quantity: number | null;
   product_id: string | null;
   minimum_subtotal: number | null;
   once_per_order: boolean;
@@ -33,7 +34,7 @@ export type CouponRow = {
 export const COUNTED_ORDER = "status = 'paid' AND cancelled_at IS NULL AND refund <> 'refunded'";
 
 /** Counted each time, so that no counter can drift from the orders. */
-export const COUPON_COLUMNS = `id, code, name, type, value, product_id, minimum_subtotal, once_per_order, starts_on, ends_on,
+export const COUPON_COLUMNS = `id, code, name, type, value, free_quantity, product_id, minimum_subtotal, once_per_order, starts_on, ends_on,
   max_uses, once_per_customer, active,
   (SELECT count(*)::int FROM orders
     WHERE coupon_id = coupons.id AND ${COUNTED_ORDER}) AS uses`;
@@ -45,6 +46,7 @@ export const toCoupon = (row: CouponRow): Coupon => ({
   name: row.name,
   type: row.type,
   value: row.value,
+  freeQuantity: row.free_quantity,
   productId: row.product_id,
   minimumSubtotal: row.minimum_subtotal,
   oncePerOrder: row.once_per_order,
@@ -97,11 +99,12 @@ export async function saveCoupon(id: string | null, input: CouponInput): Promise
     const values = [
       input.code, codeKey(input.code), input.name, input.type, input.value, input.productId, input.minimumSubtotal,
       input.oncePerOrder, input.startsOn, input.endsOn, input.maxUses, input.oncePerCustomer,
+      input.freeQuantity,
     ];
     if (before) {
       await client.query(
         `UPDATE coupons SET code = $2, code_key = $3, name = $4, type = $5, value = $6, product_id = $7, minimum_subtotal = $8,
-                once_per_order = $9, starts_on = $10, ends_on = $11, max_uses = $12, once_per_customer = $13 WHERE id = $1`,
+                once_per_order = $9, starts_on = $10, ends_on = $11, max_uses = $12, once_per_customer = $13, free_quantity = $14 WHERE id = $1`,
         [before.id, ...values],
       );
       // `before` holds more fields than the form: only those of the form are compared.
@@ -112,8 +115,8 @@ export async function saveCoupon(id: string | null, input: CouponInput): Promise
     }
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO coupons (code, code_key, name, type, value, product_id, minimum_subtotal,
-                            once_per_order, starts_on, ends_on, max_uses, once_per_customer)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+                            once_per_order, starts_on, ends_on, max_uses, once_per_customer, free_quantity)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
       values,
     );
     await history(client, rows[0].id, "created", null, input);

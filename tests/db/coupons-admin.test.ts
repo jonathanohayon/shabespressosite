@@ -18,7 +18,7 @@ import { query } from "@/lib/db";
 import { products } from "@/lib/products";
 
 const coupon = (over: object = {}): CouponInput => ({
-  code: "SAMPLE10", name: "Ten off", type: "percent", value: 10, productId: null, minimumSubtotal: null, oncePerOrder: false,
+  code: "SAMPLE10", name: "Ten off", type: "percent", value: 10, freeQuantity: null, productId: null, minimumSubtotal: null, oncePerOrder: false,
   startsOn: "2026-12-01", endsOn: null, maxUses: null, oncePerCustomer: false, ...over,
 });
 const request = (method: string, body?: unknown, origin = "https://shop.test") =>
@@ -99,6 +99,11 @@ it.each<[string, object, string[]]>([
   ["a minimum of 0", { minimumSubtotal: 0 }, ["invalid_minimum"]],
   ["a product and once, with a minimum", { minimumSubtotal: 500, productId: products[0].id, oncePerOrder: true }, ["product_with_minimum", "once_with_minimum"]],
   ["free shipping for one product", { type: "free_shipping", productId: products[0].id }, ["shipping_for_order_only"]],
+  ["a sale price for every machine", { type: "fixed_price", value: 199 }, ["unknown_product"]],
+  ["a sale price with a minimum", { type: "fixed_price", value: 199, productId: products[0].id, minimumSubtotal: 500 }, ["product_with_minimum"]],
+  ["free machines without a number", { type: "buy_get", value: 2 }, ["invalid_free_quantity"]],
+  ["too many free machines", { type: "buy_get", value: 51, freeQuantity: 51 }, ["invalid_value", "invalid_free_quantity"]],
+  ["free machines with a minimum", { type: "buy_get", value: 2, freeQuantity: 1, minimumSubtotal: 500 }, ["buy_get_alone"]],
   ["an end before the start", { endsOn: "2026-11-30" }, ["invalid_dates"]],
   ["no start", { startsOn: null }, ["invalid_dates"]],
   ["a limit of 0", { maxUses: 0 }, ["invalid_max_uses"]],
@@ -111,6 +116,17 @@ it.each<[string, object, string[]]>([
 
 it("saves free shipping with a minimum, whatever value came with it", async () => {
   expect((await add({ type: "free_shipping", value: null, minimumSubtotal: 500 })).body.value).toMatchObject({ value: 0, minimumSubtotal: 500 });
+});
+
+it("saves a sale price and free machines, and turns one into the other", async () => {
+  const sale = { type: "fixed_price", value: 199, productId: products[0].id, oncePerOrder: true } as const;
+  const { id } = (await add(sale)).body.value;
+  expect((await admin.listCoupons())[0]).toMatchObject({ ...sale, freeQuantity: null });
+  const gift = { type: "buy_get", value: 2, freeQuantity: 1 } as const;
+  expect(await admin.saveCoupon(id, coupon(gift))).toMatchObject({ ok: true });
+  expect((await admin.listCoupons())[0]).toMatchObject({ ...gift, productId: null, oncePerOrder: false });
+  expect(await admin.saveCoupon(id, coupon())).toMatchObject({ ok: true });
+  expect((await admin.listCoupons())[0]).toMatchObject({ type: "percent", freeQuantity: null });
 });
 
 describe("the number of uses", () => {

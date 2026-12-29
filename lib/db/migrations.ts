@@ -337,4 +337,29 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
           AND NOT value->'customs' @> '${JSON.stringify([{ country: rate.country }])}'::jsonb;`,
     ).join(""),
   },
+  {
+    // Two more kinds of coupons. The checks that list the kinds are replaced; no coupon changes.
+    id: "023-coupon-types",
+    sql: `
+      ALTER TABLE coupons ADD COLUMN free_quantity integer;
+      DO $$
+      DECLARE old_rule text;
+      BEGIN
+        FOR old_rule IN
+          SELECT conname FROM pg_constraint
+           WHERE conrelid = 'coupons'::regclass AND contype = 'c'
+             AND (pg_get_constraintdef(oid) LIKE '%free_shipping%' OR pg_get_constraintdef(oid) LIKE '%percent%')
+        LOOP
+          EXECUTE format('ALTER TABLE coupons DROP CONSTRAINT %I', old_rule);
+        END LOOP;
+      END $$;
+      ALTER TABLE coupons
+        ADD CONSTRAINT coupons_type CHECK (type IN ('amount', 'percent', 'free_shipping', 'fixed_price', 'buy_get')),
+        ADD CONSTRAINT coupons_value CHECK (CASE type WHEN 'percent' THEN value BETWEEN 1 AND 100 WHEN 'free_shipping' THEN value = 0 ELSE value > 0 END),
+        ADD CONSTRAINT coupons_free_quantity CHECK (CASE type WHEN 'buy_get' THEN free_quantity IS NOT NULL AND free_quantity > 0 ELSE free_quantity IS NULL END),
+        ADD CONSTRAINT coupons_minimum CHECK (type = 'free_shipping' OR minimum_subtotal IS NULL OR (product_id IS NULL AND NOT once_per_order)),
+        ADD CONSTRAINT coupons_fixed_price CHECK (type <> 'fixed_price' OR product_id IS NOT NULL),
+        ADD CONSTRAINT coupons_buy_get CHECK (type <> 'buy_get' OR (minimum_subtotal IS NULL AND NOT once_per_order));
+    `,
+  },
 ];

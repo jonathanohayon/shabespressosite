@@ -93,6 +93,8 @@ export default function PromoCode({ code: applied, refusal, busy, onApply, onRem
 export function PromoWhy(refusal: PromoRefusal) {
   return useTranslations("Promo").rich(`refused.${refusal.reason}`, {
     minimum: () => <ShopPrice shekels={"minimum" in refusal ? refusal.minimum : 0} exact />,
+    quantity: "quantity" in refusal ? refusal.quantity : 0,
+    free: "free" in refusal ? refusal.free : 0,
     minutes: "minutes" in refusal ? refusal.minutes : 1,
   });
 }

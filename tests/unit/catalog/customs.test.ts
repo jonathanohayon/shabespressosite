@@ -28,7 +28,7 @@ const order = (country: string, items: [string, number][], coupon?: Coupon, curr
   return result.draft;
 };
 const coupon = (over: Partial<Coupon>) =>
-  ({ id: "1", code: "X", type: "percent", value: 10, productId: null, minimumSubtotal: null, oncePerOrder: false, ...over }) as Coupon;
+  ({ id: "1", code: "X", type: "percent", value: 10, freeQuantity: null, productId: null, minimumSubtotal: null, oncePerOrder: false, ...over }) as Coupon;
 
 it("keeps a fee in dollars whole for a buyer in dollars, at any rate", () => {
   for (let rate = 25_000; rate < 45_000; rate += 7) {

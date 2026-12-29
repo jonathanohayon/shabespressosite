@@ -199,7 +199,7 @@ export type OrderDetail = OrderSummary & {
    * As it was when the order was placed, in shekels. For an order in dollars or euros, show
    * `foreign.discount`. `shippingWaived`: the delivery that free shipping took off.
    */
-  coupon: Pick<OrderCoupon, "code" | "type" | "value" | "discount" | "shippingWaived"> | null;
+  coupon: Pick<OrderCoupon, "code" | "type" | "value" | "freeQuantity" | "discount" | "shippingWaived"> | null;
   /** The carrier's number, or the address of its tracking page. */
   tracking: string | null;
   /** Pickup point id, for a pickup order. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyCoupon, canCostNothing, type CouponRule } from "@/lib/coupons/discount";
 
 const rule = (over: Partial<CouponRule>): CouponRule => ({
-  code: "SAMPLE", type: "percent", value: 10, productId: null, minimumSubtotal: null, oncePerOrder: false, ...over,
+  code: "SAMPLE", type: "percent", value: 10, freeQuantity: null, productId: null, minimumSubtotal: null, oncePerOrder: false, ...over,
 });
 const small = (quantity = 1) => ({ id: "small", price: 249, quantity });
 const large = (quantity = 1) => ({ id: "large", price: 990, quantity });
@@ -24,6 +24,12 @@ describe("in shekels", () => {
     ["once per order, the cheapest", rule({ type: "amount", value: 50, oncePerOrder: true }), [large(), small(3)], 50, { small: 5000 }],
     ["an amount with a minimum, once over 3 machines", rule({ type: "amount", value: 100, minimumSubtotal: 500 }), [small(3)], 100, { small: 10000 }],
     ["an amount with a minimum, over two products", rule({ type: "amount", value: 100, minimumSubtotal: 500 }), [small(3), large()], 100, { small: 4301, large: 5699 }],
+    ["a sale price, on each machine", rule({ type: "fixed_price", value: 199, productId: "small" }), [small(2), large()], 100, { small: 10000 }],
+    ["a sale price, once per order", rule({ type: "fixed_price", value: 199, productId: "small", oncePerOrder: true }), [small(2)], 50, { small: 5000 }],
+    ["2 bought, 1 free: the cheapest", rule({ type: "buy_get", value: 2, freeQuantity: 1 }), [large(2), small()], 249, { small: 24900 }],
+    ["1 bought, 2 free, over two products", rule({ type: "buy_get", value: 1, freeQuantity: 2 }), [large(2), small()], 1239, { small: 24900, large: 99000 }],
+    ["buy and get, once however many", rule({ type: "buy_get", value: 1, freeQuantity: 1 }), [small(6)], 249, { small: 24900 }],
+    ["buy and get, of one product", rule({ type: "buy_get", value: 1, freeQuantity: 1, productId: "large" }), [large(2), small(2)], 990, { large: 99000 }],
     ["everything", rule({ value: 100 }), [small(), large()], 1239, { small: 24900, large: 99000 }],
   ])("%s", (_name, coupon, lines, discount, shares) => {
     const result = amounts(coupon, lines, 35);
@@ -44,10 +50,20 @@ describe("in shekels", () => {
     expect(applyCoupon(minimum, [small(3)], 35).ok).toBe(true);
     // In shekels, whatever money is shown.
     expect(applyCoupon(minimum, [small(2)], 35, usd)).toMatchObject({ minimum: 500 });
-    for (const [coupon, lines] of [[rule({ productId: "large" }), [small()]], [rule({}), []]] as const) {
+    const gift = rule({ type: "buy_get", value: 2, freeQuantity: 1, productId: "small" });
+    expect(applyCoupon(gift, [small(2), large(5)], 35)).toEqual({ ok: false, reason: "quantity_not_reached", quantity: 3, free: 1 });
+    expect(applyCoupon(gift, [small(3)], 35).ok).toBe(true);
+    // A sale price never raises a price.
+    const dearer = [249, 300].map((value) => [rule({ type: "fixed_price", value, productId: "small" }), [small()]] as const);
+    for (const [coupon, lines] of [[rule({ productId: "large" }), [small()]], [rule({}), []], [gift, [large(3)]], ...dearer] as const) {
       expect(applyCoupon(coupon, [...lines], 35)).toEqual({ ok: false, reason: "not_applicable" });
     }
   });
+});
+
+it("in dollars, a free machine is entirely free and a sale price rounds the discount down", () => {
+  expect(amounts(rule({ type: "buy_get", value: 1, freeQuantity: 1 }), [small(2)], 0, usd)).toMatchObject({ subtotal: 150, discount: 75, total: 75 });
+  expect(amounts(rule({ type: "fixed_price", value: 199, productId: "small" }), [small()], 0, usd)).toMatchObject({ discount: 15, total: 60 });
 });
 
 it("in dollars, rounds the discount down, except when nothing is left to pay", () => {
@@ -69,7 +85,11 @@ it("always adds up, never goes below 0 and never touches the delivery", () => {
       type, value: 1 + pick(type === "percent" ? 100 : 2500),
       productId: kind === 0 && pick(2) ? "a" : null, minimumSubtotal: kind === 1 ? 1 : null, oncePerOrder: kind === 2,
     });
+    const extra = pick(4);
+    if (extra === 0) Object.assign(coupon, { type: "fixed_price", value: 1 + pick(lines[0].price), productId: "a", minimumSubtotal: null });
+    if (extra === 1) Object.assign(coupon, { type: "buy_get", value: 1 + pick(3), freeQuantity: 1 + pick(3), minimumSubtotal: null, oncePerOrder: false });
     const delivery = pick(80);
+    if (extra < 2 && !applyCoupon(coupon, lines, delivery).ok) continue;
     const shekels = amounts(coupon, lines, delivery);
     const rate = { tenThousandths: 25_000 + pick(20_000) };
     const foreign = amounts(coupon, lines, delivery, rate);
@@ -96,5 +116,6 @@ it("knows which coupons can bring a machine to 0", () => {
   expect([
     can({ value: 99 }), can({ type: "amount", value: 248 }), can({ type: "amount", value: 249, productId: "large" }),
     can({ type: "amount", value: 300, minimumSubtotal: 500 }), can({ type: "free_shipping", value: 0 }),
-  ]).toEqual(Array(5).fill(false));
+    can({ type: "fixed_price", value: 1, productId: "small" }), can({ type: "buy_get", value: 1, freeQuantity: 9 }),
+  ]).toEqual(Array(7).fill(false));
 });

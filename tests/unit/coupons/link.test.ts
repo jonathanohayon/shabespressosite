@@ -7,8 +7,7 @@ import { usePromo } from "@/components/cart/use-promo";
 import { codeInLink, couponLink, saveCode, savedCode } from "@/lib/coupons/link";
 import type { Coupon } from "@/lib/coupons/types";
 
-const rule = { code: "WELCOME", type: "percent", value: 10, productId: null, minimumSubtotal: null, oncePerOrder: false } as const;
-const items = [{ id: "a", quantity: 1 }];
+const rule = { code: "WELCOME", type: "percent", value: 10, freeQuantity: null, productId: null, minimumSubtotal: null, oncePerOrder: false } as const;
 
 describe("coupon link", () => {
   it.each(["WELCOME", "ÉTÉ_26", "חורף-26"])("brings the code %s to the machine", (code) => {
@@ -48,7 +47,7 @@ describe("the code kept for the cart", () => {
 
   it("stays while it works, and goes when the buyer removes it", async () => {
     answer(200, { ok: true, coupon: rule });
-    await act(() => promo.apply("welcome", items));
+    await act(() => promo.apply("welcome"));
     expect(savedCode()).toBe("WELCOME");
     await act(async () => promo.remove());
     expect(savedCode()).toBeNull();
@@ -57,7 +56,7 @@ describe("the code kept for the cart", () => {
   it.each([["not_valid", null], ["expired", null], ["used_up", null], ["not_applicable", "WELCOME"]])("refused as %s: keeps %s", async (reason, kept) => {
     saveCode("WELCOME");
     answer(409, { error: "coupon_refused", reason });
-    await act(() => promo.apply("WELCOME", items));
+    await act(() => promo.apply("WELCOME"));
     expect(promo.refusal).toEqual({ reason });
     expect(savedCode()).toBe(kept);
   });
@@ -65,7 +64,7 @@ describe("the code kept for the cart", () => {
   it("stays when the shop cannot answer", async () => {
     saveCode("WELCOME");
     answer(503, {});
-    await act(() => promo.apply("WELCOME", items));
+    await act(() => promo.apply("WELCOME"));
     expect(savedCode()).toBe("WELCOME");
   });
 });
@@ -82,6 +81,8 @@ describe("sharing from the admin", () => {
     expect(note({ uses: 3 })).toContain("n’est plus actif");
     expect(note({ startsOn: "2027-01-01" })).toContain("commence");
     expect(note({ minimumSubtotal: 249 })).toBeNull();
+    expect(note({ type: "buy_get", value: 2, freeQuantity: 1 })).toContain("3 machines");
+    expect(note({ type: "fixed_price", value: 249, productId: "a" })).toContain("ne donne rien");
     expect(note({ minimumSubtotal: 250 })).toContain("ne suffit pas");
   });
 
@@ -89,5 +90,7 @@ describe("sharing from the admin", () => {
     expect(plain(shareMessage(coupon, "Soprano", "fr", "L"))).toBe("Soprano : 10 % de réduction avec le code WELCOME. Il est déjà dans le lien :\nL");
     expect(shareMessage({ ...coupon, type: "amount", value: 50 }, "Soprano", "en", "L")).toBe("Soprano: ₪50 off with code WELCOME. It is already in the link:\nL");
     expect(shareMessage({ ...coupon, type: "free_shipping", value: 0 }, "Soprano", "he", "L")).toContain("משלוח חינם");
+    expect(shareMessage({ ...coupon, type: "fixed_price", value: 199 }, "Soprano", "en", "L")).toContain("Soprano: only ₪199 with code WELCOME");
+    expect(shareMessage({ ...coupon, type: "buy_get", value: 2, freeQuantity: 1 }, "Soprano", "fr", "L")).toContain("Soprano : 2 achetées, 1 offerte avec le code");
   });
 });

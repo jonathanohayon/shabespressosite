@@ -5,8 +5,6 @@ import { checkCoupon, type PromoRefusal } from "@/lib/coupons/client";
 import type { CouponRule } from "@/lib/coupons/discount";
 import { forgetCode, saveCode } from "@/lib/coupons/link";
 
-type Items = Parameters<typeof checkCoupon>[1];
-
 /** Asking again would give the same answer. */
 const DEAD: PromoRefusal["reason"][] = ["not_valid", "expired", "used_up"];
 
@@ -18,10 +16,10 @@ export function usePromo() {
   /** Only the last question counts. */
   const last = useRef(0);
 
-  const apply = useCallback(async (code: string, items: Items) => {
+  const apply = useCallback(async (code: string) => {
     const id = ++last.current;
     setBusy(true);
-    const answer = await checkCoupon(code, items);
+    const answer = await checkCoupon(code);
     if (id !== last.current) return;
     setBusy(false);
     setRule("rule" in answer ? answer.rule : null);

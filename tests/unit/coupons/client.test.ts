@@ -3,7 +3,7 @@ import { checkCoupon } from "@/lib/coupons/client";
 import { readRefusal, toCheckoutRequest } from "@/lib/payment/checkout-client";
 import { confirmFree, placeFreeOrder } from "@/lib/payment/free-client";
 
-const rule = { code: "WELCOME", type: "percent", value: 10, productId: null, minimumSubtotal: null, oncePerOrder: false };
+const rule = { code: "WELCOME", type: "percent", value: 10, freeQuantity: null, productId: null, minimumSubtotal: null, oncePerOrder: false };
 const answer = (status: number, body: unknown) => {
   const fetch = vi.fn(async () => new Response(typeof body === "string" ? body : JSON.stringify(body), { status }));
   vi.stubGlobal("fetch", fetch);
@@ -14,19 +14,21 @@ afterEach(() => vi.unstubAllGlobals());
 describe("checking a promo code", () => {
   it("gives the rule, or the reason of the refusal", async () => {
     const fetch = answer(200, { ok: true, coupon: rule });
-    expect(await checkCoupon(" welcome ", [{ id: "a", quantity: 1 }])).toEqual({ rule });
-    expect(fetch).toHaveBeenCalledWith("/api/coupons/check", expect.objectContaining({ body: '{"code":"welcome","items":[{"id":"a","quantity":1}]}' }));
+    expect(await checkCoupon(" welcome ")).toEqual({ rule });
+    expect(fetch).toHaveBeenCalledWith("/api/coupons/check", expect.objectContaining({ body: '{"code":"welcome"}' }));
     answer(409, { error: "coupon_refused", reason: "minimum_not_reached", minimum: 1000 });
-    expect(await checkCoupon("x", [])).toEqual({ reason: "minimum_not_reached", minimum: 1000 });
+    expect(await checkCoupon("x")).toEqual({ reason: "minimum_not_reached", minimum: 1000 });
+    answer(409, { error: "coupon_refused", reason: "quantity_not_reached", quantity: 3, free: 1 });
+    expect(await checkCoupon("x")).toEqual({ reason: "quantity_not_reached", quantity: 3, free: 1 });
     answer(429, { error: "too_many_tries", retryAfterSeconds: 61 });
-    expect(await checkCoupon("x", [])).toEqual({ reason: "too_many_tries", minutes: 2 });
+    expect(await checkCoupon("x")).toEqual({ reason: "too_many_tries", minutes: 2 });
   });
 
   it.each([[409, { error: "coupon_refused", reason: "new_reason" }, "not_valid"], [503, { error: "unavailable" }, "unavailable"], [502, "<html>", "unavailable"]])(
     "stays readable on %i %o",
     async (status, body, reason) => {
       answer(status, body);
-      expect(await checkCoupon("x", [])).toEqual({ reason });
+      expect(await checkCoupon("x")).toEqual({ reason });
     },
   );
 });

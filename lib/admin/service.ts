@@ -70,6 +70,7 @@ const toDetail = (order: Found): OrderDetail => ({
         code: order.coupon.code,
         type: order.coupon.type,
         value: order.coupon.value,
+        freeQuantity: order.coupon.freeQuantity ?? null,
         discount: order.coupon.discount,
         shippingWaived: order.coupon.shippingWaived,
       }
