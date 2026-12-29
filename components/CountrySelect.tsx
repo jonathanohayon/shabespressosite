@@ -8,14 +8,17 @@ type Props = {
   onChange: (code: string) => void;
   locale: string;
   label: string;
+  /** Shown while nothing is chosen. */
+  placeholder: string;
+  invalid?: boolean;
 };
 
-/** Native select: works with the phone picker, the keyboard and browser autofill. */
-export default function CountrySelect({ value, onChange, locale, label }: Props) {
+/** The countries a parcel is sent to from Israel. Native select: works with the phone picker, the keyboard and browser autofill. */
+export default function CountrySelect({ value, onChange, locale, label, placeholder, invalid = false }: Props) {
   const id = useId();
   const countries = useMemo(
     () =>
-      COUNTRIES.map((c) => ({ code: c.code, name: countryName(c.code, locale) })).sort((a, b) =>
+      COUNTRIES.filter(({ code }) => code !== "IL").map((c) => ({ code: c.code, name: countryName(c.code, locale) })).sort((a, b) =>
         a.name.localeCompare(b.name, locale),
       ),
     [locale],
@@ -32,8 +35,11 @@ export default function CountrySelect({ value, onChange, locale, label }: Props)
         autoComplete="country"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-12 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink"
+        required
+        aria-invalid={invalid || undefined}
+        className={`h-12 w-full rounded-lg border bg-surface px-3 text-base text-ink ${invalid ? "border-danger" : "border-line"}`}
       >
+        <option value="" disabled>{placeholder}</option>
         {countries.map((c) => (
           <option key={c.code} value={c.code}>
             {c.name}

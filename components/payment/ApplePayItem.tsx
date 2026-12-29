@@ -17,9 +17,10 @@ function canPay(): boolean {
 const neverChanges = () => () => {};
 
 /** Only for a device that can use it: nobody else is promised Apple Pay. */
+export const useApplePay = () => useSyncExternalStore(neverChanges, canPay, () => false);
+
 export default function ApplePayItem({ className }: { className: string }) {
-  const shown = useSyncExternalStore(neverChanges, canPay, () => false);
-  if (!shown) return null;
+  if (!useApplePay()) return null;
   return (
     <li className={className}>
       <svg role="img" aria-label="Apple Pay" viewBox="0 0 24 24" fill="currentColor" className="h-9 w-9">

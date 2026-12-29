@@ -1,0 +1,75 @@
+type Option<K extends string> = {
+  key: K;
+  title: string;
+  detail?: React.ReactNode;
+  /** A drawing makes the option a large one. */
+  icon?: React.ReactNode;
+};
+
+/** Options side by side: one tap, everything in view. Radio buttons for the keyboard and screen readers. */
+export default function TileChoice<K extends string>({
+  name,
+  label,
+  options,
+  value,
+  onSelect,
+  invalid = false,
+}: {
+  name: string;
+  /** Read aloud; the options speak for themselves on screen. */
+  label: string;
+  options: Option<K>[];
+  value: K | null;
+  onSelect: (key: K) => void;
+  invalid?: boolean;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-3">
+      {options.map(({ key, title, detail, icon }) => {
+        const checked = key === value;
+        return (
+          <label
+            key={key}
+            className={`relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border-2 text-center transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-copper ${
+              icon ? "min-h-32 px-2 py-4" : "min-h-16 px-2 py-2.5"
+            } ${checked ? "border-copper bg-paper" : invalid ? "border-danger" : "border-line hover:border-muted"}`}
+          >
+            <input type="radio" name={name} checked={checked} onChange={() => onSelect(key)} className="sr-only" />
+            {icon && <span className={`mb-1.5 ${checked ? "text-copper" : "text-muted"}`}>{icon}</span>}
+            <span className="font-semibold text-balance">{title}</span>
+            {detail && <span className="text-sm text-balance text-muted">{detail}</span>}
+            {checked && (
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" className="absolute -end-2 -top-2 text-copper">
+                <circle cx="12" cy="12" r="11" fill="currentColor" />
+                <path d="m7 12.5 3.3 3.3L17 9" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
+const line = { width: 34, height: 34, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+
+export const ShopIcon = () => (
+  <svg aria-hidden="true" {...line}>
+    <path d="M4 10v10h16V10M3 9l2-5h14l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0ZM9.5 20v-5.5h5V20" />
+  </svg>
+);
+
+export const TruckIcon = () => (
+  <svg aria-hidden="true" {...line} className="flip-rtl">
+    <path d="M9 17.5h5.5V6H2.5v11.5H5M14.5 9.5h4l3 4v4H19" />
+    <circle cx="7" cy="17.8" r="2" />
+    <circle cx="17" cy="17.8" r="2" />
+  </svg>
+);
+
+export const CardIcon = () => (
+  <svg aria-hidden="true" {...line}>
+    <rect x="2.5" y="5" width="19" height="14" rx="2" />
+    <path d="M2.5 9.5h19M6 15h4" />
+  </svg>
+);

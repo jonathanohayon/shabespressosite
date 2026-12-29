@@ -15,7 +15,7 @@ import { usePromo } from "@/components/cart/use-promo";
 import CheckoutSteps from "@/components/payment/CheckoutSteps";
 import PaymentClosed from "@/components/payment/PaymentClosed";
 import AlreadyPaid from "@/components/payment/AlreadyPaid";
-import Choice from "@/components/payment/Choice";
+import TileChoice, { ShopIcon, TruckIcon } from "@/components/TileChoice";
 import PaymentMethods from "@/components/payment/PaymentMethods";
 import PayPalPayment, { type Means } from "@/components/payment/PayPalPayment";
 import { payableAbroad, type ForeignCurrency } from "@/config/currencies";
@@ -33,6 +33,7 @@ import { homeDeliveryFee } from "@/lib/catalog/pricing";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
 import PickupDetails from "@/components/pickup/PickupDetails";
 import { Link } from "@/lib/navigation";
+import { isIsraeliPhone } from "@/lib/phone";
 import { forgetAttempt, toCheckoutRequest, type Refusal } from "@/lib/payment/checkout-client";
 
 type Step = "info" | "pay";
@@ -75,7 +76,10 @@ export default function CartPage() {
 
   const [step, setStep] = useState<Step>("info");
   const [info, setInfo] = useState<Info>(EMPTY_INFO);
-  const [country, setCountry] = useState("IL");
+  const [abroad, setAbroad] = useState(false);
+  /** "" until the buyer chooses it. */
+  const [countryAbroad, setCountryAbroad] = useState("");
+  const country = abroad ? countryAbroad : "IL";
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({});
   /** Set by the first try to continue: from then on every missing answer is named. */
   const [infoTried, setInfoTried] = useState(false);
@@ -94,6 +98,7 @@ export default function CartPage() {
 
   /** A pickup is in Israel, whatever country was chosen for a delivery before. */
   const pickup = method === "pickup";
+  const pickupPoint = pickupPoints.find(({ id }) => id === pickupCity);
   const deliveredTo = pickup ? "IL" : country;
 
   const promo = usePromo();
@@ -129,12 +134,14 @@ export default function CartPage() {
     const required: FieldName[] = ["firstName", "lastName", "email", "phone", ...(method === "home" ? (["address", "city"] as const) : [])];
     for (const name of required) if (!info[name].trim()) e[name] = t("errorRequired");
     if (info.email.trim() && !EMAIL_RE.test(info.email.trim())) e.email = t("errorEmail");
-    if (method === "home" && country !== "IL" && !info.zip.trim()) e.zip = t("errorZipNonIL");
+    if (method === "home" && abroad && !info.zip.trim()) e.zip = t("errorZipNonIL");
+    // The carrier calls before it comes.
+    if (method === "home" && !abroad && info.phone.trim() && !isIsraeliPhone(info.phone)) e.phone = t("errorPhoneIL");
     return e;
-  }, [info, method, country, t]);
+  }, [info, method, abroad, t]);
   const invalidFields = Object.keys(errors) as FieldName[];
 
-  const shippingValid = method === "home" || (pickup && pickupPoints.some(({ id }) => id === pickupCity));
+  const shippingValid = method === "home" ? country !== "" : pickup && pickupPoint !== undefined;
 
   // Memoised: a new object identity would restart the payment form.
   const customer = useMemo<PayProps["customer"]>(
@@ -146,9 +153,9 @@ export default function CartPage() {
       address: pickup ? "" : info.address.trim(),
       city: pickup ? "" : info.city.trim(),
       country: deliveredTo,
-      zip: (!pickup && info.zip.trim()) || undefined,
+      zip: (!pickup && abroad && info.zip.trim()) || undefined,
     }),
-    [info, pickup, deliveredTo],
+    [info, pickup, abroad, deliveredTo],
   );
   const shipping = useMemo<PayProps["shipping"] | null>(() => {
     if (method === "home") return { method: "home" };
@@ -172,12 +179,13 @@ export default function CartPage() {
   }
 
   const hasOffSale = items.some((i) => !i.available);
-  const homeCost = homeDeliveryFee(
-    country,
-    items.map(({ product, quantity }) => ({ id: product.id, quantity })),
-    catalog,
-  );
-  const estimatedShipping = method === "home" ? homeCost : method === "pickup" ? 0 : null;
+  const feeTo = (code: string) =>
+    homeDeliveryFee(
+      code,
+      items.map(({ product, quantity }) => ({ id: product.id, quantity })),
+      catalog,
+    );
+  const estimatedShipping = method === "home" ? feeTo(country) : method === "pickup" ? 0 : null;
   const ordered = items.map(({ product, quantity }) => ({ id: product.id, price: product.price, quantity }));
 
   /** The order at the page's own prices, in shekels, without the promo code. */
@@ -209,17 +217,12 @@ export default function CartPage() {
 
   const setField = (name: FieldName, value: string) => setInfo((p) => ({ ...p, [name]: value }));
 
-  function changeCountry(code: string) {
-    setCountry(code);
-    if (code === "IL") setField("zip", "");
-  }
-
   function submitInfo(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (hasOffSale || !shippingValid || invalidFields.length > 0) {
       setInfoTried(true);
-      const first = !shippingValid ? "shipping-method" : invalidFields[0];
-      if (first) e.currentTarget.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus();
+      const first = shippingValid ? invalidFields[0] : !method ? "shipping-method" : pickup ? "pickup-city" : "country";
+      if (first) e.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
       return;
     }
     setQuote(null);
@@ -466,38 +469,61 @@ export default function CartPage() {
                   </h2>
                 </legend>
                 <div className="mt-5 space-y-3">
-                  {pickupPoints.map((point) => {
-                    const chosen = pickup && pickupCity === point.id;
-                    return (
-                      <div key={point.id}>
-                        <Choice
-                          name="shipping-method"
-                          checked={chosen}
-                          onSelect={() => {
-                            setMethod("pickup");
-                            setPickupCity(point.id);
-                          }}
-                          title={t("pickupIn", { city: point.name[pickLocale(locale)] })}
-                          // Once chosen, the address is in the details below.
-                          detail={chosen ? undefined : point.address[pickLocale(locale)]}
-                          price={t("free")}
-                        />
-                        {chosen && <PickupDetails point={point} className="mt-3 rounded-lg border border-line bg-paper p-4" />}
-                      </div>
-                    );
-                  })}
-                  <Choice
+                  <TileChoice
                     name="shipping-method"
-                    checked={method === "home"}
-                    onSelect={() => setMethod("home")}
-                    title={t("homeDelivery")}
-                    detail={countryName(country, locale)}
-                    price={<ShopPrice shekels={homeCost} />}
+                    label={t("shippingMode")}
+                    value={method}
+                    invalid={infoTried && !method}
+                    onSelect={(key) => {
+                      setMethod(key);
+                      if (key === "pickup" && pickupPoints.length === 1) setPickupCity(pickupPoints[0].id);
+                    }}
+                    options={[
+                      ...(pickupPoints.length ? [{ key: "pickup" as const, title: t("pickup"), detail: t("free"), icon: <ShopIcon /> }] : []),
+                      { key: "home" as const, title: t("homeDelivery"), detail: t("homeDetail"), icon: <TruckIcon /> },
+                    ]}
                   />
+                  {pickup && (
+                    <>
+                      <TileChoice
+                        name="pickup-city"
+                        label={t("pickup")}
+                        value={pickupPoint?.id ?? null}
+                        invalid={infoTried && !pickupPoint}
+                        onSelect={setPickupCity}
+                        options={pickupPoints.map(({ id, name }) => ({ key: id, title: name[pickLocale(locale)] }))}
+                      />
+                      <PickupDetails point={pickupPoint} className="rounded-xl border border-line bg-paper p-4" />
+                    </>
+                  )}
+                  {method === "home" && (
+                    <>
+                      <TileChoice
+                        name="delivery-zone"
+                        label={t("homeDelivery")}
+                        value={abroad ? "abroad" : "israel"}
+                        onSelect={(key) => setAbroad(key === "abroad")}
+                        options={[
+                          { key: "israel", title: countryName("IL", locale), detail: <ShopPrice shekels={feeTo("IL")} /> },
+                          { key: "abroad", title: t("abroad"), detail: <ShopPrice shekels={feeTo(countryAbroad)} /> },
+                        ]}
+                      />
+                      {abroad && (
+                        <CountrySelect
+                          locale={locale}
+                          label={t("country")}
+                          placeholder={t("chooseCountry")}
+                          invalid={infoTried && !countryAbroad}
+                          value={countryAbroad}
+                          onChange={setCountryAbroad}
+                        />
+                      )}
+                    </>
+                  )}
                 </div>
                 {infoTried && !shippingValid && (
                   <p role="alert" className="mt-3 text-sm text-danger">
-                    {t("missingMethod")}
+                    {t(!method ? "missingMethod" : pickup ? "missingCity" : "missingCountry")}
                   </p>
                 )}
               </fieldset>
@@ -510,13 +536,9 @@ export default function CartPage() {
                 {field("phone", "tel", "tel")}
                 {method === "home" && (
                   <>
-                    {/* The country first: it decides the price of the delivery. */}
-                    <div className="sm:col-span-2">
-                      <CountrySelect locale={locale} label={t("country")} value={country} onChange={changeCountry} />
-                    </div>
                     <div className="sm:col-span-2">{field("address", "street-address")}</div>
                     {field("city", "address-level2")}
-                    {country !== "IL" && field("zip", "postal-code")}
+                    {abroad && field("zip", "postal-code")}
                   </>
                 )}
               </div>
@@ -618,7 +640,12 @@ export default function CartPage() {
               ) : (
                 payPal(
                 <>
-                  <PaymentMethods secured className="mb-5" />
+                  {/* With PayPal, the choice above already shows what Hyp's page takes. */}
+                  {paypalClientId ? (
+                    <p className="mb-5 text-sm text-muted">{tp("securedBy")}</p>
+                  ) : (
+                    <PaymentMethods secured className="mb-5" />
+                  )}
                   <HypPayIframe
                     customer={customer}
                     shipping={shipping}
