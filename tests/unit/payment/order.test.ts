@@ -40,10 +40,12 @@ describe("server pricing", () => {
   });
 
   const [soprano, tenor, baryton] = products;
+  /** $99 at the rate used before the Bank of Israel has answered. */
+  const BARYTON_ABROAD = 346;
   it.each<[string, [string, number][], string, number]>([
-    ["a Baryton", [[baryton.id, 1]], "US", 500],
-    ["two Barytons", [[baryton.id, 2]], "US", 1000],
-    ["a Baryton and other machines", [[soprano.id, 3], [baryton.id, 1], [tenor.id, 1]], "FR", 500],
+    ["a Baryton", [[baryton.id, 1]], "US", BARYTON_ABROAD],
+    ["two Barytons", [[baryton.id, 2]], "US", 2 * BARYTON_ABROAD],
+    ["a Baryton and other machines", [[soprano.id, 3], [baryton.id, 1], [tenor.id, 1]], "JP", BARYTON_ABROAD],
     ["Sopranos", [[soprano.id, 2]], "US", 75],
     ["a Soprano and a Tenor", [[soprano.id, 1], [tenor.id, 1]], "US", 75],
     ["two Barytons in Israel", [[baryton.id, 2]], "IL", 35],
@@ -62,9 +64,9 @@ describe("server pricing", () => {
     expect(draft({ items, shipping: { method: "pickup", city: PICKUP_CITIES[0] } }).shipping.cost).toBe(0);
     const abroad = { items, shipping: { method: "home", country: "US" }, customer: { ...customer, zip: "10001" } };
     expect(buildOrderDraft({ ...checkout(abroad), expectedTotal: baryton.price + 75 }, catalog)).toEqual({
-      ok: false, problem: { error: "price_changed", amount: baryton.price + 500 },
+      ok: false, problem: { error: "price_changed", amount: baryton.price + BARYTON_ABROAD },
     });
-    expect(buildOrderDraft({ ...checkout(abroad), expectedTotal: baryton.price + 500 }, catalog).ok).toBe(true);
+    expect(buildOrderDraft({ ...checkout(abroad), expectedTotal: baryton.price + BARYTON_ABROAD }, catalog).ok).toBe(true);
   });
 
   it("tells a free delivery abroad from an empty fee", () => {
@@ -99,7 +101,7 @@ describe("what the admin changed", () => {
   shop.settings.delivery = { israel: 40, international: 90 };
   shop.settings.pickupPoints[0].active = false;
   shop.settings.pickupPoints.push({ id: "Haifa", name: { fr: "Haïfa", en: "Haifa", he: "חיפה" }, active: true, ...NO_PICKUP_DETAILS });
-  shop.overrides.set(a.id, { price: 300, sale: { price: 250, startsOn: null, endsOn: "2026-12-22" }, available: true, deliveryAbroad: null });
+  shop.overrides.set(a.id, { price: 300, sale: { price: 250, startsOn: null, endsOn: "2026-12-22" }, available: true, deliveryAbroad: null, deliveryAbroadUsd: null, customs: false });
   shop.overrides.set(b.id, { ...NO_OVERRIDE, available: false });
   const ask = (over: Record<string, unknown>, at = NOW) => buildOrderDraft(checkout(over), toPublicCatalog(shop, at));
 

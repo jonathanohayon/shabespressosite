@@ -43,6 +43,7 @@ export default async function ShippingReturnsPage({ params }: Props) {
           ))}
         </dl>
         {ownFees.length > 0 && <p>{t("abroadNote", { names: ownNames })}</p>}
+        {facts.withCustoms && <p>{t("customsNote", { names: facts.withCustoms })}</p>}
         <p>{t("time")}</p>
       </InfoSection>
       <InfoSection id="warranty" title={t("warrantyTitle")}>

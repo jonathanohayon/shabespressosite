@@ -4,6 +4,7 @@
 
 import { ASSET_BASE_URL } from "@/config/brand";
 import { isRtl, pickLocale, type Locale } from "@/config/locales";
+import { customsOf } from "@/lib/invoice-lines";
 import { formatPrice } from "@/lib/format-price";
 import type { PickupPoint } from "@/lib/catalog/types";
 import type { OrderCoupon } from "@/lib/coupons/types";
@@ -192,6 +193,7 @@ export function renderOrderEmail(input: RenderInput): RenderedEmail {
   const priceOf = ({ product }: CartLine) => (foreign ? foreign.unitPrices[product.id] : product.price);
   const subtotal = input.items.reduce((s, it) => s + priceOf(it) * it.quantity, 0);
   const shippingCost = foreign?.shippingCost ?? (shipping?.method === "home" ? shipping.cost : 0);
+  const customs = foreign ? (foreign.customs ?? 0) : shipping ? customsOf(shipping) : 0;
   const discount = (foreign ? foreign.discount : coupon?.discount) ?? 0;
   const pickup = shipping?.method === "pickup" ? shipping.pickupCity : null;
   const city = point?.name[locale] || pickup || "";
@@ -222,7 +224,8 @@ export function renderOrderEmail(input: RenderInput): RenderedEmail {
     sum(escape(t.subtotal), amount(subtotal)),
     // The minus stays in front of the amount inside a Hebrew line.
     coupon && discount ? sum(`${escape(t.discount)} · ${escape(coupon.code)}`, `<span dir="ltr">−${amount(discount)}</span>`) : "",
-    shipping ? sum(`${escape(how)}${coupon?.shippingWaived ? ` · ${escape(coupon.code)}` : ""}`, shippingCost === 0 ? escape(t.free) : amount(shippingCost)) : "",
+    shipping ? sum(`${escape(how)}${coupon?.shippingWaived ? ` · ${escape(coupon.code)}` : ""}`, shippingCost === customs ? escape(t.free) : amount(shippingCost - customs)) : "",
+    customs ? sum(escape(t.customs), amount(customs)) : "",
   ].join("");
 
   const html = layout({

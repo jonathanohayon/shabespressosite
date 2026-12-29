@@ -1,6 +1,7 @@
 /** The admin's real data. */
 import "server-only";
 
+import { customsOf } from "@/lib/invoice-lines";
 import { hypInvoiceLink } from "@/lib/hyp";
 import { issuerOf } from "@/lib/invoice";
 import { recordPayment, refund, resolveRefund } from "@/lib/orders/by-hand";
@@ -63,6 +64,7 @@ const toDetail = (order: Found): OrderDetail => ({
   })),
   subtotal: order.subtotal,
   shippingCost: order.shipping.cost,
+  customs: customsOf(order.shipping),
   coupon: order.coupon
     ? {
         code: order.coupon.code,

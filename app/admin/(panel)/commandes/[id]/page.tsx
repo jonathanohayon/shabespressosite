@@ -36,6 +36,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const { coupon, invoiceDocument: document } = order;
   /** In the same money as the lines around it. */
   const discount = foreign ? (foreign.discount ?? 0) : (coupon?.discount ?? 0);
+  const customs = (foreign ? foreign.customs : order.customs) ?? 0;
   const currency = foreign?.currency ?? "ILS";
   const format = (amount: number) => formatAmount(amount, currency);
   const unitPrice = (item: (typeof order.items)[number]) => foreign?.unitPrices[item.productId] ?? item.unitPrice;
@@ -88,8 +89,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               <Line label="Sous-total">{format(paid.subtotal)}</Line>
               {discount > 0 && coupon && <Line label={`Coupon ${coupon.code} (${gives(coupon)})`}>−{format(discount)}</Line>}
               <Line label={order.method === "pickup" ? "Retrait" : "Prix de l’envoi"}>
-                {order.method === "pickup" ? "Gratuit" : coupon?.type === "free_shipping" ? `Offerte par le coupon ${coupon.code}` : format(paid.shippingCost)}
+                {order.method === "pickup" ? "Gratuit" : coupon?.type === "free_shipping" ? `Offerte par le coupon ${coupon.code}` : format(paid.shippingCost - customs)}
               </Line>
+              {customs > 0 && <Line label="Frais de douane">{format(customs)}</Line>}
               <div className="flex justify-between gap-4 font-semibold">
                 <dt>Total</dt>
                 <dd className="tabular-nums">{format(paid.total)}</dd>

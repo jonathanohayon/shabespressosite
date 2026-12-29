@@ -13,7 +13,10 @@ export type ForeignAmounts = {
   currency: ForeignCurrency;
   /** By product id. */
   unitPrices: Record<string, number>;
+  /** Customs included. */
   shippingCost: number;
+  /** The part of `shippingCost` for customs. Absent = none. */
+  customs?: number;
   subtotal: number;
   /** Taken off by a coupon: total = subtotal - discount + shippingCost. Absent = none. */
   discount?: number;

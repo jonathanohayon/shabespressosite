@@ -47,7 +47,8 @@ export type Customer = {
 
 export type ShippingChoice =
   | { method: "pickup"; pickupCity: string; cost: 0 }
-  | { method: "home"; cost: number };
+  /** `cost` is everything the delivery is charged; `customs` is the part of it for customs. */
+  | { method: "home"; cost: number; customs?: number };
 
 /**
  * Build the user-facing Hyp payment URL from a server-priced order.

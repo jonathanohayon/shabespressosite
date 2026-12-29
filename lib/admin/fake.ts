@@ -111,6 +111,7 @@ function sampleOrders(now: Date): OrderDetail[] {
       subtotal,
       coupon,
       shippingCost: coupon?.shippingWaived ? 0 : shippingCost,
+      customs: 0,
       pickupCity: pickup ? PICKUP_CITIES[i % PICKUP_CITIES.length] : null,
       customer: i === 9 ? null : {
         firstName: "Test",

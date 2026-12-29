@@ -16,6 +16,7 @@ export type EmailStrings = {
   discount: string;
   shippingPickup: string;
   shippingHome: string;
+  customs: string;
   free: string;
   total: string;
   invoiceNote: string;
@@ -57,6 +58,7 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     discount: "Remise",
     shippingPickup: "Retrait à {city}",
     shippingHome: "Livraison à domicile",
+    customs: "Frais de douane",
     free: "Gratuit",
     total: "Total",
     invoiceNote: "Votre facture arrive dans un e-mail séparé.",
@@ -93,6 +95,7 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     discount: "Discount",
     shippingPickup: "Pickup in {city}",
     shippingHome: "Home delivery",
+    customs: "Customs fees",
     free: "Free",
     total: "Total",
     invoiceNote: "Your invoice comes in a separate e-mail.",
@@ -128,6 +131,7 @@ export const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
     discount: "הנחה",
     shippingPickup: "איסוף עצמי: {city}",
     shippingHome: "משלוח עד הבית",
+    customs: "מכס",
     free: "חינם",
     total: "סה״כ",
     invoiceNote: "החשבונית נשלחת אליך במייל נפרד.",

@@ -43,7 +43,10 @@ export default function ProductForm({
   const [startsOn, setStartsOn] = useState(saved.sale?.startsOn ?? "");
   const [endsOn, setEndsOn] = useState(saved.sale?.endsOn ?? "");
   const [available, setAvailable] = useState(saved.available);
-  const [abroad, setAbroad] = useState(saved.deliveryAbroad === null ? "" : String(saved.deliveryAbroad));
+  const [inDollars, setInDollars] = useState(saved.deliveryAbroadUsd !== null);
+  const savedFee = saved.deliveryAbroadUsd ?? saved.deliveryAbroad;
+  const [abroad, setAbroad] = useState(savedFee === null ? "" : String(savedFee));
+  const [customs, setCustoms] = useState(saved.customs);
   const [errors, setErrors] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,22 +56,27 @@ export default function ProductForm({
   if (!base) return null;
 
   const amount = toNumber(price);
+  const fee = abroad.trim() === "" ? null : toNumber(abroad);
   const next: ProductOverride = {
     // An untouched price keeps following the one in the code.
     price: saved.price === null && amount === basePrice ? null : amount,
     sale: onSale ? { price: toNumber(salePrice), startsOn: startsOn || null, endsOn: endsOn || null } : null,
     available,
-    deliveryAbroad: abroad.trim() === "" ? null : toNumber(abroad),
+    // With a fee in dollars, the one in shekels sleeps.
+    deliveryAbroad: fee !== null && inDollars ? saved.deliveryAbroad : fee,
+    deliveryAbroadUsd: inDollars ? fee : null,
+    customs,
   };
   const problems = overrideErrors(base, next);
   // JSON writes NaN as null: a field that is not a number would pass for an empty one.
   const changed = problems.length > 0 || JSON.stringify(next) !== JSON.stringify(saved);
   const abroadText =
-    next.deliveryAbroad === null
+    fee === null
       ? `${formatMoney(generalFee)} par commande (frais général)`
-      : next.deliveryAbroad === 0
+      : fee === 0
         ? "gratuite"
-        : `${formatMoney(next.deliveryAbroad)} par machine`;
+        : `${inDollars ? `${fee} $` : formatMoney(fee)} par machine`;
+  const customsText = customs ? "ajoutés, selon le pays" : "aucun";
 
   const edit = <T,>(set: (value: T) => void) => (value: T) => {
     set(value);
@@ -137,23 +145,36 @@ export default function ProductForm({
             </div>
           )}
           <div>
-            <label className="block sm:max-w-56">
-              <span className="text-sm">Livraison à l’étranger (₪)</span>
+            <div className="flex items-end gap-2">
+            <label className="block w-full sm:max-w-56">
+              <span className="text-sm">Livraison à l’étranger</span>
               <input
                 name="deliveryAbroad"
                 inputMode="numeric"
                 value={abroad}
-                placeholder={String(generalFee)}
+                placeholder={inDollars ? undefined : String(generalFee)}
                 aria-describedby={`${id}-abroad`}
                 onChange={(e) => edit(setAbroad)(e.target.value)}
                 className="field mt-1"
               />
             </label>
+              <select
+                aria-label="Monnaie de la livraison à l’étranger"
+                value={inDollars ? "USD" : "ILS"}
+                onChange={(e) => edit(setInDollars)(e.target.value === "USD")}
+                className="field w-20"
+              >
+                <option value="ILS">₪</option>
+                <option value="USD">$</option>
+              </select>
+            </div>
             <p id={`${id}-abroad`} className="mt-1 text-sm text-muted">
               Vide : frais général des réglages, une fois par commande. Rempli : compté pour chaque {name}, et les
-              machines sans frais propre n’ajoutent rien. 0 : gratuite.
+              machines sans frais propre n’ajoutent rien. 0 : gratuite. En dollars : converti au
+              taux du jour.
             </p>
           </div>
+          <Switch label="Frais de douane à l’étranger" checked={customs} onChange={edit(setCustoms)} />
           <Switch label="Disponible à la vente" checked={available} onChange={edit(setAvailable)} />
         </div>
 
@@ -165,6 +186,7 @@ export default function ProductForm({
             <>
               <Timeline periods={priceTimeline(base, next, today)} available={available} />
               <p className="mt-3">Livraison à l’étranger : {abroadText}</p>
+              <p className="mt-1">Frais de douane : {customsText}</p>
             </>
           )}
         </div>
@@ -189,6 +211,7 @@ export default function ProductForm({
           <p className="text-muted">La boutique affichera :</p>
           <Timeline periods={priceTimeline(base, next, today)} available={available} />
           <p className="mt-3">Livraison à l’étranger : {abroadText}</p>
+          <p className="mt-1">Frais de douane : {customsText}</p>
         </ConfirmDialog>
       )}
     </form>

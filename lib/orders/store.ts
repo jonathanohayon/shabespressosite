@@ -20,6 +20,7 @@ import type {
   SettleSecondPaymentResult,
 } from "@/lib/admin/types";
 import type { Locale } from "@/config/locales";
+import { customsOf } from "@/lib/invoice-lines";
 import type { OrderCoupon } from "@/lib/coupons/types";
 import { query, transaction } from "@/lib/db";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
@@ -74,6 +75,8 @@ export type OrderRow = {
   items: CartLine[];
   subtotal_agorot: number;
   shipping_agorot: number;
+  /** The part of `shipping_agorot` for customs. */
+  customs_agorot: number;
   total_agorot: number;
   foreign_amounts: ForeignAmounts | null;
   coupon_id: string | null;
@@ -115,7 +118,7 @@ const current = (what: Sent | "refund") =>
         THEN 'unknown' ELSE ${what} END`;
 
 export const ORDER_COLUMNS = `id, status, locale, method, pickup_city, country, items, subtotal_agorot,
-  shipping_agorot, total_agorot, foreign_amounts, coupon_id, coupon, customer, created_at, paid_at, cancelled_at,
+  shipping_agorot, customs_agorot, total_agorot, foreign_amounts, coupon_id, coupon, customer, created_at, paid_at, cancelled_at,
   ${current("invoice")} AS invoice, ${current("email")} AS email,
   handed_at, tracking, ${current("notice")} AS notice,
   invoice_by, invoice_number, invoice_url, hyp_id, paid_with, paypal_capture_id, second_with, second_id, second_outcome, typed_id, ${current("refund")} AS refund, refund_at, refund_how, refund_hyp_id`;
@@ -125,7 +128,7 @@ export function toOrder(row: OrderRow): StoredOrder & { country: string } {
   const shipping: ShippingChoice =
     row.method === "pickup"
       ? { method: "pickup", pickupCity: row.pickup_city ?? "", cost: 0 }
-      : { method: "home", cost };
+      : { method: "home", cost, ...(row.customs_agorot ? { customs: row.customs_agorot / 100 } : {}) };
   return {
     id: row.id,
     status: row.status,
@@ -176,8 +179,8 @@ export async function createOrder(
   const { shipping } = order;
   const sql = `INSERT INTO orders (id, attempt_id, locale, method, pickup_city, country, items,
                          subtotal_agorot, shipping_agorot, total_agorot, customer,
-                         marketing_accepted, marketing_version, discount_agorot, coupon_id, coupon, invoice_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`;
+                         marketing_accepted, marketing_version, discount_agorot, coupon_id, coupon, invoice_by, customs_agorot)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`;
   const values = [
     order.id,
     attemptId ?? order.id,
@@ -195,6 +198,7 @@ export async function createOrder(
     toAgorot(order.coupon?.discount ?? 0),
     ...couponValues(order),
     order.invoiceBy ?? null,
+    toAgorot(customsOf(shipping)),
   ];
   await (client ? client.query(sql, values) : query(sql, values));
 }

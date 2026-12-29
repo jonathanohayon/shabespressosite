@@ -91,7 +91,7 @@ describe("prices", () => {
   });
 
   it("gives the form back exactly what it saved, and does not log a save without a change", async () => {
-    const override = { price: 300, sale: { price: 250, startsOn: "2026-12-01", endsOn: "2027-01-31" }, available: false, deliveryAbroad: null };
+    const override = { price: 300, sale: { price: 250, startsOn: "2026-12-01", endsOn: "2027-01-31" }, available: false, deliveryAbroad: null, deliveryAbroadUsd: null, customs: false };
     await saveProduct(soprano.id, override);
     const [product] = await admin.listProducts();
     // The form compares JSON text, so the key order counts.
@@ -122,12 +122,12 @@ describe("prices", () => {
     const baryton = products[2];
     const fee = async () => (await shown()).products[2].deliveryAbroad;
     const before = { price: 2000, sale: null, available: true };
-    expect(await fee()).toBe(500);
+    expect(await fee()).toBe(346); // $99
     // Saved before the field existed.
     await query("INSERT INTO shop_values VALUES ($1, $2)", [`product:${baryton.id}`, JSON.stringify(before)]);
-    expect(await fee()).toBe(500);
+    expect(await fee()).toBe(346);
     for (const deliveryAbroad of [650, null, 0]) {
-      expect((await saveProduct(baryton.id, { ...before, deliveryAbroad })).status).toBe(200);
+      expect((await saveProduct(baryton.id, { ...before, deliveryAbroad, deliveryAbroadUsd: null })).status).toBe(200);
       expect(await fee()).toBe(deliveryAbroad);
       // A page opened before the update does not send it.
       expect((await saveProduct(baryton.id, { ...before, price: 2100 })).status).toBe(200);
@@ -135,6 +135,50 @@ describe("prices", () => {
     }
     const fields = (await admin.listAudit()).filter((line) => line.field === "deliveryAbroad");
     expect(fields.map((line) => [line.oldValue, line.newValue])).toEqual([[null, 0], [650, null], [500, 650]]);
+  });
+
+  it("turns a fee in dollars into shekels at the last rate", async () => {
+    const baryton = products[2];
+    const now = async () => (await shown()).products[2];
+    const saved = { price: 2000, sale: null, available: true, deliveryAbroad: 500, deliveryAbroadUsd: 99, customs: true };
+    expect((await saveProduct(baryton.id, saved)).status).toBe(200);
+    const kept = await query("SELECT * FROM exchange_rates WHERE currency = 'USD'");
+    await query("DELETE FROM exchange_rates WHERE currency = 'USD'");
+    expect(await now()).toMatchObject({ deliveryAbroad: 346, customs: true });
+    await query("INSERT INTO exchange_rates (currency, rate, published_at) VALUES ('USD', 33270, now())");
+    expect((await now()).deliveryAbroad).toBe(329);
+    expect((await saveProduct(baryton.id, { ...saved, deliveryAbroadUsd: null, customs: false })).status).toBe(200);
+    expect(await now()).toMatchObject({ deliveryAbroad: 500, customs: false });
+    expect((await saveProduct(baryton.id, { ...saved, deliveryAbroadUsd: -1 })).status).toBe(400);
+    await query("DELETE FROM exchange_rates WHERE currency = 'USD'");
+    if (kept.length) throw new Error("this test expects no rate to begin with");
+  });
+
+  it("keeps the customs table, charges it, and stores its part of the order", async () => {
+    const before = await admin.getSettings();
+    const customs = [{ country: "US", duty: 10, vat: 0 }];
+    for (const bad of [[{ country: "US", duty: 101, vat: 0 }], [...customs, ...customs], "x", [null]]) {
+      expect(await saveSettings({ ...before, customs: bad })).toMatchObject({ status: 400 });
+    }
+    expect((await saveSettings({ ...before, customs })).status).toBe(200);
+    // A page opened before the update does not send it.
+    expect((await saveSettings({ ...before, customs: undefined })).status).toBe(200);
+    expect((await admin.getSettings()).customs).toEqual(customs);
+    expect((await shown()).customs).toEqual(customs);
+    stubProviders();
+    const { status, body } = await create(checkout({
+      items: [{ id: products[2].id, quantity: 1 }], shipping: { method: "home", country: "US" },
+      customer: { ...checkout().customer, zip: "10001", country: "US" },
+    }));
+    expect(status).toBe(200);
+    const [row] = await query<{ id: string; customs_agorot: number; shipping_agorot: number }>(
+      "SELECT id, customs_agorot, shipping_agorot FROM orders ORDER BY created_at DESC LIMIT 1",
+    );
+    const fee = (await shown()).products[2].deliveryAbroad;
+    const due = Math.ceil((1920 + fee) / 10);
+    expect(row).toMatchObject({ customs_agorot: due * 100, shipping_agorot: (fee + due) * 100 });
+    expect(body.amount).toBe(1920 + fee + due);
+    expect(await admin.getOrder(row.id)).toMatchObject({ customs: due, shippingCost: fee + due });
   });
 
   it("refuses an unknown machine, another shape, and anyone signed out", async () => {

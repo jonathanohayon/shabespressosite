@@ -1,3 +1,5 @@
+import { CUSTOMS_RATES } from "@/config/customs";
+
 /**
  * Applied in order, once each, at start. Never edit one that has reached
  * `main`: add another. Running containers overlap during a deploy, so a change
@@ -312,6 +314,17 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
         ADD COLUMN notice text NOT NULL DEFAULT 'not_due'
           CHECK (notice IN ('not_due', 'pending', 'sent', 'failed', 'unknown', 'skipped')),
         ADD COLUMN notice_at timestamptz;
+    `,
+  },
+  {
+    // The part of `shipping_agorot` that is customs fees. The rates join the saved settings.
+    id: "021-customs",
+    sql: `
+      ALTER TABLE orders
+        ADD COLUMN customs_agorot integer NOT NULL DEFAULT 0
+          CHECK (customs_agorot >= 0 AND customs_agorot <= shipping_agorot);
+      UPDATE shop_values SET value = value || '${JSON.stringify({ customs: CUSTOMS_RATES })}'::jsonb
+        WHERE key = 'settings' AND NOT value ? 'customs';
     `,
   },
 ];

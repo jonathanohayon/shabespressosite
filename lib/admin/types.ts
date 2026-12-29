@@ -32,7 +32,7 @@ import type { ForeignAmounts } from "@/lib/exchange-rate";
 import type { OverrideError } from "@/lib/catalog/pricing";
 import type { ShopDate } from "@/lib/catalog/dates";
 import type {
-  DeliveryFees,
+  CustomsRate, DeliveryFees,
   PickupPoint,
   ProductOverride,
   SellableProduct,
@@ -83,6 +83,8 @@ export type ProductSaveError = OverrideError | "unknown_product";
 
 export type ShopSettings = {
   delivery: DeliveryFees;
+  /** By country code. For the machines with `customs` on. */
+  customs: CustomsRate[];
   pickupPoints: PickupPoint[];
   /** Where the shop's copy of each order goes; null = no copy is sent. */
   orderCopyEmail: string | null;
@@ -98,6 +100,8 @@ export type ShopSettings = {
 
 export type SettingsSaveError =
   | "invalid_delivery_fee"
+  /** A percentage, or a country named twice. */
+  | "invalid_customs"
   | "invalid_pickup_point"
   | "invalid_order_copy_email"
   /** An enabled banner needs its text in all three languages. */
@@ -187,7 +191,10 @@ export type OrderDetail = OrderSummary & {
   items: { productId: string; name: string; unitPrice: WholeShekels; quantity: number }[];
   /** Before the coupon. total = subtotal - coupon.discount + shippingCost. */
   subtotal: WholeShekels;
+  /** Customs included. */
   shippingCost: WholeShekels;
+  /** The part of `shippingCost` for customs, 0 = none. For an order in dollars or euros, show `foreign.customs`. */
+  customs: WholeShekels;
   /**
    * As it was when the order was placed, in shekels. For an order in dollars or euros, show
    * `foreign.discount`. `shippingWaived`: the delivery that free shipping took off.

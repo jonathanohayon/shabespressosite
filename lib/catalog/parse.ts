@@ -7,7 +7,7 @@
 
 import type { ShopSettings } from "@/lib/admin/types";
 import type { Localized } from "@/lib/products";
-import type { PickupPoint, ProductOverride } from "./types";
+import type { CustomsRate, PickupPoint, ProductOverride } from "./types";
 
 type Json = Record<string, unknown>;
 
@@ -23,13 +23,15 @@ function localized(value: unknown): Localized<string> {
   return { fr: text(names.fr), en: text(names.en), he: text(names.he) };
 }
 
-/** `deliveryAbroad`: used when the value was saved, or sent by a page opened, before the field existed. */
+/** `saved`: used when the value was saved, or sent by a page opened, before a field existed. */
 export function parseOverride(
   input: unknown,
-  deliveryAbroad: ProductOverride["deliveryAbroad"],
+  saved: Pick<ProductOverride, "deliveryAbroad" | "deliveryAbroadUsd" | "customs">,
 ): ProductOverride | null {
   if (!isRecord(input) || typeof input.available !== "boolean") return null;
   const { price, sale, available } = input;
+  const fee = (value: unknown, before: number | null) =>
+    value === undefined ? before : value === null ? null : number(value);
   if (sale !== null && !isRecord(sale)) return null;
   return {
     price: price === null ? null : number(price),
@@ -39,16 +41,21 @@ export function parseOverride(
       endsOn: day(sale.endsOn),
     },
     available,
-    deliveryAbroad:
-      input.deliveryAbroad === undefined
-        ? deliveryAbroad
-        : input.deliveryAbroad === null
-          ? null
-          : number(input.deliveryAbroad),
+    deliveryAbroad: fee(input.deliveryAbroad, saved.deliveryAbroad),
+    deliveryAbroadUsd: fee(input.deliveryAbroadUsd, saved.deliveryAbroadUsd),
+    customs: typeof input.customs === "boolean" ? input.customs : saved.customs,
   };
 }
 
-export function parseSettings(input: unknown): ShopSettings | null {
+function parseCustoms(input: unknown): CustomsRate[] {
+  const rows = Array.isArray(input) ? input : [null];
+  return rows
+    .map((row) => ({ country: text(row?.country), duty: number(row?.duty), vat: number(row?.vat) }))
+    .sort((a, b) => (a.country < b.country ? -1 : 1));
+}
+
+/** `customs`: used like `saved` above. */
+export function parseSettings(input: unknown, customs: CustomsRate[]): ShopSettings | null {
   if (!isRecord(input)) return null;
   const { delivery, pickupPoints, orderCopyEmail, banner } = input;
   if (!isRecord(delivery) || !Array.isArray(pickupPoints) || !isRecord(banner)) return null;
@@ -69,6 +76,7 @@ export function parseSettings(input: unknown): ShopSettings | null {
   }
   return {
     delivery: { israel: number(delivery.israel), international: number(delivery.international) },
+    customs: input.customs === undefined ? customs : parseCustoms(input.customs),
     pickupPoints: points,
     orderCopyEmail: orderCopyEmail === null ? null : text(orderCopyEmail),
     banner: { enabled: banner.enabled, text: localized(banner.text) },

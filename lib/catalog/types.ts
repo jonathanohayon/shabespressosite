@@ -25,6 +25,10 @@ export type ProductOverride = {
    * 0 = free. The rule is `homeDeliveryFee` in `pricing.ts`.
    */
   deliveryAbroad: WholeShekels | null;
+  /** The same fee in whole dollars, at the rate of the day. Not null = it replaces `deliveryAbroad`. */
+  deliveryAbroadUsd: number | null;
+  /** The buyer pays the customs of their country at the order: `customs` in the settings. */
+  customs: boolean;
 };
 
 /**
@@ -39,7 +43,9 @@ export type SellableProduct = Product & {
   sale: Sale | null;
   /** false = shown but not sellable; the server refuses it at checkout. */
   available: boolean;
+  /** In shekels, whatever money it was set in. */
   deliveryAbroad: ProductOverride["deliveryAbroad"];
+  customs: boolean;
 };
 
 export type PickupPoint = {
@@ -57,6 +63,9 @@ export type PickupPoint = {
   contact: string;
 };
 
+/** In percent, two decimals at most. `vat`: the country's own VAT, on the goods, the delivery and the duty. */
+export type CustomsRate = { country: string; duty: number; vat: number };
+
 export type DeliveryFees = { israel: WholeShekels; international: WholeShekels };
 
 /** Reply of `GET /api/catalog` (public, no session), for the cart and other browser code. */
@@ -64,9 +73,11 @@ export type PublicCatalog = {
   currency: "ILS";
   products: Pick<
     SellableProduct,
-    "id" | "slug" | "name" | "price" | "regularPrice" | "originalPrice" | "sale" | "available" | "deliveryAbroad"
+    "id" | "slug" | "name" | "price" | "regularPrice" | "originalPrice" | "sale" | "available" | "deliveryAbroad" | "customs"
   >[];
   delivery: DeliveryFees;
+  /** The countries whose customs are paid at the order. */
+  customs: CustomsRate[];
   /** Active points only. */
   pickupPoints: Omit<PickupPoint, "active">[];
   /** null = banner off. */

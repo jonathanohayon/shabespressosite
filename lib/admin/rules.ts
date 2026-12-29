@@ -1,6 +1,7 @@
 /** Rules shared by the real admin and the made-up one. Pure. */
 
 import { LOCALES } from "@/config/locales";
+import { isCustomsRate } from "@/lib/catalog/customs";
 import { MAX_PRICE, toSellable } from "@/lib/catalog/pricing";
 import type { PickupPoint, ProductOverride } from "@/lib/catalog/types";
 import type { Localized, Product } from "@/lib/products";
@@ -17,13 +18,14 @@ const EMAIL = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]+$/;
 
 /** `before` = what is saved now. A saved city can be switched off, never removed: orders name it. */
 export function settingsErrors(next: ShopSettings, before: ShopSettings): SettingsSaveError[] {
-  const { delivery, pickupPoints, orderCopyEmail, banner } = next;
+  const { delivery, customs, pickupPoints, orderCopyEmail, banner } = next;
   const errors: SettingsSaveError[] = [];
   const isFee = (fee: number) => Number.isInteger(fee) && fee >= 0 && fee <= MAX_PRICE;
   const inAll = (texts: Localized<string>, max: number) =>
     LOCALES.every((l) => texts[l].trim() && texts[l].length <= max);
 
   if (!isFee(delivery.israel) || !isFee(delivery.international)) errors.push("invalid_delivery_fee");
+  if (!customs.every(isCustomsRate) || new Set(customs.map((r) => r.country)).size !== customs.length) errors.push("invalid_customs");
   const inAllOrNone = (texts: Localized<string>) =>
     LOCALES.every((l) => !texts[l]) || inAll(texts, MAX_DETAIL);
   const isPoint = (p: PickupPoint) =>

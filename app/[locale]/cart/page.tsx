@@ -30,6 +30,7 @@ import { linesOf, type Agreed, type OrderLines } from "@/lib/payment/agreed-line
 import { applyCoupon } from "@/lib/coupons/discount";
 import { savedCode } from "@/lib/coupons/link";
 import { countryName } from "@/lib/countries";
+import { addCustoms, customsFee } from "@/lib/catalog/customs";
 import { homeDeliveryFee } from "@/lib/catalog/pricing";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
 import PickupDetails from "@/components/pickup/PickupDetails";
@@ -179,6 +180,8 @@ export default function CartPage() {
     );
   }
 
+  /** A machine that customs are due for goes abroad, and the shop does not know what they are there. */
+  const customsUnknown = method === "home" && country !== "IL" && items.some(({ product }) => catalog.products.find(({ id }) => id === product.id)?.customs);
   const hasOffSale = items.some((i) => !i.available);
   const feeTo = (code: string) =>
     homeDeliveryFee(
@@ -190,23 +193,29 @@ export default function CartPage() {
   const ordered = items.map(({ product, quantity }) => ({ id: product.id, price: product.price, quantity }));
 
   /** The order at the page's own prices, in shekels, without the promo code. */
-  const fullPrice: OrderLines = {
+  const withoutCustoms: OrderLines = {
     currency: "ILS",
     unitPrices: Object.fromEntries(ordered.map(({ id, price }) => [id, price])),
     subtotal: totalPrice,
     shippingCost: estimatedShipping ?? 0,
     total: totalPrice + (estimatedShipping ?? 0),
   };
+  const customsOn = (amounts: Parameters<typeof customsFee>[2]) => (method === "home" ? customsFee(country, ordered, amounts, catalog) : 0);
+  const fullPrice = addCustoms(withoutCustoms, customsOn(withoutCustoms));
   const promoResult = promo.rule && applyCoupon(promo.rule, ordered, estimatedShipping);
   /** The code that counts for this cart. A code that does not stays in view, with the reason, and is not sent. */
   const code = promo.rule && promoResult?.ok ? promo.rule.code : null;
   const promoRefusal = promoResult && !promoResult.ok ? promoResult : promo.refusal;
-  const inShekels: OrderLines = promoResult?.ok ? { currency: "ILS", ...promoResult.amounts } : fullPrice;
+  const inShekels: OrderLines = promoResult?.ok
+    ? addCustoms({ currency: "ILS", ...promoResult.amounts }, customsOn(promoResult.amounts))
+    : fullPrice;
   const currentTotal = inShekels.total;
 
   const converted = (currency: ForeignCurrency, rate: Parameters<typeof inForeign>[2], withCode = true) => {
     const discounted = withCode && promo.rule && applyCoupon(promo.rule, ordered, estimatedShipping, rate);
-    return { currency, ...(discounted && discounted.ok ? discounted.amounts : inForeign(ordered, estimatedShipping ?? 0, rate)) };
+    const amounts = discounted && discounted.ok ? discounted.amounts : inForeign(ordered, estimatedShipping ?? 0, rate);
+    const customs = (withCode ? inShekels : fullPrice).customs ?? 0;
+    return { currency, ...addCustoms<Omit<OrderLines, "currency">>(amounts, toForeign(customs, rate)) };
   };
   /** The order as the buyer looks at it until the payment step. */
   const onScreen: OrderLines = shown.rate && shown.currency !== "ILS" ? converted(shown.currency, shown.rate) : inShekels;
@@ -432,13 +441,24 @@ export default function CartPage() {
                   <dd>
                     {step !== "pay" && estimatedShipping === null ? (
                       <span className="text-muted">{t(ONLINE_PAYMENT_OPEN ? "shippingLater" : "shippingToAgree")}</span>
-                    ) : lines.shippingCost === 0 ? (
+                    ) : lines.shippingCost === (lines.customs ?? 0) ? (
                       t("free")
                     ) : (
-                      <Price amount={lines.shippingCost} currency={currency} about={about} />
+                      <Price amount={lines.shippingCost - (lines.customs ?? 0)} currency={currency} about={about} />
                     )}
                   </dd>
                 </div>
+                {lines.customs ? (
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted">{t("customs")}</dt>
+                    <dd><Price amount={lines.customs} currency={currency} about={about} /></dd>
+                  </div>
+                ) : customsUnknown && (
+                  <div>
+                    <dt className="sr-only">{t("customs")}</dt>
+                    <dd className="text-sm text-muted">{t(country ? "customsOnArrival" : "customsByCountry")}</dd>
+                  </div>
+                )}
                 {code && !codeRefused && (
                   <div className="flex justify-between gap-4">
                     <dt className="text-muted">{tc.rich("discount", { code: () => <bdi className="font-semibold break-all text-ink">{code}</bdi> })}</dt>

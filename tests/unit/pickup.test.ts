@@ -32,7 +32,7 @@ describe("pickup points", () => {
     };
     // The form also sends its own list key, which must not matter.
     const sent = { ...settings, pickupPoints: settings.pickupPoints.map((p) => ({ ...p, ...typed, key: p.id })) };
-    const parsed = parseSettings(JSON.parse(JSON.stringify(sent)));
+    const parsed = parseSettings(JSON.parse(JSON.stringify(sent)), []);
     expect(parsed?.pickupPoints[0]).toMatchObject(typed);
     expect(settingsErrors(parsed!, settings)).toEqual([]);
   });

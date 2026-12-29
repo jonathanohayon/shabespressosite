@@ -10,6 +10,10 @@ export async function deliveryFacts(locale: string) {
     cities: new Intl.ListFormat(locale, { type: "conjunction" }).format(names),
     priceIsrael: `₪${delivery.israel}`,
     priceAbroad: `₪${delivery.international}`,
+    /** Machines whose customs are paid at the order. "" = none. */
+    withCustoms: new Intl.ListFormat(locale, { type: "conjunction" }).format(
+      products.filter(({ customs }) => customs).map(({ name }) => name),
+    ),
     /** Machines with their own fee abroad, counted for each one. */
     ownFees: products.flatMap(({ name, deliveryAbroad }) =>
       deliveryAbroad === null ? [] : [{ name, price: `₪${deliveryAbroad}` }],

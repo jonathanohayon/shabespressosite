@@ -16,7 +16,7 @@ import {
   YESHINVOICE_DOCUMENT_URL,
 } from "@/config/payment";
 import type { ForeignAmounts } from "@/lib/exchange-rate";
-import { machineLines, SHIPPING_LABEL } from "@/lib/invoice-lines";
+import { machineLines, shippingLabel } from "@/lib/invoice-lines";
 import type { SendOutcome } from "@/lib/orders/types";
 import { foreignOf, type Order } from "@/lib/payment/order";
 
@@ -45,7 +45,7 @@ function buildProducts(order: Order): YeshinvoiceProduct[] {
 
   if (order.shipping.method === "home" && order.shipping.cost > 0) {
     products.push({
-      description: SHIPPING_LABEL[order.locale],
+      description: shippingLabel(order),
       quantity: 1,
       price: order.shipping.cost,
       sku: "shipping",
@@ -114,7 +114,7 @@ function foreignDocument(order: Order, foreign: ForeignAmounts, now: Date) {
     },
     items: [
       ...machineLines(order, foreign).map(({ name, sku, quantity, price }) => item(name, sku, quantity, price)),
-      ...(foreign.shippingCost > 0 ? [item(SHIPPING_LABEL[order.locale], "shipping", 1, foreign.shippingCost)] : []),
+      ...(foreign.shippingCost > 0 ? [item(shippingLabel(order), "shipping", 1, foreign.shippingCost)] : []),
     ],
     payments: [{ TypeID: paidWithPayPal, Price: foreign.total, DueDate: date.slice(0, 10) }],
   };

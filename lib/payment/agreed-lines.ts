@@ -2,7 +2,7 @@ import type { Currency } from "@/config/currencies";
 import type { ForeignAmounts } from "@/lib/exchange-rate";
 
 /** What the order costs, line by line, in one currency. */
-export type OrderLines = Pick<ForeignAmounts, "unitPrices" | "shippingCost" | "subtotal" | "total"> & {
+export type OrderLines = Pick<ForeignAmounts, "unitPrices" | "shippingCost" | "customs" | "subtotal" | "total"> & {
   currency: Currency;
   /** What a promo code takes off, already out of `total`. */
   discount?: number;
