@@ -135,8 +135,8 @@ export const products: Product[] = [
     price: 990,
     originalPrice: 990,
     currency: "ILS",
-    image: "/tenor.jpg",
-    images: ["/tenor.jpg"],
+    image: "/tenor-warm.jpg",
+    images: ["/tenor-warm.jpg"],
     features: {
       fr: [
         "Sans batterie ni électricité",
@@ -214,8 +214,8 @@ export const products: Product[] = [
     price: 1920,
     originalPrice: 2400,
     currency: "ILS",
-    image: "/baryton.jpg",
-    images: ["/baryton.jpg"],
+    image: "/baryton-warm.jpg",
+    images: ["/baryton-warm.jpg"],
     features: {
       fr: [
         "Levier manuel de 51 mm, pour contrôler l'extraction",
