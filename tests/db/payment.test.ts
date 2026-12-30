@@ -92,7 +92,7 @@ describe("the order is recorded before the link is given", () => {
     stubProviders();
     const { body: order } = await create({ ...checkout(), attemptId: "attempt-1234" });
     const [row] = await query("SELECT * FROM orders WHERE id = $1", [order.orderId]);
-    expect(order.orderId).toMatch(/^SB[0-9A-HJKMNP-TV-Z]{14}$/);
+    expect(order.orderId).toMatch(/^SB\d{4,}$/);
     expect(row).toMatchObject({
       attempt_id: "attempt-1234", status: "created", locale: "fr", method: "home", country: "IL",
       total_agorot: order.amount * 100, shipping_agorot: order.shippingCost * 100,

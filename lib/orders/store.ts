@@ -1,7 +1,6 @@
 /** The orders table. Amounts are stored in agorot and handed out in shekels. */
 import "server-only";
 
-import { randomBytes } from "node:crypto";
 import type { PoolClient } from "pg";
 import type {
   CancelResult,
@@ -30,12 +29,16 @@ import type { InvoiceDocument } from "@/lib/invoice";
 import { foreignOf, toAgorot, type InvoiceIssuer, type Order, type OrderDraft } from "@/lib/payment/order";
 import type { SendOutcome } from "./types";
 
-const ID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // 32 symbols, no I L O U
-const ID_LENGTH = 14; // 70 random bits
 const UNIQUE_VIOLATION = "23505";
 
-export function newOrderId(): string {
-  return `SB${Array.from(randomBytes(ID_LENGTH), (b) => ID_ALPHABET[b & 31]).join("")}`;
+/**
+ * SB1001, SB1002… Easy to guess, so an order number must never give access to anything.
+ * PayPal refuses a number it has seen: after restoring an old backup, move `order_numbers` past the last one used.
+ */
+export async function newOrderId(client?: PoolClient): Promise<string> {
+  const sql = "SELECT 'SB' || nextval('order_numbers') AS id";
+  const [row] = client ? (await client.query<{ id: string }>(sql)).rows : await query<{ id: string }>(sql);
+  return row.id;
 }
 
 /** An unpaid order loses its customer after a while, so it can be null. */
@@ -361,7 +364,7 @@ export async function orderForAttempt(
       );
       if (same[0]) return { orderId: same[0].id, paypalOrderId: same[0].paypal_order_id, foreign: same[0].foreign_amounts };
     }
-    const order = { ...draft, id: newOrderId() };
+    const order = { ...draft, id: await newOrderId(client) };
     await createOrder(order, attemptId, consent, client);
     return { orderId: order.id, paypalOrderId: null, foreign: null };
   });

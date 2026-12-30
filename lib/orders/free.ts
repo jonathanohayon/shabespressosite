@@ -45,7 +45,7 @@ export async function placeFreeOrder(
 ): Promise<{ placed: FreeOrderReply } | { paidOrderId: string } | { refused: CouponRefusal }> {
   const { coupon, customer, foreign } = draft;
   if (!coupon || draft.total !== 0) throw new Error("not a free order");
-  const order = { ...draft, id: newOrderId(), paidWith: "free" as const };
+  const order = { ...draft, id: await newOrderId(), paidWith: "free" as const };
   const confirmation = randomBytes(24).toString("base64url");
 
   const stop = await transaction(async (client) => {

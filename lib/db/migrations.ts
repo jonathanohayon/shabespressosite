@@ -362,4 +362,9 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
         ADD CONSTRAINT coupons_buy_get CHECK (type <> 'buy_get' OR (minimum_subtotal IS NULL AND NOT once_per_order));
     `,
   },
+  {
+    // Short order numbers. Earlier orders keep theirs: Hyp, PayPal, the invoices and the e-mails have them.
+    id: "024-order-numbers",
+    sql: "CREATE SEQUENCE order_numbers START 1001;",
+  },
 ];

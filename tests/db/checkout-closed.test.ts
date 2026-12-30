@@ -22,7 +22,7 @@ it("still confirms the payment of a link given before it closed", async () => {
   useFakeEnv();
   stubProviders();
   const { price } = products[0];
-  const id = newOrderId();
+  const id = await newOrderId();
   await createOrder(
     {
       id,

@@ -8,16 +8,18 @@ import type { CreatePaymentReply } from "@/lib/payment/checkout-contract";
 export async function POST(req: Request) {
   const checkout = await readCheckout(req);
   if ("refusal" in checkout) return checkout.refusal;
-  const order = { ...checkout.draft, id: newOrderId(), invoiceBy: hypIssuesInvoices() ? ("hyp" as const) : null };
 
+  let id: string;
   let url: string;
   try {
     const paid = await paidOrderOf(checkout.attemptId);
     if (paid) return refuse({ error: "already_paid", orderId: paid }, 409);
+    id = await newOrderId();
   } catch (error) {
     console.error("[order] not checked, no payment link given", { code: (error as { code?: string }).code });
     return refuse({ error: "payment_unavailable" }, 502);
   }
+  const order = { ...checkout.draft, id, invoiceBy: hypIssuesInvoices() ? ("hyp" as const) : null };
   try {
     url = await createPaymentUrl(order);
   } catch {
