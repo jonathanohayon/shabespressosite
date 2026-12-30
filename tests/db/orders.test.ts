@@ -242,3 +242,11 @@ describe("a cancelled order", () => {
     expect(await send(id, { cancelled: true })).toEqual([200, { ok: true, cancelledAt: expect.any(String) }]);
   });
 });
+
+it("numbers the orders one after the other, however they are paid", async () => {
+  stubProviders();
+  const ids = (await Promise.all([1, 2, 3].map(() => create()))).map(({ body }) => body.orderId as string);
+  const numbers = ids.map((id) => Number(/^SB(\d{4,})$/.exec(id)?.[1])).sort((a, b) => a - b);
+  expect(numbers[0]).toBeGreaterThanOrEqual(1001);
+  expect(numbers).toEqual([0, 1, 2].map((i) => numbers[0] + i));
+});

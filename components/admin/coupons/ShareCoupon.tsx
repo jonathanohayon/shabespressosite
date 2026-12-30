@@ -13,7 +13,7 @@ type Props = { coupon: Coupon; machines: SharedMachine[]; origin: string; today:
 /** Mount it to open it. */
 export default function ShareCoupon({ coupon, machines, origin, today, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
-  const field = useRef<HTMLInputElement>(null);
+  const address = useRef<HTMLAnchorElement>(null);
   const id = useId();
   const choices = machines.filter((m) => m.available && (coupon.productId === null || m.id === coupon.productId));
   const [slug, setSlug] = useState(choices[0]?.slug ?? "");
@@ -38,7 +38,7 @@ export default function ShareCoupon({ coupon, machines, origin, today, onClose }
       setCopied(link);
     } catch {
       // Refused by the browser: the link is ready to copy by hand.
-      field.current?.select();
+      if (address.current) window.getSelection()?.selectAllChildren(address.current);
     }
   }
 
@@ -69,10 +69,8 @@ export default function ShareCoupon({ coupon, machines, origin, today, onClose }
               </select>
             </label>
           </div>
-          <label className="mt-4 block">
-            <span className="text-sm">Lien</span>
-            <input ref={field} readOnly dir="ltr" value={link} onFocus={(e) => e.target.select()} className="field mt-1" />
-          </label>
+          <p className="mt-4 text-sm">Lien (cliquez pour l’essayer)</p>
+          <a ref={address} href={link} target="_blank" rel="noopener noreferrer" dir="ltr" className="mt-1 block text-sm break-all underline underline-offset-4">{link}</a>
           {note && <p role="note" className="mt-3 border-l-2 border-danger pl-3 text-sm"><strong className="font-semibold text-danger">Attention. </strong>{note}</p>}
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             <a href={`https://wa.me/?text=${encodeURIComponent(shareMessage(coupon, machine.name, locale, link))}`} target="_blank" rel="noopener noreferrer" className="btn btn-main">

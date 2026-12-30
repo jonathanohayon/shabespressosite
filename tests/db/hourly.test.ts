@@ -24,7 +24,7 @@ async function order(age: string, over = {}) {
   return body as { orderId: string; amount: number };
 }
 const nextDay = () => query("UPDATE unconfirmed_reports SET day = day - 1");
-const listed = (html: string) => html.match(/(?<=>)SB[0-9A-Z]{14}(?=<)/g) ?? [];
+const listed = (html: string) => html.match(/(?<=>)SB\d{4,}(?=<)/g) ?? [];
 
 it("lists what is still unconfirmed after 2 hours, for 60 days, to the shop only", async () => {
   const calls = stubProviders();
