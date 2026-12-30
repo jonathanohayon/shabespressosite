@@ -135,8 +135,8 @@ export const products: Product[] = [
     price: 990,
     originalPrice: 990,
     currency: "ILS",
-    image: "/tenor-warm.jpg",
-    images: ["/tenor-warm.jpg"],
+    image: "/tenor-kitchen.jpg",
+    images: ["/tenor-kitchen.jpg"],
     features: {
       fr: [
         "Sans batterie ni électricité",
