@@ -138,6 +138,16 @@ it("waits for an address that can receive the replies", async () => {
   expect(await run()).toHaveLength(1);
 });
 
+it("writes about a machine only to those who bought one", async () => {
+  await switchOn({ tipsEmail: true, reviewEmail: true });
+  const adapter = { id: "soprano-capsule-adapter", quantity: 1 };
+  await paid("8 days", { items: [adapter] });
+  await paid("22 days", { items: [adapter] });
+  expect(await run()).toEqual([]);
+  await paid("8 days", { items: [adapter, { id: "soprano-shabespresso", quantity: 1 }] });
+  expect(await run()).toHaveLength(1);
+});
+
 it("tells Tsomet's conditions to Baryton buyers only", async () => {
   await switchOn({ tipsEmail: true });
   await paid("8 days");

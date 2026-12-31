@@ -1,10 +1,10 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCart } from "@/context/CartContext";
 import { useCatalog } from "@/context/CatalogContext";
 import { useRouter } from "@/lib/navigation";
-import { getProductBySlug } from "@/lib/products";
+import { getProductBySlug, productName } from "@/lib/products";
 
 type Props = { slug: string; className?: string; id?: string };
 
@@ -13,6 +13,7 @@ export default function AddToCartButton({ slug, className = "", id }: Props) {
   const { addItem } = useCart();
   const router = useRouter();
   const t = useTranslations("ProductDetail");
+  const locale = useLocale();
   const sellable = useCatalog().products.find((p) => p.slug === slug);
   const product = getProductBySlug(slug);
   if (!product) return null;
@@ -31,7 +32,7 @@ export default function AddToCartButton({ slug, className = "", id }: Props) {
       id={id}
       type="button"
       className={`btn-primary ${className}`}
-      aria-label={t("addNamed", { name: product.name })}
+      aria-label={t("addNamed", { name: productName(product, locale) })}
       onClick={() => {
         addItem(product);
         router.push("/cart");

@@ -49,6 +49,8 @@ const PHOTOS: Record<string, string> = {
   "soprano-shabespresso": "soprano",
   "tenor-shabespresso": "tenor",
   "platinium-shabespresso": "baryton",
+  "soprano-glasses": "glasses",
+  "soprano-capsule-adapter": "adapter",
 };
 
 const label = (text: string, color = "#9a7255") =>

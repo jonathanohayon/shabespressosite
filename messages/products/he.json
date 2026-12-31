@@ -2,11 +2,12 @@
   "ProductDetail": {
     "deliveryAbroad": "משלוח לחו״ל: <price></price> למכונה.",
     "deliveryAbroadCustoms": "משלוח לחו״ל: <price></price> למכונה, בתוספת דמי המכס של המדינה.",
-    "back": "לכל המכונות",
+    "back": "לכל המוצרים",
     "add": "הוספה לעגלה",
     "addNamed": "הוספת {name} לעגלה",
     "backSoon": "תחזור בקרוב",
     "view": "לעמוד המכונה",
+    "viewAccessory": "לעמוד האביזר",
     "viewNamed": "לעמוד של {name}",
     "oldPrice": "מחיר קודם:",
     "price": "מחיר:",
@@ -27,10 +28,12 @@
     "tsomet_vessel": "יש למלא את המכונה מכלי שני, ולא ישירות מכלי שמתחמם בחשמל.",
     "tsomet_valid": "האישור בתוקף עד 31/01/2029.",
     "metaTitle": "{name}: מכונת אספרסו ידנית",
+    "metaTitleAccessory": "{name} | Shabespresso",
     "certificate_link": "פרטי התעודה"
   },
   "ProductsPage": {
     "title": "המכונות שלנו",
+    "accessories": "אביזרים ל-Soprano",
     "subtitle": "שלוש מכונות אספרסו ידניות, ללא חשמל.",
     "metaTitle": "מכונות אספרסו ידניות | Shabespresso",
     "metaDescription": "Soprano, Tenor ו-Baryton: שלוש מכונות אספרסו ידניות, ללא חשמל. משלוח בישראל ולחו״ל."

@@ -43,9 +43,9 @@
     "missing": "To continue, check: {fields}.",
     "missingMethod": "Choose pickup or delivery to continue.",
     "missingCity": "Choose the city where you will come.",
-    "offSaleLine": "Back soon. Remove this machine to continue.",
+    "offSaleLine": "Back soon. Remove this item to continue.",
     "privacyLink": "How we use your data",
-    "offSaleBlock": "To continue, remove the machines that are off sale from your cart.",
+    "offSaleBlock": "To continue, remove the items that are off sale from your cart.",
     "shippingToAgree": "To be agreed",
     "whatsapp": "Write on WhatsApp"
   }

@@ -11,6 +11,7 @@ import ProductPrice from "@/components/products/ProductPrice";
 import ShabbatUse from "@/components/products/ShabbatUse";
 import SopranoGuide from "@/components/products/SopranoGuide";
 import StickyBuyBar from "@/components/products/StickyBuyBar";
+import Accessories from "@/components/products/Accessories";
 import Reassurance from "@/components/Reassurance";
 import { Link } from "@/lib/navigation";
 import { getSellableProduct } from "@/lib/catalog";
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return pageMetadata({
     locale,
     path: `/products/${slug}`,
-    title: t("metaTitle", { name: product.name }),
+    title: t(product.accessory ? "metaTitleAccessory" : "metaTitle", { name: product.name }),
     description: product.longDescription,
     image: product.image,
   });
@@ -100,33 +101,40 @@ export default async function ProductPage({ params }: Props) {
               <p className="mt-4 text-sm text-muted">{t.rich(found.customs ? "deliveryAbroadCustoms" : "deliveryAbroad", { price: () => <ShopPrice shekels={abroad} exact /> })}</p>
             )}
             <PaymentMethods className="mt-5" />
-            <Reassurance className="mt-5 border-t border-line pt-4" />
+            <Reassurance accessory={product.accessory} className="mt-5 border-t border-line pt-4" />
           </div>
         </div>
 
-        <div className="mt-14 grid items-start gap-10 md:mt-20 md:grid-cols-2 md:gap-12 lg:gap-16">
-          <section aria-labelledby="specs-title">
-            <h2 id="specs-title" className="font-display text-2xl font-semibold">
-              {t("specs_title")}
-            </h2>
-            <table className="mt-4 w-full border-t border-line">
-              <tbody>
-                {product.specs.map(({ label, value }) => (
-                  <tr key={label} className="border-b border-line align-top">
-                    <th scope="row" className="w-2/5 py-3 pe-4 text-start font-normal text-muted">
-                      {label}
-                    </th>
-                    <td className="py-3 text-start">{value}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
+        {!product.accessory && (
+          <div className="mt-14 grid items-start gap-10 md:mt-20 md:grid-cols-2 md:gap-12 lg:gap-16">
+            <section aria-labelledby="specs-title">
+              <h2 id="specs-title" className="font-display text-2xl font-semibold">
+                {t("specs_title")}
+              </h2>
+              <table className="mt-4 w-full border-t border-line">
+                <tbody>
+                  {product.specs.map(({ label, value }) => (
+                    <tr key={label} className="border-b border-line align-top">
+                      <th scope="row" className="w-2/5 py-3 pe-4 text-start font-normal text-muted">
+                        {label}
+                      </th>
+                      <td className="py-3 text-start">{value}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
 
-          <ShabbatUse tsometApproval={product.tsometApproval} />
-        </div>
+            <ShabbatUse tsometApproval={product.tsometApproval} />
+          </div>
+        )}
 
-        {slug === "soprano-shabespresso" && <SopranoGuide />}
+        {slug === "soprano-shabespresso" && (
+          <>
+            <SopranoGuide />
+            <Accessories />
+          </>
+        )}
       </div>
 
       <StickyBuyBar slug={slug} watchId={MAIN_BUTTON_ID} />

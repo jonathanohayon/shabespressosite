@@ -104,6 +104,8 @@ it("starts with exactly the prices the shop shows today", async () => {
     ["Soprano Shabespresso", 295, 295, true],
     ["Tenor Shabespresso", 990, 990, true],
     ["Baryton Shabespresso", 1920, 2400, true],
+    ["Lot de 3 verres Soprano", 66, 66, true],
+    ["Adaptateur capsules Nespresso", 33, 33, true],
   ]);
   for (const p of products) expect(overrideErrors(p, seedOverride(p.id))).toEqual([]);
   expect(await getSellableProduct(products[0].slug)).toEqual(listed[0]);

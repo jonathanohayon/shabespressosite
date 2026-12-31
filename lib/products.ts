@@ -10,6 +10,10 @@ export type Product = {
   slug: string;
   /** Plain string on purpose: payment, invoice and e-mail code read it as is. */
   name: string;
+  /** For a name made of ordinary words. `productName` gives the one to show. */
+  names?: Localized<string>;
+  /** Sold beside the machines, and never counted among them. */
+  accessory?: true;
   description: Localized<string>;
   longDescription: Localized<string>;
   price: number;
@@ -267,17 +271,89 @@ export const products: Product[] = [
     },
     tsometApproval: "0959-0126-001",
   },
+  {
+    id: "soprano-glasses",
+    slug: "soprano-glasses",
+    accessory: true,
+    name: "Lot de 3 verres Soprano",
+    names: {
+      fr: "Lot de 3 verres Soprano",
+      en: "Set of 3 Soprano glasses",
+      he: "סט 3 כוסות Soprano",
+    },
+    description: {
+      fr: "Trois verres de la Soprano, avec les flammes dorées.",
+      en: "Three of the Soprano's own glasses, with the gold flames.",
+      he: "שלוש כוסות של Soprano, עם הלהבות הזהובות.",
+    },
+    longDescription: {
+      fr: "Le verre de la Soprano, en lot de trois : pour servir plusieurs cafés de suite, ou remplacer le vôtre.",
+      en: "The Soprano's own glass, in a set of three: to serve several coffees in a row, or to replace yours.",
+      he: "הכוס של Soprano, בסט של שלוש: להגיש כמה כוסות קפה ברצף, או להחליף את הכוס שלכם.",
+    },
+    price: 66,
+    originalPrice: 66,
+    currency: "ILS",
+    image: "/soprano-glasses.jpg",
+    images: ["/soprano-glasses.jpg", "/soprano-glass.jpg"],
+    features: {
+      fr: ["Lot de 3 verres", "Se fixe sous la Soprano, comme le verre d'origine", "Motif de flammes dorées"],
+      en: ["Set of 3 glasses", "Fits under the Soprano, like the original glass", "Gold flame pattern"],
+      he: ["סט של 3 כוסות", "מתחברת מתחת ל-Soprano, כמו הכוס המקורית", "עיטור להבות זהובות"],
+    },
+    specs: { fr: [], en: [], he: [] },
+  },
+  {
+    id: "soprano-capsule-adapter",
+    slug: "soprano-capsule-adapter",
+    accessory: true,
+    name: "Adaptateur capsules Nespresso",
+    names: {
+      fr: "Adaptateur capsules Nespresso",
+      en: "Nespresso capsule adapter",
+      he: "מתאם לקפסולות נספרסו",
+    },
+    description: {
+      fr: "L'adaptateur de la Soprano pour les capsules Nespresso Original.",
+      en: "The Soprano's adapter for Nespresso Original capsules.",
+      he: "המתאם של Soprano לקפסולות Nespresso Original.",
+    },
+    longDescription: {
+      fr: "La pièce qui tient la capsule dans la Soprano. Pour remplacer la vôtre, ou en garder une d'avance.",
+      en: "The part that holds the capsule in the Soprano. To replace yours, or to keep a spare.",
+      he: "החלק שמחזיק את הקפסולה בתוך Soprano. להחלפת המתאם שלכם, או כרזרבה.",
+    },
+    price: 33,
+    originalPrice: 33,
+    currency: "ILS",
+    image: "/soprano-capsule-adapter.jpg",
+    images: ["/soprano-capsule-adapter.jpg"],
+    features: {
+      fr: ["Pour la Soprano", "Pour les capsules Nespresso Original", "Vendu à l'unité, sans capsule"],
+      en: ["For the Soprano", "For Nespresso Original capsules", "Sold singly, without a capsule"],
+      he: ["ל-Soprano", "לקפסולות Nespresso Original", "נמכר ביחידה, ללא קפסולה"],
+    },
+    specs: { fr: [], en: [], he: [] },
+  },
 ];
+
+export const machines = products.filter(({ accessory }) => !accessory);
+export const accessories = products.filter(({ accessory }) => accessory);
 
 export function getProductBySlug(slug: string): Product | undefined {
   return products.find((p) => p.slug === slug);
 }
+
+/** A product's name in one language. A product no longer sold keeps the name it came with. */
+export const productName = ({ id, name }: Pick<Product, "id" | "name">, locale: string): string =>
+  products.find((p) => p.id === id)?.names?.[locale as Locale] ?? name;
 
 /** Resolves a product's texts to one language, falling back to French. */
 export function localizeProduct(product: Product, locale: string): LocalizedProduct {
   const pick = <T,>(text: Localized<T>): T => text[locale as Locale] ?? text.fr;
   return {
     ...product,
+    name: productName(product, locale),
     description: pick(product.description),
     longDescription: pick(product.longDescription),
     features: pick(product.features),
