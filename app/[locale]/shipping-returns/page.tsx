@@ -35,6 +35,7 @@ export default async function ShippingReturnsPage({ params }: Props) {
             [t("israel"), facts.priceIsrael],
             [t("abroad"), facts.priceAbroad],
             ...ownFees.map(({ name, price }) => [t("abroadOwn", { name }), price]),
+            [t("accessories"), facts.priceAccessories],
           ].map(([label, price]) => (
             <div key={label} className="flex justify-between gap-4 py-1.5 text-ink">
               <dt>{label}</dt>
@@ -44,6 +45,7 @@ export default async function ShippingReturnsPage({ params }: Props) {
         </dl>
         {ownFees.length > 0 && <p>{t("abroadNote", { names: ownNames })}</p>}
         {facts.withCustoms && <p>{t("customsNote", { names: facts.withCustoms })}</p>}
+        <p>{t("accessoriesNote")}</p>
         <p>{t("time")}</p>
       </InfoSection>
       <InfoSection id="warranty" title={t("warrantyTitle")}>

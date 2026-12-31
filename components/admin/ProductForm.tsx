@@ -1,5 +1,6 @@
 "use client";
 
+import { ACCESSORY_DELIVERY_COST } from "@/config/shipping";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { AdminProduct, ProductSaveError, SaveResult } from "@/lib/admin/types";
@@ -70,8 +71,9 @@ export default function ProductForm({
   const problems = overrideErrors(base, next);
   // JSON writes NaN as null: a field that is not a number would pass for an empty one.
   const changed = problems.length > 0 || JSON.stringify(next) !== JSON.stringify(saved);
-  const abroadText =
-    fee === null
+  const abroadText = base.accessory
+    ? `${formatMoney(ACCESSORY_DELIVERY_COST)} par commande, comme en Israël. Sans retrait. Avec une machine : rien de plus.`
+    : fee === null
       ? `${formatMoney(generalFee)} par commande (frais général)`
       : fee === 0
         ? "gratuite"
@@ -144,7 +146,7 @@ export default function ProductForm({
               </label>
             </div>
           )}
-          <div>
+          {!base.accessory && <div>
             <div className="flex items-end gap-2">
             <label className="block w-full sm:max-w-56">
               <span className="text-sm">Livraison à l’étranger</span>
@@ -173,8 +175,8 @@ export default function ProductForm({
               machines sans frais propre n’ajoutent rien. 0 : gratuite. En dollars : converti au
               taux du jour.
             </p>
-          </div>
-          <Switch label="Frais de douane à l’étranger" checked={customs} onChange={edit(setCustoms)} />
+          </div>}
+          {!base.accessory && <Switch label="Frais de douane à l’étranger" checked={customs} onChange={edit(setCustoms)} />}
           <Switch label="Disponible à la vente" checked={available} onChange={edit(setAvailable)} />
         </div>
 

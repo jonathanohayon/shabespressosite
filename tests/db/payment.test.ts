@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONSENT_VERSION } from "@/config/marketing-consent";
 import { query } from "@/lib/db";
 import { forgetUnpaidCustomers, listOrders } from "@/lib/orders/store";
-import { products } from "@/lib/products";
+import { accessories, machines, products } from "@/lib/products";
 import {
   FAKE, SHOP_EMAIL, captureLogs, checkout, confirm, create, customer, redirectFor, stubProviders, useFakeEnv,
 } from "../unit/payment/helpers";
@@ -51,9 +51,11 @@ describe("create-payment", () => {
 
   it("offers 1 to 3 payments without interest on every order", async () => {
     const calls = stubProviders();
-    for (const { id } of products) {
+    for (const { id, accessory } of products) {
       for (const locale of ["fr", "en", "he"]) {
-        for (const shipping of [{ method: "home", country: "FR" }, { method: "pickup", city: "Ashdod" }]) {
+        // An accessory alone cannot be picked up.
+        const pickup = accessory ? [] : [{ method: "pickup", city: "Ashdod" }];
+        for (const shipping of [{ method: "home", country: "FR" }, ...pickup]) {
           const order = checkout({
             locale, shipping, items: [{ id, quantity: 1 }], customer: { ...customer, zip: "75001" },
           });
@@ -61,7 +63,7 @@ describe("create-payment", () => {
         }
       }
     }
-    expect(calls.sign).toHaveLength(products.length * 6);
+    expect(calls.sign).toHaveLength(machines.length * 6 + accessories.length * 3);
     for (const { searchParams } of calls.sign) {
       expect(searchParams.getAll("Tash")).toEqual(["3"]);
       expect(searchParams.getAll("tashType")).toEqual(["1"]);
