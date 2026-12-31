@@ -2,6 +2,7 @@
   "ProductDetail": {
     "deliveryAbroad": "Livraison à l'étranger : <price></price> par machine.",
     "deliveryAbroadCustoms": "Livraison à l'étranger : <price></price> par machine, plus les frais de douane du pays.",
+    "accessoryDelivery": "Livraison uniquement : <price></price>, partout dans le monde. Avec une machine dans la même commande, rien à ajouter.",
     "back": "Tous les produits",
     "add": "Ajouter au panier",
     "addNamed": "Ajouter {name} au panier",

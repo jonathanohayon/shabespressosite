@@ -35,3 +35,15 @@ it("pays one delivery for a machine and its accessories, without customs", () =>
   const customer = { ...checkout().customer, zip: "10001" };
   expect(draft({ items, customer, shipping: { method: "home", country: "US" } }).total).toBe(295 + 66 + 33 + 75);
 });
+
+it("delivers accessories alone for one price anywhere, and never by pickup", () => {
+  const items = [glasses, adapter].map(({ id }) => ({ id, quantity: 2 }));
+  const customer = { ...checkout().customer, zip: "10001" };
+  for (const country of ["IL", "FR", "US", "AU", "BR"]) {
+    const { shipping, total } = draft({ items, customer, shipping: { method: "home", country } });
+    expect([shipping.cost, total]).toEqual([35, 2 * (66 + 33) + 35]);
+  }
+  const pickup = { method: "pickup", city: catalog.pickupPoints[0].id };
+  expect(buildOrderDraft(checkout({ items, shipping: pickup }), catalog)).toEqual({ ok: false, problem: { error: "invalid_shipping" } });
+  expect(draft({ items: [...items, { id: machines[0].id, quantity: 1 }], shipping: pickup }).shipping.cost).toBe(0);
+});

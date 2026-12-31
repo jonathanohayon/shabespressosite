@@ -1,6 +1,7 @@
 /** The one rule that turns a base product and an override into a price. Pure. */
 
-import type { Product } from "@/lib/products";
+import { ACCESSORY_DELIVERY_COST } from "@/config/shipping";
+import { accessories, type Product } from "@/lib/products";
 import { isShopDate, shopDate } from "./dates";
 import type { ProductOverride, PublicCatalog, Sale, SellableProduct, WholeShekels } from "./types";
 
@@ -77,16 +78,21 @@ export function toSellable(base: Product, override: ProductOverride, now: Date, 
   };
 }
 
+/** No machine in the order: it is delivered, and cannot be picked up. */
+export const accessoriesOnly = (lines: { id: string }[]): boolean =>
+  lines.length > 0 && lines.every(({ id }) => accessories.some((a) => a.id === id));
+
 /**
  * Delivery to the buyer's door, for the server and the cart. Abroad, machines with
  * a fee of their own pay it each and the others add nothing; with none of them, the
- * general fee is paid once.
+ * general fee is paid once. Accessories alone have one price for the whole world.
  */
 export function homeDeliveryFee(
   country: string,
   lines: { id: string; quantity: number }[],
   { delivery, products }: Pick<PublicCatalog, "delivery" | "products">,
 ): WholeShekels {
+  if (accessoriesOnly(lines)) return ACCESSORY_DELIVERY_COST;
   if (country === "IL") return delivery.israel;
   const own = lines.flatMap(({ id, quantity }) => {
     const fee = products.find((p) => p.id === id)?.deliveryAbroad ?? null;

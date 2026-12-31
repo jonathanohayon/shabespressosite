@@ -17,7 +17,7 @@ const SHOWN = POINTS.filter(({ key }) => ONLINE_PAYMENT_OPEN || key !== "payment
 type Props = {
   /** For the cart: leaving it would lose what the buyer has typed. */
   newTab?: boolean;
-  /** The warranty and the certificates are the machines'. */
+  /** The warranty, the certificates and the pickup are the machines'. */
   accessory?: boolean;
   className?: string;
 };
@@ -27,7 +27,7 @@ export default function Reassurance({ newTab, accessory, className = "" }: Props
 
   return (
     <ul aria-label={t("label")} className={`grid gap-x-6 text-sm sm:grid-cols-2 ${className}`}>
-      {SHOWN.filter(({ key }) => !accessory || (key !== "warranty" && key !== "certificates")).map((point) => (
+      {SHOWN.filter(({ key }) => !accessory || (key !== "warranty" && key !== "certificates" && key !== "pickup")).map((point) => (
         <li key={point.key} className="flex min-h-11 items-center gap-3 text-muted">
           <svg
             aria-hidden="true"

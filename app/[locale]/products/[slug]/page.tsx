@@ -14,6 +14,7 @@ import StickyBuyBar from "@/components/products/StickyBuyBar";
 import Accessories from "@/components/products/Accessories";
 import Reassurance from "@/components/Reassurance";
 import { Link } from "@/lib/navigation";
+import { ACCESSORY_DELIVERY_COST } from "@/config/shipping";
 import { getSellableProduct } from "@/lib/catalog";
 import { getProductBySlug, localizeProduct, products } from "@/lib/products";
 import { pageMetadata, productJsonLd } from "@/lib/seo";
@@ -97,7 +98,10 @@ export default async function ProductPage({ params }: Props) {
             </ul>
 
             <AddToCartButton slug={slug} id={MAIN_BUTTON_ID} className="mt-8 w-full" />
-            {abroad !== null && (
+            {product.accessory && (
+              <p className="mt-4 text-sm text-muted">{t.rich("accessoryDelivery", { price: () => <ShopPrice shekels={ACCESSORY_DELIVERY_COST} exact /> })}</p>
+            )}
+            {!product.accessory && abroad !== null && (
               <p className="mt-4 text-sm text-muted">{t.rich(found.customs ? "deliveryAbroadCustoms" : "deliveryAbroad", { price: () => <ShopPrice shekels={abroad} exact /> })}</p>
             )}
             <PaymentMethods className="mt-5" />

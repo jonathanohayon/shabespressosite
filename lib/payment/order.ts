@@ -8,7 +8,7 @@
 import { LOCALES, type Locale } from "@/config/locales";
 import { PICKUP_COST } from "@/config/shipping";
 import { addCustoms, customsFee, customsUnknown } from "@/lib/catalog/customs";
-import { homeDeliveryFee } from "@/lib/catalog/pricing";
+import { accessoriesOnly, homeDeliveryFee } from "@/lib/catalog/pricing";
 import type { PublicCatalog } from "@/lib/catalog/types";
 import { findCountry } from "@/lib/countries";
 import type { CartLine, Customer, ShippingChoice } from "@/lib/hyp";
@@ -109,6 +109,7 @@ function parseShipping(
 ): { shipping: ShippingChoice; country: string } | null {
   if (!isRecord(input)) return null;
   if (input.method === "pickup") {
+    if (accessoriesOnly(items.map(({ product }) => product))) return null;
     const city = catalog.pickupPoints.find((p) => p.id === input.city)?.id;
     if (!city) return null;
     return {

@@ -32,7 +32,7 @@ import { applyCoupon } from "@/lib/coupons/discount";
 import { savedCode } from "@/lib/coupons/link";
 import { countryName } from "@/lib/countries";
 import { addCustoms, customsFee, customsUnknown } from "@/lib/catalog/customs";
-import { homeDeliveryFee } from "@/lib/catalog/pricing";
+import { accessoriesOnly, homeDeliveryFee } from "@/lib/catalog/pricing";
 import { MAX_QUANTITY } from "@/lib/cart-storage";
 import PickupDetails from "@/components/pickup/PickupDetails";
 import { Link } from "@/lib/navigation";
@@ -87,7 +87,10 @@ export default function CartPage() {
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({});
   /** Set by the first try to continue: from then on every missing answer is named. */
   const [infoTried, setInfoTried] = useState(false);
-  const [method, setMethod] = useState<"pickup" | "home" | null>(null);
+  const [chosenMethod, setMethod] = useState<"pickup" | "home" | null>(null);
+  /** Accessories without a machine cannot be picked up. */
+  const deliveryOnly = accessoriesOnly(items.map(({ product }) => product));
+  const method = deliveryOnly ? "home" : chosenMethod;
   const [pickupCity, setPickupCity] = useState("");
   const [quote, setQuote] = useState<Quote>(null);
   /** What the buyer saw when they chose to pay; a new price needs a new yes. */
@@ -500,7 +503,7 @@ export default function CartPage() {
                   </h2>
                 </legend>
                 <div className="mt-5 space-y-3">
-                  <TileChoice
+                  {deliveryOnly ? <p className="text-muted">{t("deliveryOnly")}</p> : <TileChoice
                     name="shipping-method"
                     label={t("shippingMode")}
                     value={method}
@@ -513,7 +516,7 @@ export default function CartPage() {
                       ...(pickupPoints.length ? [{ key: "pickup" as const, title: t("pickup"), detail: t("free"), icon: <ShopIcon /> }] : []),
                       { key: "home" as const, title: t("homeDelivery"), detail: t("homeDetail"), icon: <TruckIcon /> },
                     ]}
-                  />
+                  />}
                   {pickup && (
                     <>
                       <TileChoice
@@ -689,7 +692,7 @@ export default function CartPage() {
               )}
             </div>
           )}
-          {step !== "pay" && <Reassurance newTab className="mt-6 border-t border-line pt-4" />}
+          {step !== "pay" && <Reassurance newTab accessory={deliveryOnly} className="mt-6 border-t border-line pt-4" />}
         </div>
       </div>
     </div>
