@@ -294,8 +294,8 @@ export const products: Product[] = [
     price: 66,
     originalPrice: 66,
     currency: "ILS",
-    image: "/soprano-glasses-plain.jpg",
-    images: ["/soprano-glasses-plain.jpg", "/soprano-glass-plain.jpg"],
+    image: "/soprano-glasses-set.jpg",
+    images: ["/soprano-glasses-set.jpg", "/soprano-glass-single.jpg"],
     features: {
       fr: ["Lot de 3 verres", "Se fixe sous la Soprano, comme le verre d'origine", "Transparent, sans motif de flammes"],
       en: ["Set of 3 glasses", "Fits under the Soprano, like the original glass", "Clear, without the flame pattern"],
