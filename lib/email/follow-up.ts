@@ -2,7 +2,7 @@
 
 import type { FollowUp } from "@/config/follow-ups";
 import type { Locale } from "@/config/locales";
-import { products } from "@/lib/products";
+import { machines as sold } from "@/lib/products";
 import { SITE_BASE_URL } from "@/config/brand";
 import homeEn from "@/messages/home/en.json";
 import homeFr from "@/messages/home/fr.json";
@@ -33,7 +33,7 @@ function tips(locale: Locale, productIds: string[]): string {
   const t = FOLLOW_UP_STRINGS[locale].tips;
   const { home, product: site } = SITE[locale];
   const { water, coffee, press } = home.steps;
-  const machines = products.filter(({ id }) => productIds.includes(id));
+  const machines = sold.filter(({ id }) => productIds.includes(id));
   return [
     ...t.intro.map((text) => paragraph(escape(text))),
     heading(home.steps.title),

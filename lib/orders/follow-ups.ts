@@ -8,6 +8,7 @@ import { loadShop } from "@/lib/catalog/store";
 import { query } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { renderFollowUp } from "@/lib/email/follow-up";
+import { accessories } from "@/lib/products";
 import type { CartLine, Customer } from "@/lib/hyp";
 
 const SWITCHES = { tips: "tipsEmail", review: "reviewEmail" } as const;
@@ -30,7 +31,7 @@ export function isSendingTime(now: Date): boolean {
 type Due = { id: string; locale: string; items: CartLine[]; customer: Customer };
 
 /**
- * Only orders paid since the switch was last turned on: turning it on never
+ * Only orders with a machine, which both e-mails are about, paid since the switch was last turned on: turning it on never
  * writes to all the past buyers at once.
  */
 const dueOrders = (kind: FollowUp) =>
@@ -42,10 +43,11 @@ const dueOrders = (kind: FollowUp) =>
         AND paid_at > now() - make_interval(days => $2 + $3)
         AND paid_at >= (SELECT max(at) FROM shop_history
                          WHERE subject = 'settings' AND field = $4 AND new_value = 'true')
+        AND EXISTS (SELECT 1 FROM jsonb_array_elements(items) AS line WHERE line->'product'->>'id' <> ALL ($6))
         AND NOT EXISTS (SELECT 1 FROM follow_ups WHERE order_id = orders.id AND kind = $1)
         AND NOT EXISTS (SELECT 1 FROM email_opt_outs WHERE email = lower(customer->>'email'))
       ORDER BY paid_at, id LIMIT $5`,
-    [kind, FOLLOW_UP_DAYS[kind], FOLLOW_UP_LATE_DAYS, SWITCHES[kind], MAX_PER_RUN],
+    [kind, FOLLOW_UP_DAYS[kind], FOLLOW_UP_LATE_DAYS, SWITCHES[kind], MAX_PER_RUN, accessories.map(({ id }) => id)],
   );
 
 /**

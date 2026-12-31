@@ -26,6 +26,7 @@ import { useCart } from "@/context/CartContext";
 import { useCatalog, useRefreshCatalog } from "@/context/CatalogContext";
 import { useCurrency } from "@/context/CurrencyContext";
 import { inForeign, toForeign } from "@/lib/exchange-rate";
+import { productName } from "@/lib/products";
 import { linesOf, type Agreed, type OrderLines } from "@/lib/payment/agreed-lines";
 import { applyCoupon } from "@/lib/coupons/discount";
 import { savedCode } from "@/lib/coupons/link";
@@ -268,7 +269,7 @@ export default function CartPage() {
 
   function offSaleNames(reason: Refusal) {
     const ids = reason.kind === "unavailable" ? reason.productIds : [];
-    const names = items.filter(({ product }) => ids.includes(product.id)).map(({ product }) => product.name);
+    const names = items.filter(({ product }) => ids.includes(product.id)).map(({ product }) => productName(product, locale));
     return { count: names.length, names: new Intl.ListFormat(locale, { type: "conjunction" }).format(names) };
   }
 
@@ -380,7 +381,7 @@ export default function CartPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-3 max-[360px]:flex-wrap max-[360px]:gap-y-1">
                     <h2 className="font-semibold leading-snug">
-                      <bdi>{product.name}</bdi>
+                      <bdi>{productName(product, locale)}</bdi>
                     </h2>
                     {lines && <Price amount={(lines.unitPrices[product.id] ?? product.price) * quantity} currency={currency} about={about} />}
                   </div>
@@ -392,7 +393,7 @@ export default function CartPage() {
                       <div className="flex items-center rounded-lg border border-line">
                         <button
                           type="button"
-                          aria-label={t("decrease", { name: product.name })}
+                          aria-label={t("decrease", { name: productName(product, locale) })}
                           disabled={quantity <= 1}
                           onClick={() => updateQty(product.id, quantity - 1)}
                           className="h-11 w-11 text-lg disabled:text-line"
@@ -404,7 +405,7 @@ export default function CartPage() {
                         </span>
                         <button
                           type="button"
-                          aria-label={t("increase", { name: product.name })}
+                          aria-label={t("increase", { name: productName(product, locale) })}
                           disabled={quantity >= MAX_QUANTITY}
                           onClick={() => updateQty(product.id, quantity + 1)}
                           className="h-11 w-11 text-lg disabled:text-line"
@@ -414,7 +415,7 @@ export default function CartPage() {
                       </div>
                       <button
                         type="button"
-                        aria-label={t("removeItem", { name: product.name })}
+                        aria-label={t("removeItem", { name: productName(product, locale) })}
                         onClick={() => removeItem(product.id)}
                         className="min-h-11 text-sm text-muted underline underline-offset-4 hover:text-ink"
                       >
@@ -487,7 +488,7 @@ export default function CartPage() {
         <div className="card p-5 md:p-8 lg:order-1">
           {!ONLINE_PAYMENT_OPEN && (
             <PaymentClosed
-              items={items.filter((i) => i.available).map(({ product, quantity }) => ({ name: product.name, quantity }))}
+              items={items.filter((i) => i.available).map(({ product, quantity }) => ({ name: productName(product, locale), quantity }))}
             />
           )}
           {ONLINE_PAYMENT_OPEN && step === "info" && (

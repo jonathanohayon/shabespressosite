@@ -43,9 +43,9 @@
     "missing": "Pour continuer, vérifiez : {fields}.",
     "missingMethod": "Choisissez le retrait ou la livraison pour continuer.",
     "missingCity": "Choisissez la ville où vous viendrez.",
-    "offSaleLine": "Bientôt de retour. Retirez cette machine pour continuer.",
+    "offSaleLine": "Bientôt de retour. Retirez cet article pour continuer.",
     "privacyLink": "Comment nous utilisons vos données",
-    "offSaleBlock": "Retirez du panier les machines qui ne sont plus en vente pour continuer.",
+    "offSaleBlock": "Retirez du panier les articles qui ne sont plus en vente pour continuer.",
     "shippingToAgree": "À préciser",
     "whatsapp": "Écrire sur WhatsApp"
   }

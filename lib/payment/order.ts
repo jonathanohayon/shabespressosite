@@ -17,6 +17,7 @@ import { inForeign, toForeign, type ForeignAmounts, type Rates } from "@/lib/exc
 import { applyCoupon } from "@/lib/coupons/discount";
 import type { Coupon, CouponRefusal, OrderCoupon } from "@/lib/coupons/types";
 import type { CreatePaymentError } from "./checkout-contract";
+import { productName } from "@/lib/products";
 import { isIsraeliPhone } from "@/lib/phone";
 
 export type OrderDraft = {
@@ -195,8 +196,10 @@ export function buildOrderDraft(
     return { ok: false, problem: { error: "invalid_request" } };
   }
 
-  const items = parseItems(input.items, catalog.products);
-  if (!items) return { ok: false, problem: { error: "invalid_items" } };
+  const parsed = parseItems(input.items, catalog.products);
+  if (!parsed) return { ok: false, problem: { error: "invalid_items" } };
+  // Written once in the buyer's language, for the payment page, the e-mails and the invoice.
+  const items = parsed.map((line) => ({ ...line, product: { ...line.product, name: productName(line.product, locale) } }));
 
   const delivery = parseShipping(input.shipping, items, catalog);
   if (!delivery) return { ok: false, problem: { error: "invalid_shipping" } };

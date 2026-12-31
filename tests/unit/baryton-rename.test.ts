@@ -3,7 +3,7 @@ import sitemap from "@/app/sitemap";
 import { baseShop, toPublicCatalog } from "@/lib/catalog/base";
 import { parseStoredCart } from "@/lib/cart-storage";
 import { buildOrderDraft } from "@/lib/payment/order";
-import { getProductBySlug, products } from "@/lib/products";
+import { getProductBySlug, machines } from "@/lib/products";
 import { checkout } from "./payment/helpers";
 
 const OLD_CART = JSON.stringify([{ id: "platinium-shabespresso", quantity: 2 }]);
@@ -44,6 +44,6 @@ describe("Platinium renamed to Baryton", () => {
 
   it.each(["fr", "en", "he"])("has a home page line for every machine in %s", async (locale) => {
     const { Home } = (await import(`../../messages/home/${locale}.json`)).default;
-    expect(Object.keys(Home.machines.for).sort()).toEqual(products.map((p) => p.slug).sort());
+    expect(Object.keys(Home.machines.for).sort()).toEqual(machines.map((p) => p.slug).sort());
   });
 });

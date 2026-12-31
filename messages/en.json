@@ -41,9 +41,9 @@
       "expired": "This code has expired.",
       "used_up": "This code has already been used as many times as allowed.",
       "already_used": "You have already used this code with this email address.",
-      "minimum_not_reached": "This code is valid from <minimum></minimum> of machines.",
-      "quantity_not_reached": "With {quantity} machines covered by this code in your cart, {free, plural, one {the cheapest one is free} other {the # cheapest ones are free}}.",
-      "not_applicable": "This code does not apply to any machine in your cart.",
+      "minimum_not_reached": "This code is valid from <minimum></minimum> of products.",
+      "quantity_not_reached": "With {quantity} items covered by this code in your cart, {free, plural, one {the cheapest one is free} other {the # cheapest ones are free}}.",
+      "not_applicable": "This code does not apply to any item in your cart.",
       "too_many_tries": "Too many tries. Try again in {minutes, plural, one {# minute} other {# minutes}}, or order without a code.",
       "unavailable": "We cannot check the code right now. Please try again."
     },

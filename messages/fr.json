@@ -41,9 +41,9 @@
       "expired": "Ce code a expiré.",
       "used_up": "Ce code a déjà été utilisé autant de fois que prévu.",
       "already_used": "Vous avez déjà utilisé ce code avec cette adresse e-mail.",
-      "minimum_not_reached": "Ce code est valable à partir de <minimum></minimum> de machines.",
-      "quantity_not_reached": "Avec {quantity} machines concernées par ce code dans le panier, {free, plural, one {la moins chère est offerte} other {les # moins chères sont offertes}}.",
-      "not_applicable": "Ce code ne concerne aucune machine de votre panier.",
+      "minimum_not_reached": "Ce code est valable à partir de <minimum></minimum> d’achats.",
+      "quantity_not_reached": "Avec {quantity} articles concernés par ce code dans le panier, {free, plural, one {le moins cher est offert} other {les # moins chers sont offerts}}.",
+      "not_applicable": "Ce code ne concerne aucun article de votre panier.",
       "too_many_tries": "Trop d’essais. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}, ou commandez sans code.",
       "unavailable": "Impossible de vérifier le code pour le moment. Réessayez."
     },
