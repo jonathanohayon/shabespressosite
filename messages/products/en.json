@@ -37,7 +37,11 @@
   },
   "SopranoGuide": {
     "title": "Making coffee with the Soprano",
-    "warm": "Warm the machine: run it once with hot water only, without a capsule.",
+    "tipsTitle": "Two tips for a good espresso",
+    "warmTitle": "Warm the machine",
+    "warm": "Run it once with hot water only, without a capsule.",
+    "tightTitle": "Close it tightly",
+    "tight": "Screw the capsule compartment and the water tank firmly together: this is where the pressure builds.",
     "capsule": "Put the capsule in the lower compartment, place the adapter on top and press firmly until it clicks.",
     "water": "Pour the hot water into the upper tank, then turn the pump handle clockwise to unlock it.",
     "pump": "Pump 5 times, wait 10 seconds, then keep pumping at a steady, moderate pace.",

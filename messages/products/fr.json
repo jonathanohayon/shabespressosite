@@ -37,7 +37,11 @@
   },
   "SopranoGuide": {
     "title": "Préparer un café avec la Soprano",
-    "warm": "Chauffez la machine : faites-la fonctionner une première fois avec de l'eau chaude seule, sans capsule.",
+    "tipsTitle": "Deux conseils pour un bon espresso",
+    "warmTitle": "Chauffez la machine",
+    "warm": "Faites-la fonctionner une première fois avec de l'eau chaude seule, sans capsule.",
+    "tightTitle": "Fermez bien fort",
+    "tight": "Serrez fermement le compartiment de la capsule avec le réservoir d'eau : c'est à cet endroit que s'exerce la pression.",
     "capsule": "Placez la capsule dans le compartiment du bas, posez l'adaptateur dessus et appuyez fermement jusqu'au clic.",
     "water": "Versez l'eau chaude dans le réservoir du haut, puis tournez la poignée de la pompe dans le sens des aiguilles d'une montre pour la déverrouiller.",
     "pump": "Pompez 5 fois, attendez 10 secondes, puis continuez à pomper à un rythme régulier et modéré.",
