@@ -18,7 +18,7 @@ export function metaConfig() {
   const { META_ADS_TOKEN: token, META_AD_ACCOUNT_ID: account } = process.env;
   return token && account ? { token, account: account.replace(/^act_/, "") } : null;
 }
-type Config = NonNullable<ReturnType<typeof metaConfig>>;
+export type Config = NonNullable<ReturnType<typeof metaConfig>>;
 
 type Counted = { action_type: string; value: string }[] | undefined;
 type Insight = {
@@ -29,18 +29,19 @@ type Insight = {
   video_p75_watched_actions?: Counted; video_p100_watched_actions?: Counted;
 };
 
-async function insights({ token, account }: Config, params: Record<string, string>): Promise<Insight[]> {
-  const rows: Insight[] = [];
+/** Every row of one list of the ad account. */
+export async function readList<Row>({ token, account }: Config, list: string, params: Record<string, string>): Promise<Row[]> {
+  const rows: Row[] = [];
   let after: string | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const search = new URLSearchParams({ limit: "500", use_unified_attribution_setting: "true", ...params, ...(after ? { after } : {}) });
-    const res = await fetch(`${BASE}/act_${account}/insights?${search}`, {
+    const search = new URLSearchParams({ ...params, ...(after ? { after } : {}) });
+    const res = await fetch(`${BASE}/act_${account}/${list}?${search}`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const body = (await res.json().catch(() => null)) as
-      | { data?: Insight[]; paging?: { next?: string; cursors?: { after?: string } }; error?: { code?: number } }
+      | { data?: Row[]; paging?: { next?: string; cursors?: { after?: string } }; error?: { code?: number } }
       | null;
     if (!res.ok || !body?.data) throw Object.assign(new Error("Meta refused"), { code: `META_${body?.error?.code ?? res.status}` });
     rows.push(...body.data);
@@ -49,6 +50,9 @@ async function insights({ token, account }: Config, params: Record<string, strin
   }
   throw Object.assign(new Error("Too many pages"), { code: "META_PAGES" });
 }
+
+const insights = (config: Config, params: Record<string, string>) =>
+  readList<Insight>(config, "insights", { limit: "500", use_unified_attribution_setting: "true", ...params });
 
 const count = (list: Counted, type?: string) =>
   (list ?? []).filter((a) => type === undefined || a.action_type === type).reduce((sum, a) => sum + Number(a.value), 0);

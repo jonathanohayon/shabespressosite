@@ -4,8 +4,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { query } from "@/lib/db";
 import { refreshMarketing } from "@/lib/marketing/refresh";
 import { loadShippedFigures } from "@/lib/marketing/shipped";
-import { importMarketing, readMarketing } from "@/lib/marketing/store";
-import { AD_FIGURES, type Ad, type AdDay, type MarketingFile, type VisitDay } from "@/lib/marketing/types";
+import { importMarketing, readMarketing, readPicture } from "@/lib/marketing/store";
+import { AD_FIGURES, EMPTY_CONTENT, type Ad, type AdDay, type Campaign, type MarketingFile, type VisitDay } from "@/lib/marketing/types";
 
 /* Made-up figures. */
 const ad: Ad = { id: "900000000000001", name: "Ad", campaignId: "800000000000001", campaign: "Campaign", market: "IL", reach: 12, messaging: false };
@@ -17,6 +17,7 @@ const file = (more: Partial<MarketingFile> = {}): MarketingFile => ({
   version: 1, readAt: "2026-03-11T08:00:00.000Z", ads: [ad],
   adDays: [adDay("2026-03-09", 1.5), adDay("2026-03-10", 2)],
   visits: [visit("2026-03-10", null, 9), visit("2026-03-10", ad.id, 4)],
+  campaigns: [], pictures: [],
   spans: { ads: { from: "2026-03-09", to: "2026-03-10" }, site: { from: "2026-03-10", to: "2026-03-10" } },
   ...more,
 });
@@ -27,7 +28,7 @@ afterEach(async () => {
 });
 
 it("starts empty", async () => {
-  expect(await readMarketing()).toEqual({ ads: [], adDays: [], visits: [], sources: { ads: null, site: null } });
+  expect(await readMarketing()).toEqual({ ads: [], adDays: [], visits: [], campaigns: [], pictures: [], sources: { ads: null, site: null } });
 });
 
 it("gives back a file as it was loaded, twice as well as once", async () => {
@@ -115,4 +116,40 @@ it("loads the shipped figures when they are newer, and only with their key", asy
   await loadShippedFigures(shipped("2099-01-01T00:00:00.000Z", 50));
   expect(await spendOf()).toBe(50);
   expect(log).toHaveBeenCalledOnce();
+});
+
+it("keeps the campaigns and their pictures, and what Meta leaves out never erases them", async () => {
+  const content = { ...EMPTY_CONTENT, on: true, text: "Text", instagram: "https://www.instagram.com/reel/x/", picture: "old" };
+  const campaign: Campaign = {
+    id: ad.campaignId, name: "Campaign", account: "123", goal: "OUTCOME_SALES", on: true, from: "2026-03-01T08:00:00.000Z", to: null,
+    dailyBudget: 30, totalBudget: null, places: ["Israël"], ages: { min: 18, max: 65 },
+  };
+  const bytes = new Uint8Array([1, 2, 255]);
+  await importMarketing(file({ ads: [{ ...ad, content }], campaigns: [campaign], pictures: [{ id: "old", type: "image/png", data: bytes }] }));
+  const stored = await readMarketing();
+  expect(stored.ads.find((a) => a.id === ad.id)?.content).toEqual(content);
+  expect(stored).toMatchObject({ campaigns: [campaign], pictures: ["old"] });
+  expect(Buffer.from((await readPicture("old"))!.data)).toEqual(Buffer.from(bytes));
+  expect(await readPicture("unknown")).toBeNull();
+
+  // A file without them, then a reading.
+  await importMarketing(file());
+  vi.stubEnv("META_ADS_TOKEN", "secret-token");
+  vi.stubEnv("META_AD_ACCOUNT_ID", "123");
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    asked.push(url);
+    if (url.includes("fbcdn.net")) return new Response("new", { headers: { "content-type": "image/jpeg" } });
+    if (url.includes("/ads?")) return Response.json({ data: [{ id: ad.id, status: "PAUSED", creative: { id: "3" } }] });
+    if (url.includes("/adcreatives?")) return Response.json({ data: [{ id: "3", title: "Title", thumbnail_url: "https://x.fbcdn.net/still.jpg" }] });
+    if (url.includes("/campaigns?")) return Response.json({ data: [{ id: ad.campaignId, name: "Renamed", status: "PAUSED", created_time: "2026-03-01T10:00:00+0200" }] });
+    return Response.json({ data: [] });
+  });
+  await refreshMarketing();
+  await refreshMarketing();
+  const after = await readMarketing();
+  expect(after.ads.find((a) => a.id === ad.id)?.content).toEqual({ ...content, on: false, title: "Title", picture: "still-3" });
+  expect(after.campaigns).toMatchObject([{ name: "Renamed", on: false }]);
+  expect(after.pictures.sort()).toEqual(["old", "still-3"]);
+  expect(asked.filter((url) => url.includes("fbcdn.net"))).toHaveLength(1);
 });

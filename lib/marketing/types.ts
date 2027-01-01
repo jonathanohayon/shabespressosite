@@ -30,7 +30,55 @@ export type Ad = {
   reach: number | null;
   /** It invites to write on WhatsApp, so its visitors hardly buy on the site. */
   messaging: boolean;
+  /** What people see. Absent from figures read before it was kept. */
+  content?: AdContent;
 };
+
+export type AdContent = {
+  kind: "image" | "video" | "carousel";
+  /** Its own switch is on. It shows only while its campaign runs too. */
+  on: boolean;
+  text: string;
+  title: string;
+  description: string;
+  /** Meta's name for it, such as SHOP_NOW. */
+  button: string | null;
+  /** The page that it opens. */
+  site: string | null;
+  /** A `Picture`: the image itself, or a still of the video. */
+  picture: string | null;
+  cards: { title: string; picture: string | null }[];
+  /** The Facebook post, as page_post. */
+  post: string | null;
+  /** The address of the Instagram post. */
+  instagram: string | null;
+};
+export const EMPTY_CONTENT: AdContent = {
+  kind: "image", on: false, text: "", title: "", description: "", button: null, site: null, picture: null, cards: [], post: null, instagram: null,
+};
+
+export type Campaign = {
+  id: string;
+  name: string;
+  /** The ad account, which the links to Meta need. */
+  account: string;
+  /** Meta's name for it, such as OUTCOME_SALES. */
+  goal: string;
+  on: boolean;
+  /** ISO 8601 in UTC; `to` null = no end set. */
+  from: string;
+  to: string | null;
+  /** In shekels. One or the other, or neither. */
+  dailyBudget: number | null;
+  totalBudget: number | null;
+  /** Countries and cities, in French. */
+  places: string[];
+  ages: { min: number; max: number } | null;
+};
+
+/** Kept here because Meta's own addresses stop working after a few days. */
+export const PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export type Picture = { id: string; type: (typeof PICTURE_TYPES)[number]; data: Uint8Array };
 
 export type AdDay = AdFigures & { adId: string; day: ShopDate };
 
@@ -53,6 +101,9 @@ export type MarketingData = {
   ads: Ad[];
   adDays: AdDay[];
   visits: VisitDay[];
+  campaigns: Campaign[];
+  /** The pictures stored, by id. */
+  pictures: string[];
   sources: Record<SourceName, SourceState | null>;
 };
 
@@ -64,5 +115,8 @@ export type MarketingFile = {
   ads: Ad[];
   adDays: AdDay[];
   visits: VisitDay[];
+  /** Both absent from the first files. */
+  campaigns: Campaign[];
+  pictures: Picture[];
   spans: Record<SourceName, Span>;
 };

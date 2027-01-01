@@ -3,7 +3,11 @@ import "server-only";
 
 import type { PoolClient } from "pg";
 import { query, transaction } from "@/lib/db";
-import type { Ad, AdDay, MarketingData, MarketingFile, SourceName, SourceState, Span, VisitDay } from "./types";
+import {
+  EMPTY_CONTENT,
+  type Ad, type AdContent, type AdDay, type Campaign, type MarketingData, type MarketingFile, type Picture,
+  type SourceName, type SourceState, type Span, type VisitDay,
+} from "./types";
 
 type SourceRow = { source: SourceName; from: string; to: string; read_at: Date; via: SourceState["via"]; failed_at: Date | null };
 
@@ -21,7 +25,7 @@ export async function readSources(): Promise<MarketingData["sources"]> {
 }
 
 export async function readMarketing(): Promise<MarketingData> {
-  const [ads, adDays, visits, sources] = await Promise.all([
+  const [ads, adDays, visits, campaigns, pictures, sources] = await Promise.all([
     query<{ id: string; details: Omit<Ad, "id"> }>("SELECT id, details FROM marketing_ads"),
     query<{ adId: string; day: string; figures: Omit<AdDay, "adId" | "day"> }>(
       `SELECT ad_id AS "adId", ${day("day")} AS day, figures FROM marketing_ad_days ORDER BY marketing_ad_days.day`,
@@ -29,14 +33,26 @@ export async function readMarketing(): Promise<MarketingData> {
     query<{ day: string; market: VisitDay["market"]; adId: string | null; figures: Omit<VisitDay, "day" | "market" | "adId"> }>(
       `SELECT ${day("day")} AS day, market, nullif(ad_id, '') AS "adId", figures FROM marketing_visits ORDER BY marketing_visits.day`,
     ),
+    query<{ id: string; details: Omit<Campaign, "id"> }>("SELECT id, details FROM marketing_campaigns"),
+    readPictureIds(),
     readSources(),
   ]);
   return {
-    ads: ads.map(({ id, details }) => ({ ...details, id })),
+    ads: ads.map(({ id, details: { content, ...ad } }) => ({ ...ad, id, ...(content && { content: { ...EMPTY_CONTENT, ...content } }) })),
     adDays: adDays.map(({ figures, ...row }) => ({ ...figures, ...row })),
     visits: visits.map(({ figures, ...row }) => ({ ...figures, ...row })),
+    campaigns: campaigns.map(({ id, details }) => ({ ...details, id })),
+    pictures,
     sources,
   };
+}
+
+export const readPictureIds = async (): Promise<string[]> =>
+  (await query<{ id: string }>("SELECT id FROM marketing_pictures")).map(({ id }) => id);
+
+export async function readPicture(id: string): Promise<Picture | null> {
+  const [picture] = await query<Picture>("SELECT id, type, data FROM marketing_pictures WHERE id = $1", [id]);
+  return picture ?? null;
 }
 
 /** Widens the days known, and forgets an earlier failure. */
@@ -55,7 +71,7 @@ async function saveAds(client: PoolClient, { ads, days, span }: { ads: Ad[]; day
   await client.query(
     `INSERT INTO marketing_ads (id, details)
        SELECT ad->>'id', ad - 'id' FROM jsonb_array_elements($1::jsonb) AS ad
-     ON CONFLICT (id) DO UPDATE SET details = excluded.details`,
+     ON CONFLICT (id) DO UPDATE SET details = marketing_ads.details || excluded.details`,
     [JSON.stringify(ads)],
   );
   await client.query("DELETE FROM marketing_ad_days WHERE day BETWEEN $1 AND $2", [span.from, span.to]);
@@ -76,11 +92,27 @@ async function saveVisits(client: PoolClient, visits: VisitDay[], span: Span) {
   );
 }
 
+async function saveCampaigns(client: PoolClient, campaigns: Campaign[]) {
+  await client.query(
+    `INSERT INTO marketing_campaigns (id, details)
+       SELECT campaign->>'id', campaign - 'id' FROM jsonb_array_elements($1::jsonb) AS campaign
+     ON CONFLICT (id) DO UPDATE SET details = excluded.details`,
+    [JSON.stringify(campaigns)],
+  );
+}
+
+const SAVE_PICTURE = `INSERT INTO marketing_pictures (id, type, data) VALUES ($1, $2, $3)
+  ON CONFLICT (id) DO UPDATE SET type = excluded.type, data = excluded.data`;
+const pictureValues = ({ id, type, data }: Picture) => [id, type, Buffer.from(data)];
+export const storePicture = async (picture: Picture): Promise<void> => void (await query(SAVE_PICTURE, pictureValues(picture)));
+
 /** A file loaded by hand. All of it, or nothing. */
-export async function importMarketing({ ads, adDays, visits, spans, readAt }: MarketingFile): Promise<void> {
+export async function importMarketing({ ads, adDays, visits, campaigns, pictures, spans, readAt }: MarketingFile): Promise<void> {
   await transaction(async (client) => {
     await saveAds(client, { ads, days: adDays, span: spans.ads });
     await saveVisits(client, visits, spans.site);
+    await saveCampaigns(client, campaigns);
+    for (const picture of pictures) await client.query(SAVE_PICTURE, pictureValues(picture));
     await saveSource(client, "ads", spans.ads, readAt, "file");
     await saveSource(client, "site", spans.site, readAt, "file");
   });
@@ -91,6 +123,20 @@ export const storeAds = (ads: Ad[], days: AdDay[], span: Span, readAt: Date): Pr
   transaction(async (client) => {
     await saveAds(client, { ads, days, span });
     await saveSource(client, "ads", span, readAt.toISOString(), "live");
+  });
+
+const isEmpty = (value: unknown) => value === null || value === "" || (Array.isArray(value) && !value.length);
+
+/** What Meta leaves out of an answer, such as the text of a post, never erases what is known. */
+export const storeCampaigns = (campaigns: Campaign[], contents: Map<string, AdContent>): Promise<void> =>
+  transaction(async (client) => {
+    await saveCampaigns(client, campaigns);
+    const known = [...contents].map(([id, content]) => ({ id, content: Object.fromEntries(Object.entries(content).filter(([, v]) => !isEmpty(v))) }));
+    await client.query(
+      `UPDATE marketing_ads SET details = details || jsonb_build_object('content', coalesce(details->'content', '{}') || (ad->'content'))
+         FROM jsonb_array_elements($1::jsonb) AS ad WHERE id = ad->>'id'`,
+      [JSON.stringify(known)],
+    );
   });
 
 /** One reading of Wix. */

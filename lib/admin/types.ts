@@ -22,6 +22,7 @@
  *   POST /api/admin/orders/{id}/payment   RecordPaymentRequest → RecordPaymentResult (400, 404, 409)
  *   POST /api/admin/orders/{id}/refund    {amount: `foreign.total`, or `total`} → RefundResult (404, 409 when refused)
  *   PUT  /api/admin/marketing             MarketingFile → {ok: true}
+ *   GET  /api/admin/marketing/pictures/{id}  → the picture (404)
  *   POST /api/admin/orders/{id}/refund/outcome  {saw: RefundSeen} → ResolveRefundResult (404, 409)
  *
  * Amounts are whole shekels. Instants are ISO 8601 in UTC (`IsoUtc`); calendar
@@ -41,7 +42,7 @@ import type {
 } from "@/lib/catalog/types";
 import type { Coupon, CouponInput, CouponSaveError, OrderCoupon } from "@/lib/coupons/types";
 import type { Locale } from "@/config/locales";
-import type { MarketingData, MarketingFile } from "@/lib/marketing/types";
+import type { MarketingData, MarketingFile, Picture } from "@/lib/marketing/types";
 import type { SendOutcome } from "@/lib/orders/types";
 import type { Customer } from "@/lib/hyp";
 import type { Localized } from "@/lib/products";
@@ -455,6 +456,8 @@ export interface AdminService {
   getMarketing(): Promise<MarketingData>;
   /** Replaces the days that the file covers. */
   importMarketing(file: MarketingFile): Promise<void>;
+  /** A picture of an ad. */
+  getPicture(id: string): Promise<Picture | null>;
   /** Newest first, at most 100; of one subject, or of all. */
   listAudit(subject?: string): Promise<AuditEntry[]>;
 }

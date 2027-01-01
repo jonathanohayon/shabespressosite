@@ -25,9 +25,10 @@ Hyp's payment page inside the cart.
   `config/follow-ups.ts`, texts in `lib/email/follow-up-strings.ts`.
 
 - Marketing figures (`/admin/marketing`): ads from Meta and visits from the Wix shop, stored
-  by day (`lib/marketing`). With their keys they are read again every hour; without them the
-  owner loads a JSON file on the page (`MarketingFile` in `lib/marketing/types.ts`). The site
-  starts with the figures of `data/marketing.enc`, encrypted (`lib/marketing/shipped.ts`). This
+  by day (`lib/marketing`), with what each campaign says and shows. Its pictures are copied
+  into the database: Meta's own addresses stop working after a few days. With their keys
+  they are read again every hour; without them the owner loads a JSON file on the page
+  (`MarketingFile` in `lib/marketing/types.ts`). The site starts with the figures of `data/marketing.enc`, encrypted (`lib/marketing/shipped.ts`). This
   repository is public: never commit a file of figures in clear, nor a picture of that page.
 
 ## Run it locally

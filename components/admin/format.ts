@@ -24,6 +24,7 @@ export function axisTicks(max: number): number[] {
 /* Calendar days (YYYY-MM-DD) are formatted in UTC so that they never shift. */
 const dayShort = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
 const dayLong = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const month = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
 const instant = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jerusalem" });
 const utc = (day: string) => new Date(`${day}T00:00:00Z`);
 
@@ -33,3 +34,11 @@ export const formatDay = (day: string) => dayLong.format(utc(day));
 export const formatInstant = (iso: string) => instant.format(new Date(iso));
 export const formatRange = (from: string, to: string) =>
   from === to ? `Le ${formatDay(from)}` : `Du ${formatDay(from)} au ${formatDay(to)}`;
+/** "décembre 2026", from any day of it. */
+export const formatMonth = (day: string) => month.format(utc(day));
+/** Short dates, with the year once unless it changes on the way. */
+export function formatPeriod(from: string, to: string): string {
+  const withYear = (day: string) => `${formatDayShort(day)} ${day.slice(0, 4)}`;
+  if (from === to) return withYear(from);
+  return `${from.slice(0, 4) === to.slice(0, 4) ? formatDayShort(from) : withYear(from)} – ${withYear(to)}`;
+}
