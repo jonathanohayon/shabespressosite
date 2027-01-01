@@ -7,11 +7,14 @@ type Props = {
   change: number | null;
   /** "points" for a figure that is itself a percentage. */
   changeUnit?: "percent" | "points";
+  /** Which way is good news. "none" for a figure that is neither, such as a budget. */
+  good?: "up" | "down" | "none";
 };
 
-export default function StatTile({ label, value, change, changeUnit = "percent" }: Props) {
+export default function StatTile({ label, value, change, changeUnit = "percent", good = "up" }: Props) {
   const flat = change !== null && Math.abs(change) < 0.0005;
   const up = change !== null && change > 0;
+  const tone = good === "none" ? "text-ink" : up === (good === "up") ? "text-[#006c10]" : "text-danger";
   const size =
     change === null ? "" : changeUnit === "points" ? formatPercent(Math.abs(change)).replace("%", "pts") : formatPercent(Math.abs(change));
 
@@ -26,7 +29,7 @@ export default function StatTile({ label, value, change, changeUnit = "percent" 
           "Stable"
         ) : (
           <>
-            <span className={`font-semibold ${up ? "text-[#006c10]" : "text-danger"}`}>
+            <span className={`font-semibold ${tone}`}>
               <span aria-hidden="true">{up ? "↑" : "↓"} </span>
               <span className="sr-only">{up ? "Hausse de " : "Baisse de "}</span>
               {size}

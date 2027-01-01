@@ -3,6 +3,8 @@
 @source ".";
 @source "../../components/admin";
 
+:root { --market-us: #1f6fa8; } /* Beside copper for Israel: told apart by every kind of colour vision. */
+
 body { background: var(--paper); color: var(--ink); font-family: var(--font-inter), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 :focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
 

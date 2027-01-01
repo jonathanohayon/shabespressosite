@@ -367,4 +367,33 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
     id: "024-order-numbers",
     sql: "CREATE SEQUENCE order_numbers START 1001;",
   },
+  {
+    // Figures of the ads (Meta) and of the visits (the shop on Wix), by day. `figures`: see
+    // `lib/marketing/types.ts`. In marketing_visits, ad_id '' = every visit of that market.
+    id: "025-marketing",
+    sql: `
+      CREATE TABLE marketing_ads (id text PRIMARY KEY, details jsonb NOT NULL);
+      CREATE TABLE marketing_ad_days (
+        ad_id text NOT NULL,
+        day date NOT NULL,
+        figures jsonb NOT NULL,
+        PRIMARY KEY (day, ad_id)
+      );
+      CREATE TABLE marketing_visits (
+        day date NOT NULL,
+        market text NOT NULL CHECK (market IN ('IL', 'US', 'other')),
+        ad_id text NOT NULL DEFAULT '',
+        figures jsonb NOT NULL,
+        PRIMARY KEY (day, market, ad_id)
+      );
+      CREATE TABLE marketing_sources (
+        source text PRIMARY KEY CHECK (source IN ('ads', 'site')),
+        first_day date NOT NULL,
+        last_day date NOT NULL,
+        read_at timestamptz NOT NULL,
+        via text NOT NULL CHECK (via IN ('file', 'live')),
+        failed_at timestamptz
+      );
+    `,
+  },
 ];
