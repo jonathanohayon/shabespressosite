@@ -9,7 +9,7 @@ export default function AdviceList({ advice }: { advice: Advice[] }) {
       {advice.length === 0 ? (
         <p className="mt-4">Pas encore assez de chiffres sur cette sélection pour conseiller quelque chose de sûr. Choisissez une période plus longue.</p>
       ) : (
-        <ol className="mt-5 grid gap-x-8 gap-y-6 lg:grid-cols-2">
+        <ol className="mt-5 grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-2">
           {advice.map(({ id, title, because, then }, i) => (
             <li key={id} className="grid grid-cols-[2rem_1fr] gap-3">
               <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-sand text-sm font-semibold">{i + 1}</span>

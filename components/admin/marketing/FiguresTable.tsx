@@ -36,7 +36,7 @@ export default function FiguresTable({ rows, label, detail, withReach = false }:
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className="border-t border-line">
-              <th scope="row" className="sticky left-0 max-w-40 bg-surface py-2.5 pr-4 text-left font-normal sm:max-w-72">
+              <th scope="row" className="sticky left-0 max-w-40 min-w-36 bg-surface py-2.5 pr-4 text-left font-normal sm:max-w-72 sm:min-w-52">
                 <span className="line-clamp-2" title={row.name}>{row.name}</span>
                 <span className="block text-muted">{detail(row)}</span>
               </th>

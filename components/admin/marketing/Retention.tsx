@@ -8,7 +8,7 @@ const LABELS = ["Début", "25 %", "50 %", "75 %", "Fin"];
 /** One small curve per video, all on the same scale: the share still watching at each quarter. */
 export default function Retention({ videos }: { videos: Row[] }) {
   return (
-    <ul className="grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
       {videos.map(({ id, name, campaign, figures: f }) => {
         const kept = [1, f.p25 / f.plays, f.p50 / f.plays, f.p75 / f.plays, f.p100 / f.plays].map((v) => Math.min(1, v));
         const points = kept.map((v, i) => `${(i / 4) * W},${4 + (1 - v) * (H - 8)}`);

@@ -198,7 +198,7 @@ function Charts({ report, oneCampaign }: { report: MarketingReport; oneCampaign:
   const rows = marketRows(markets);
 
   return (
-    <div className="mt-4 grid gap-4 lg:grid-cols-2">
+    <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
       {current.ads.spend > 0 && timeline.points.length > 1 && (
         <>
           <ChartCard title={`Dépenses ${per}`} table={{ head: ["Date", "Dépenses"], rows: timeline.points.map((p, i) => [dates[i], formatMoney(p.spend)]) }}>

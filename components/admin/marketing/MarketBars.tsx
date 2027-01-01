@@ -11,7 +11,7 @@ export default function MarketBars({ rows }: { rows: MarketRow[] }) {
     <>
       <ul className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
         {SIDES.map(({ key, label, color }) => (
-          <li key={key} className="flex items-center gap-2">
+          <li key={key} className="flex items-center gap-2 whitespace-nowrap">
             <span aria-hidden="true" className="size-3 rounded-sm" style={{ background: color }} />
             {label}
           </li>
@@ -29,7 +29,7 @@ export default function MarketBars({ rows }: { rows: MarketRow[] }) {
                     <div className="h-3.5" aria-hidden="true">
                       <div className="h-full rounded-r" style={{ width: `${((values[key].size ?? 0) / top) * 100}%`, minWidth: values[key].size ? 3 : 0, background: color }} />
                     </div>
-                    <span className="min-w-32 text-right text-sm font-semibold tabular-nums"><span className="sr-only">{side} : </span>{values[key].text}</span>
+                    <span className="min-w-32 whitespace-nowrap text-right text-sm font-semibold tabular-nums"><span className="sr-only">{side} : </span>{values[key].text}</span>
                   </div>
                 ))}
               </div>
