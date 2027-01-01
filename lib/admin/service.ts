@@ -11,6 +11,7 @@ import { claimHandover, claimRetry, findOrder, listOrders, setCancelled, settleS
 import { overrideOf } from "@/lib/catalog/base";
 import { listHistory, loadShop, saveOverride, saveSettings } from "@/lib/catalog/store";
 import { deleteCoupon, listCoupons, saveCoupon, setCouponActive } from "@/lib/coupons/store";
+import { importMarketing, readMarketing } from "@/lib/marketing/store";
 import { foreignOf } from "@/lib/payment/order";
 import { products } from "@/lib/products";
 import { previousDays, resolveRange } from "./range";
@@ -158,6 +159,8 @@ export const adminService: AdminService = {
     const errors = await saveSettings(settings);
     return errors.length ? { ok: false, errors } : { ok: true, value: settings };
   },
+  getMarketing: readMarketing,
+  importMarketing,
   listAudit: (subject) => listHistory(HISTORY_SIZE, subject),
   async getStats(range) {
     const days = resolveRange(range);

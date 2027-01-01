@@ -7,6 +7,7 @@ import { adminRequest } from "./api";
 
 const LINKS = [
   { href: "/admin", label: "Tableau de bord" },
+  { href: "/admin/marketing", label: "Analyse marketing" },
   { href: "/admin/commandes", label: "Commandes" },
   { href: "/admin/produits", label: "Produits & prix" },
   { href: "/admin/coupons", label: "Coupons" },

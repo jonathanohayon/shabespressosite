@@ -17,6 +17,7 @@ import type { ProductOverride } from "@/lib/catalog/types";
 import { codeKey, couponErrors } from "@/lib/coupons/rules";
 import type { Coupon, CouponInput } from "@/lib/coupons/types";
 import { inForeign } from "@/lib/exchange-rate";
+import { fakeMarketing } from "@/lib/marketing/fake";
 import { products } from "@/lib/products";
 import { previousDays, resolveRange, type Days } from "./range";
 import { changes, settingsErrors, toAdminProduct } from "./rules";
@@ -169,6 +170,7 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
   const overrides = new Map<string, ProductOverride>();
   let coupons = sampleCoupons(shopDate(clock()));
   let lastCoupon = coupons.length;
+  let marketing = fakeMarketing(clock());
   const audit: AuditEntry[] = [];
   let { settings } = baseShop("shop@example.test");
 
@@ -379,6 +381,13 @@ export function createFakeAdminService(clock: () => Date = () => new Date()): Ad
       return days
         ? { current: statsOf(orders, days), previous: statsOf(orders, previousDays(days)) }
         : null;
+    },
+    async getMarketing() {
+      return structuredClone(marketing);
+    },
+    async importMarketing({ ads, adDays, visits, spans, readAt }) {
+      const state = { readAt, via: "file" as const, failedAt: null };
+      marketing = { ads, adDays, visits, sources: { ads: { ...spans.ads, ...state }, site: { ...spans.site, ...state } } };
     },
     async listAudit(subject) {
       return structuredClone(audit.filter((e) => !subject || e.subject === subject).slice(0, 100));
