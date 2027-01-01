@@ -1,6 +1,9 @@
+import { createCipheriv, randomBytes } from "node:crypto";
+import { brotliCompressSync } from "node:zlib";
 import { afterEach, expect, it, vi } from "vitest";
 import { query } from "@/lib/db";
 import { refreshMarketing } from "@/lib/marketing/refresh";
+import { loadShippedFigures } from "@/lib/marketing/shipped";
 import { importMarketing, readMarketing } from "@/lib/marketing/store";
 import { AD_FIGURES, type Ad, type AdDay, type MarketingFile, type VisitDay } from "@/lib/marketing/types";
 
@@ -81,4 +84,35 @@ it("stores what Meta answers, and forgets the failure", async () => {
   expect(ads.map((a) => a.name).sort()).toEqual(["Ad", "New"]);
   expect(adDays.at(-1)).toMatchObject({ adId: "5", day: today, spend: 3.5 });
   expect(sources.ads).toMatchObject({ via: "live", failedAt: null, to: today });
+});
+
+it("loads the shipped figures when they are newer, and only with their key", async () => {
+  const key = randomBytes(32);
+  const pack = (value: MarketingFile) => async () => {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", key, iv);
+    const body = Buffer.concat([cipher.update(brotliCompressSync(JSON.stringify(value))), cipher.final()]);
+    return Buffer.concat([iv, cipher.getAuthTag(), body]);
+  };
+  const shipped = (readAt: string, spend: number) => pack(file({ readAt, adDays: [adDay("2026-03-10", spend)], spans: { ...file().spans, ads: { from: "2026-03-10", to: "2026-03-10" } } }));
+  const spendOf = async () => (await readMarketing()).adDays.find((d) => d.adId === ad.id && d.day === "2026-03-10")?.spend;
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  const before = await spendOf();
+
+  await loadShippedFigures(shipped("2099-01-01T00:00:00.000Z", 50));
+  expect(await spendOf()).toBe(before);
+
+  vi.stubEnv("MARKETING_FILE_KEY", randomBytes(32).toString("base64url"));
+  await loadShippedFigures(shipped("2099-01-01T00:00:00.000Z", 50));
+  expect(await spendOf()).toBe(before);
+  expect(errors).toHaveBeenCalledOnce();
+
+  vi.stubEnv("MARKETING_FILE_KEY", key.toString("base64url"));
+  await loadShippedFigures(shipped("2020-01-01T00:00:00.000Z", 50));
+  expect(await spendOf()).toBe(before);
+
+  await loadShippedFigures(shipped("2099-01-01T00:00:00.000Z", 50));
+  expect(await spendOf()).toBe(50);
+  expect(log).toHaveBeenCalledOnce();
 });
