@@ -2,8 +2,9 @@
 import "server-only";
 
 import { addDays, shopDate, type ShopDate } from "@/lib/catalog/dates";
-import { metaConfig, readMeta } from "./meta";
-import { noteFailure, readSources, storeAds, storeVisits } from "./store";
+import { fetchPicture, readCampaigns } from "./campaigns";
+import { metaConfig, readMeta, type Config } from "./meta";
+import { noteFailure, readPictureIds, readSources, storeAds, storeCampaigns, storePicture, storeVisits } from "./store";
 import type { SourceName, Span } from "./types";
 import { readWix, wixConfig } from "./wix";
 
@@ -36,6 +37,21 @@ async function refresh(source: SourceName, last: ShopDate | null, read: (span: S
   }
 }
 
+/** Apart from the figures: without it, they are as true as with it. */
+async function refreshCampaigns(config: Config) {
+  try {
+    const { campaigns, contents, pictures } = await readCampaigns(config);
+    await storeCampaigns(campaigns, contents);
+    const stored = new Set(await readPictureIds());
+    for (const [id, address] of pictures) {
+      const picture = stored.has(id) ? null : await fetchPicture(id, address);
+      if (picture) await storePicture(picture);
+    }
+  } catch (error) {
+    console.error("[marketing] campaigns not read, next try in an hour", { code: (error as { code?: string }).code });
+  }
+}
+
 export async function refreshMarketing(): Promise<void> {
   const [meta, wix] = [metaConfig(), wixConfig()];
   if (!meta && !wix) return;
@@ -45,6 +61,7 @@ export async function refreshMarketing(): Promise<void> {
       const { ads, days } = await readMeta(meta, span);
       await storeAds(ads, days, span, now);
     });
+    await refreshCampaigns(meta);
   }
   if (wix) {
     await refresh("site", known.site?.to ?? null, async (span, now) =>

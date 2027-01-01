@@ -4,7 +4,7 @@ import { previousDays, resolveRange, type Days } from "@/lib/admin/range";
 import { addDays, type ShopDate } from "@/lib/catalog/dates";
 import {
   AD_FIGURES, VISIT_FIGURES,
-  type Ad, type AdFigures, type Market, type MarketingData, type VisitDay, type VisitFigures,
+  type Ad, type AdContent, type AdFigures, type Campaign, type Market, type MarketingData, type VisitDay, type VisitFigures,
 } from "./types";
 
 export type MarketFilter = Market | "all";
@@ -32,6 +32,11 @@ export type Row = {
   figures: AdFigures;
 };
 
+/** An ad of a campaign, with what it did since its start. */
+export type CampaignAd = { id: string; name: string; content: AdContent | null; figures: AdFigures };
+export type CampaignState = "running" | "planned" | "paused" | "ended";
+export type CampaignCard = { row: Row; details: Campaign; state: CampaignState; ads: CampaignAd[] };
+
 export type Side = { ads: AdFigures; site: VisitFigures };
 
 export type MarketingReport = {
@@ -46,6 +51,8 @@ export type MarketingReport = {
   markets: Record<"IL" | "US", Side>;
   /** Since their start, whatever the days chosen. The most expensive first. */
   campaigns: Row[];
+  /** What each of them is, and its ads. The running ones first, then the latest. */
+  cards: CampaignCard[];
   /** The days of the period that the site's figures cover; null = none. */
   siteDays: Days | null;
 };
@@ -132,6 +139,31 @@ function rowsPer(data: MarketingData, days: MarketingData["adDays"], key: "id" |
   }).sort(bySpend);
 }
 
+/** Meta leaves a campaign "on" when all of its ads are off. */
+function stateOf({ on, from, to }: Campaign, ads: CampaignAd[], now: Date): CampaignState {
+  if (to !== null && Date.parse(to) <= now.getTime()) return "ended";
+  if (!on || !ads.some((ad) => ad.content?.on)) return "paused";
+  return Date.parse(from) > now.getTime() ? "planned" : "running";
+}
+
+const isCurrent = ({ state }: CampaignCard) => state === "running" || state === "planned";
+
+function cardsOf(data: MarketingData, rows: Row[], now: Date): CampaignCard[] {
+  const details = new Map(data.campaigns.map((campaign) => [campaign.id, campaign]));
+  const contents = new Map(data.ads.map((ad) => [ad.id, ad]));
+  const ads = rowsPer(data, data.adDays, "id");
+  return rows
+    .flatMap((row) => {
+      const campaign = details.get(row.id);
+      if (!campaign) return [];
+      const own = ads
+        .filter(({ id }) => contents.get(id)?.campaignId === row.id)
+        .map(({ id, name, figures }) => ({ id, name, figures, content: contents.get(id)?.content ?? null }));
+      return [{ row, details: campaign, state: stateOf(campaign, own, now), ads: own }];
+    })
+    .sort((a, b) => Number(isCurrent(b)) - Number(isCurrent(a)) || b.details.from.localeCompare(a.details.from));
+}
+
 function timelineOf(rows: MarketingData["adDays"], days: Days): MarketingReport["timeline"] {
   const unit = lengthOf(days) > LONG_PERIOD_DAYS ? "week" : "day";
   const step = unit === "week" ? 7 : 1;
@@ -145,7 +177,7 @@ function timelineOf(rows: MarketingData["adDays"], days: Days): MarketingReport[
   return { unit, points };
 }
 
-export function marketingReport(data: MarketingData, filters: MarketingFilters): MarketingReport {
+export function marketingReport(data: MarketingData, filters: MarketingFilters, now = new Date()): MarketingReport {
   const { days, market, campaignId } = filters;
   const before = previousDays(days);
   const marketOf = new Map(data.ads.map((ad) => [ad.id, ad]));
@@ -161,6 +193,7 @@ export function marketingReport(data: MarketingData, filters: MarketingFilters):
   const side = (of: MarketFilter): Side => ({ ads: addAds(adsOf(days, of)), site: siteOf(days, of) });
   const shown = site && { from: site.from > days.from ? site.from : days.from, to: site.to < days.to ? site.to : days.to };
   const adDays = adsOf(days, market);
+  const campaigns = rowsPer(data, data.adDays, "campaignId").filter((c) => market === "all" || c.market === market);
 
   return {
     days,
@@ -172,7 +205,8 @@ export function marketingReport(data: MarketingData, filters: MarketingFilters):
     timeline: timelineOf(adDays, days),
     ads: rowsPer(data, adDays, "id"),
     markets: { IL: side("IL"), US: side("US") },
-    campaigns: rowsPer(data, data.adDays, "campaignId").filter((c) => market === "all" || c.market === market),
+    campaigns,
+    cards: cardsOf(data, campaigns.filter((c) => campaignId === null || c.id === campaignId), now),
     siteDays: shown && shown.from <= shown.to ? shown : null,
   };
 }

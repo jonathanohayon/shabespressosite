@@ -396,4 +396,12 @@ export const MIGRATIONS: readonly { id: string; sql: string }[] = [
       );
     `,
   },
+  {
+    // What each campaign is, and its pictures: Meta's own addresses stop working after a few days.
+    id: "026-marketing-campaigns",
+    sql: `
+      CREATE TABLE marketing_campaigns (id text PRIMARY KEY, details jsonb NOT NULL);
+      CREATE TABLE marketing_pictures (id text PRIMARY KEY, type text NOT NULL, data bytea NOT NULL);
+    `,
+  },
 ];

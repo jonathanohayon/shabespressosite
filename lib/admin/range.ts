@@ -2,7 +2,7 @@ import { addDays, isShopDate, shopDate, type ShopDate } from "@/lib/catalog/date
 import type { StatsRange } from "./types";
 
 const DAYS = { today: 1, "7d": 7, "30d": 30, "90d": 90 } as const;
-const MAX_DAYS = 366;
+export const MAX_DAYS = 366;
 
 export type Days = { from: ShopDate; to: ShopDate };
 

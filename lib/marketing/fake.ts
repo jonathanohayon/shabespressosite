@@ -1,7 +1,7 @@
 /** Made-up ads and visits, for tests and local screens. Never reached in production. */
 
 import { addDays, shopDate } from "@/lib/catalog/dates";
-import type { Ad, AdDay, MarketingData, VisitDay } from "./types";
+import { EMPTY_CONTENT, type Ad, type AdContent, type AdDay, type Campaign, type MarketingData, type Picture, type VisitDay } from "./types";
 
 const DAYS = 90;
 
@@ -38,6 +38,34 @@ function adDay(ad: Sample, back: number, day: string): AdDay {
   };
 }
 
+/** A grey square. */
+export const fakePicture = (id: string): Picture | null =>
+  id.startsWith("sample-")
+    ? { id, type: "image/png", data: Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGM4AwAAzgDN1GaQsAAAAABJRU5ErkJggg==", "base64")) }
+    : null;
+
+const contentOf = (ad: Sample): AdContent => ({
+  ...EMPTY_CONTENT,
+  kind: ad.video ? "video" : ad.end === 35 ? "carousel" : "image",
+  on: ad.end < 10,
+  title: ad.name,
+  text: "Exemple de texte d’une pub.\nIl peut tenir sur plusieurs lignes.",
+  button: ad.messaging ? "WHATSAPP_MESSAGE" : "SHOP_NOW",
+  site: "https://example.test/",
+  picture: ad.id.endsWith("3") ? null : `sample-${ad.id}`,
+  cards: !ad.video && ad.end === 35 ? [1, 2, 3].map((n) => ({ title: `Image ${n}`, picture: `sample-${n}` })) : [],
+  post: `1000_${ad.id}`,
+});
+
+function campaignOf(ad: Sample, today: string): Campaign {
+  const at = (back: number) => `${addDays(today, -back)}T08:00:00.000Z`;
+  return {
+    id: ad.campaignId, name: ad.campaign, account: "100000000000000", goal: ad.costPerSale ? "OUTCOME_SALES" : "LINK_CLICKS", on: true,
+    from: at(ad.start), to: ad.end ? at(ad.end) : null, dailyBudget: ad.costPerSale ? ad.spend : null, totalBudget: ad.costPerSale ? null : ad.spend * 10,
+    places: [{ IL: "Israël", US: "États-Unis", other: "Canada" }[ad.market]], ages: { min: 18, max: 65 },
+  };
+}
+
 export function fakeMarketing(now: Date): MarketingData {
   const today = shopDate(now);
   const from = addDays(today, 1 - DAYS);
@@ -59,9 +87,14 @@ export function fakeMarketing(now: Date): MarketingData {
   }
   const state = { from, to: today, readAt: now.toISOString(), via: "live" as const, failedAt: null };
   return {
-    ads: SAMPLES.map(({ id, name, campaignId, campaign, market, reach, messaging }) => ({ id, name, campaignId, campaign, market, reach, messaging })),
+    ads: SAMPLES.map((ad) => {
+      const { id, name, campaignId, campaign, market, reach, messaging } = ad;
+      return { id, name, campaignId, campaign, market, reach, messaging, content: contentOf(ad) };
+    }),
     adDays,
     visits,
+    campaigns: [...new Map(SAMPLES.map((ad) => [ad.campaignId, campaignOf(ad, today)])).values()],
+    pictures: [...SAMPLES.map((ad) => `sample-${ad.id}`), "sample-1", "sample-2", "sample-3"],
     sources: { ads: state, site: state },
   };
 }

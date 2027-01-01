@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { addMonths, lastDay, pick, weeksOf } from "@/components/admin/calendar";
+import { formatPeriod } from "@/components/admin/format";
 import { marketingAdvice } from "@/components/admin/marketing/advice";
 import { createFakeAdminService } from "@/lib/admin/fake";
+import { fetchPicture, readCampaigns, toCampaign, toContent } from "@/lib/marketing/campaigns";
 import { fakeMarketing } from "@/lib/marketing/fake";
 import { marketsOf, metaConfig, readMeta, toAdDay } from "@/lib/marketing/meta";
 import { parseMarketingFile } from "@/lib/marketing/parse";
 import { piecesToRead } from "@/lib/marketing/refresh";
 import { costPerSale, knownDays, lastDays, marketingReport, type MarketingFilters } from "@/lib/marketing/report";
-import { AD_FIGURES, type Ad, type AdDay, type MarketingData, type MarketingFile, type VisitDay } from "@/lib/marketing/types";
+import { AD_FIGURES, EMPTY_CONTENT, type Ad, type AdContent, type AdDay, type Campaign, type MarketingData, type MarketingFile, type VisitDay } from "@/lib/marketing/types";
 import { readWix, startOfDay, toVisits, wixConfig } from "@/lib/marketing/wix";
 
 /* Made-up figures: this repository is public, the shop's own never come here. */
@@ -19,6 +22,12 @@ const adDay = (n: number, day: string, more: Partial<AdDay> = {}): AdDay => ({
 });
 const visit = (day: string, market: VisitDay["market"], adId: string | null, [visits, products, carts, checkouts, orders]: number[]): VisitDay =>
   ({ day, market, adId, visits, products, carts, checkouts, orders });
+
+const content = (more: Partial<AdContent> = {}): AdContent => ({ ...EMPTY_CONTENT, on: true, text: "Text", ...more });
+const campaign = (n: number, more: Partial<Campaign> = {}): Campaign => ({
+  id: ad(n).campaignId, name: ad(n).campaign, account: "70000000000001", goal: "OUTCOME_SALES", on: true,
+  from: "2026-03-01T08:00:00.000Z", to: null, dailyBudget: 30, totalBudget: null, places: ["Israël"], ages: { min: 18, max: 65 }, ...more,
+});
 
 const state = { readAt: "2026-03-11T08:00:00.000Z", via: "file" as const, failedAt: null };
 const data: MarketingData = {
@@ -36,6 +45,8 @@ const data: MarketingData = {
     visit("2026-03-09", "IL", ad(1).id, [300, 100, 30, 20, 10]),
     visit("2026-03-09", "US", ad(3).id, [600, 600, 2, 0, 0]),
   ],
+  campaigns: [],
+  pictures: [],
   sources: { ads: { from: "2026-03-01", to: "2026-03-10", ...state }, site: { from: "2026-03-09", to: "2026-03-10", ...state } },
 };
 const filters = (more: Partial<MarketingFilters> = {}): MarketingFilters => ({
@@ -96,6 +107,57 @@ describe("report", () => {
   });
 });
 
+describe("campaign cards", () => {
+  const now = new Date("2026-03-10T12:00:00Z");
+  const cards = (campaigns: Campaign[], contents: (AdContent | undefined)[], more?: Partial<MarketingFilters>) =>
+    marketingReport({ ...data, campaigns, ads: data.ads.map((a, i) => ({ ...a, content: contents[i] })) }, filters(more), now).cards;
+
+  it("puts the running ones first, and says which are over", () => {
+    const list = cards([campaign(1, { to: "2026-03-10T10:00:00.000Z" }), campaign(2)], [content(), content()]);
+    expect(list.map(({ row, state: is }) => [row.id, is])).toEqual([[ad(2).campaignId, "running"], [ad(1).campaignId, "ended"]]);
+    expect(list[1].ads).toMatchObject([{ id: ad(1).id, content: { text: "Text" }, figures: { spend: 310 } }]);
+  });
+
+  it("calls a campaign paused when all of its ads are off, as Meta does not", () => {
+    expect(cards([campaign(1)], [content({ on: false })])[0].state).toBe("paused");
+    expect(cards([campaign(1, { on: false })], [content()])[0].state).toBe("paused");
+    expect(cards([campaign(1, { from: "2026-03-12T08:00:00.000Z" })], [content()])[0].state).toBe("planned");
+  });
+
+  it("follows the filters", () => {
+    const both = [campaign(1), campaign(2)];
+    expect(cards(both, [], { market: "US" }).map((c) => c.row.id)).toEqual([ad(2).campaignId]);
+    expect(cards(both, [], { campaignId: ad(1).campaignId }).map((c) => c.row.id)).toEqual([ad(1).campaignId]);
+  });
+});
+
+describe("calendar", () => {
+  it("lays a month out from Sunday to Saturday", () => {
+    const weeks = weeksOf("2026-02");
+    expect(weeks).toHaveLength(4);
+    expect([weeks[0][0], weeks[3][6]]).toEqual(["2026-02-01", "2026-02-28"]);
+    expect(weeksOf("2026-08")).toHaveLength(6);
+    expect(weeksOf("2026-08")[0]).toEqual([null, null, null, null, null, null, "2026-08-01"]);
+  });
+
+  it("changes month over a year's end, and knows leap years", () => {
+    expect([addMonths("2026-12", 1), addMonths("2026-01", -1), lastDay("2028-02")]).toEqual(["2027-01", "2025-12", "2028-02-29"]);
+  });
+
+  it("takes the first day, then the last, then starts again", () => {
+    const first = pick({ from: "2026-03-01", to: "2026-03-31" }, "2026-03-10");
+    expect(first).toEqual({ from: "2026-03-10", to: null });
+    expect(pick(first, "2026-03-12")).toEqual({ from: "2026-03-10", to: "2026-03-12" });
+    expect(pick(first, "2026-03-10")).toEqual({ from: "2026-03-10", to: "2026-03-10" });
+    expect(pick(first, "2026-03-08")).toEqual({ from: "2026-03-08", to: null });
+  });
+
+  it("writes a period with the year once", () => {
+    expect(formatPeriod("2026-03-01", "2026-03-09")).toBe("1 mars – 9 mars 2026");
+    expect(formatPeriod("2025-12-30", "2026-01-02")).toBe("30 déc. 2025 – 2 janv. 2026");
+  });
+});
+
 describe("advice", () => {
   const advise = (more?: Partial<MarketingFilters>, from = data) => marketingAdvice(marketingReport(from, filters(more)));
   const find = (id: string, more?: Partial<MarketingFilters>) => advise(more).find((a) => a.id === id);
@@ -128,12 +190,40 @@ describe("advice", () => {
 
 describe("file of figures", () => {
   const file = (): MarketingFile => ({
-    version: 1, readAt: state.readAt, ads: data.ads, adDays: data.adDays, visits: data.visits,
+    version: 1, readAt: state.readAt, ads: data.ads, adDays: data.adDays, visits: data.visits, campaigns: [], pictures: [],
     spans: { ads: { from: "2026-03-01", to: "2026-03-10" }, site: { from: "2026-03-09", to: "2026-03-10" } },
   });
 
   it("is read back as it was", () => {
     expect(parseMarketingFile(JSON.parse(JSON.stringify(file())))).toEqual(file());
+  });
+
+  const picture = { id: "still-1", type: "image/webp", data: Buffer.from("picture").toString("base64") };
+  const full = { ...file(), ads: [ad(1, { content: content({ kind: "carousel", cards: [{ title: "Card", picture: "still-1" }], post: "1_2", site: "https://example.test/" }) }), ad(2), ad(3)], campaigns: [campaign(1)] };
+
+  it("is read without campaigns, as the first files were, and with them", () => {
+    const first: Record<string, unknown> = { ...file() };
+    delete first.campaigns;
+    delete first.pictures;
+    expect(parseMarketingFile(first)).toEqual(file());
+    const read = parseMarketingFile(JSON.parse(JSON.stringify({ ...full, pictures: [picture] })));
+    expect(read).toMatchObject({ ads: full.ads, campaigns: full.campaigns });
+    expect(Buffer.from(read!.pictures[0].data).toString()).toBe("picture");
+  });
+
+  const withContent = (more: Record<string, unknown>) => ({ ...full, ads: [{ ...ad(1), content: { ...content(), ...more } }, ad(2), ad(3)] });
+  it.each<[string, unknown]>([
+    ["a link that runs code", withContent({ site: "javascript:alert(1)" })],
+    ["a post that is an address", withContent({ post: "https://elsewhere.test" })],
+    ["a false Instagram address", withContent({ instagram: "https://www.instagram.com.elsewhere.test/" })],
+    ["a picture id that is a path", withContent({ picture: "../1" })],
+    ["a picture that is a page", { ...full, pictures: [{ ...picture, type: "text/html" }] }],
+    ["an empty picture", { ...full, pictures: [{ ...picture, data: "" }] }],
+    ["a campaign without its start", { ...full, campaigns: [{ ...campaign(1), from: "soon" }] }],
+    ["a campaign given twice", { ...full, campaigns: [campaign(1), campaign(1)] }],
+  ])("is refused with %s", (_, value) => {
+    expect(parseMarketingFile(full)).not.toBeNull();
+    expect(parseMarketingFile(value)).toBeNull();
   });
 
   it("keeps nothing it does not know, such as a customer", () => {
@@ -215,6 +305,64 @@ describe("Meta", () => {
     const error = await readMeta(metaConfig()!, { from: "2026-03-09", to: "2026-03-10" }).catch((e) => e);
     expect(error.code).toBe("META_190");
     expect(String(error)).not.toContain("secret-token");
+  });
+
+  it("reads what a campaign is, with the budgets and places of its ad sets", () => {
+    const targeting = (more: object) => ({ age_min: 25, age_max: 65, geo_locations: more });
+    expect(toCampaign({
+      id: "2", name: "Campaign", objective: "OUTCOME_SALES", status: "ACTIVE", created_time: "2026-03-01T10:00:00+0200", start_time: "2026-03-02T10:00:00+0200",
+      adsets: { data: [
+        { status: "ACTIVE", daily_budget: "4000", targeting: targeting({ countries: ["IL"], cities: [{ name: "Haifa" }] }) },
+        { status: "ACTIVE", daily_budget: "2000", targeting: { ...targeting({ custom_locations: [{ address_string: "1 Some St, Springfield, NY, United States" }] }), age_min: 18 } },
+        { status: "PAUSED", daily_budget: "9900", targeting: targeting({ countries: ["IL"] }) },
+      ] },
+    }, "123")).toEqual({
+      id: "2", name: "Campaign", account: "123", goal: "OUTCOME_SALES", on: true, from: "2026-03-02T08:00:00.000Z", to: null,
+      dailyBudget: 60, totalBudget: null, places: ["Israël", "Haifa", "Springfield, NY"], ages: { min: 18, max: 65 },
+    });
+  });
+
+  it("finds the words of an ad wherever Meta put them", () => {
+    expect(toContent({ id: "3", video_id: "4", thumbnail_url: "https://x.fbcdn.net/a.jpg", object_story_spec: { video_data: { message: "Text", title: "Title", call_to_action: { value: { link: "https://example.test/" } } } } }, true))
+      .toMatchObject({ kind: "video", on: true, text: "Text", title: "Title", site: "https://example.test/", picture: "still-3" });
+    expect(toContent({ id: "3", object_story_spec: { link_data: { message: "Text", child_attachments: [{ name: "One", image_hash: "h1" }, { name: "Two" }] } } }, false))
+      .toMatchObject({ kind: "carousel", on: false, cards: [{ title: "One", picture: "h1" }, { title: "Two", picture: null }] });
+    expect(toContent({ id: "3", asset_feed_spec: { bodies: [{ text: "Text" }], titles: [{ text: "Title" }], call_to_action_types: ["SHOP_NOW"] } }, true))
+      .toMatchObject({ kind: "image", text: "Text", title: "Title", button: "SHOP_NOW" });
+  });
+
+  it("asks for the pictures of the ads, at their own size", async () => {
+    const lists: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      const { pathname, searchParams } = new URL(url);
+      const list = pathname.split("/").at(-1)!;
+      lists.push(list);
+      if (list === "ads") return answer({ data: [{ id: "1", status: "ACTIVE", creative: { id: "3" } }, { id: "9", creative: { id: "unknown" } }] });
+      if (list === "adcreatives") {
+        expect(searchParams.get("thumbnail_width")).toBe("480");
+        return answer({ data: [{ id: "3", thumbnail_url: "https://x.fbcdn.net/still.jpg", object_story_spec: { link_data: { child_attachments: [{ image_hash: "h1" }, { image_hash: "h1" }] } } }] });
+      }
+      if (list === "adimages") {
+        expect(searchParams.get("hashes")).toBe('["h1"]');
+        return answer({ data: [{ hash: "h1", url: "https://x.fbcdn.net/h1.jpg" }] });
+      }
+      return answer({ data: [] });
+    });
+    const { contents, pictures } = await readCampaigns(metaConfig()!);
+    expect([...contents.keys()]).toEqual(["1"]);
+    expect([...pictures]).toEqual([["still-3", "https://x.fbcdn.net/still.jpg"], ["h1", "https://x.fbcdn.net/h1.jpg"]]);
+    expect(lists.sort()).toEqual(["adcreatives", "adimages", "ads", "campaigns"]);
+  });
+
+  it("fetches pictures from Meta only, and nothing that is not one", async () => {
+    const fetched = vi.fn(async () => new Response("bytes", { headers: { "content-type": "image/jpeg" } }));
+    vi.stubGlobal("fetch", fetched);
+    expect(await fetchPicture("a", "https://scontent.x.fbcdn.net/a.jpg")).toMatchObject({ id: "a", type: "image/jpeg" });
+    expect(await fetchPicture("a", "https://fbcdn.net.elsewhere.test/a.jpg")).toBeNull();
+    expect(await fetchPicture("a", "http://scontent.x.fbcdn.net/a.jpg")).toBeNull();
+    expect(fetched).toHaveBeenCalledOnce();
+    vi.stubGlobal("fetch", async () => new Response("<html>", { headers: { "content-type": "text/html" } }));
+    expect(await fetchPicture("a", "https://scontent.x.fbcdn.net/a.jpg")).toBeNull();
   });
 
   it("gives a campaign the country that takes two thirds of its cost", () => {
