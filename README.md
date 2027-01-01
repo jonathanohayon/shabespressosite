@@ -26,8 +26,9 @@ Hyp's payment page inside the cart.
 
 - Marketing figures (`/admin/marketing`): ads from Meta and visits from the Wix shop, stored
   by day (`lib/marketing`). With their keys they are read again every hour; without them the
-  owner loads a JSON file on the page (`MarketingFile` in `lib/marketing/types.ts`). This
-  repository is public: never commit such a file, nor a picture of that page.
+  owner loads a JSON file on the page (`MarketingFile` in `lib/marketing/types.ts`). The site
+  starts with the figures of `data/marketing.enc`, encrypted (`lib/marketing/shipped.ts`). This
+  repository is public: never commit a file of figures in clear, nor a picture of that page.
 
 ## Run it locally
 
@@ -69,6 +70,7 @@ NEXT_PUBLIC_BASE_URL=http://localhost:3000 npx next build
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_KEY` | Admin sign-in | Sign-in is closed, the shop works |
 | `META_ADS_TOKEN`, `META_AD_ACCOUNT_ID` | Ads on the marketing page. A Meta system user's token with `ads_read` only | The figures loaded by hand stay |
 | `WIX_API_KEY`, `WIX_SITE_ID` | Visits on the marketing page, while the shop is on Wix. The key needs to read Site Analytics only | The figures loaded by hand stay |
+| `MARKETING_FILE_KEY` | Opening `data/marketing.enc`, the figures that the marketing page starts with | The page starts empty |
 | `HYP_API_URL`, `YESHINVOICE_API_URL`, `YESHINVOICE_DOCUMENT_API_URL` | Pointing tests at a mock | The real services are used |
 
 `HYP_PASSP` is the terminal's API password, not the password of the Hyp website.

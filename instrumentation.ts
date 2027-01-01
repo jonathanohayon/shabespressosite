@@ -3,6 +3,8 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.DATABASE_URL) {
     const { databaseIsUp } = await import("./lib/db");
     await databaseIsUp(); // applies the migrations
+    const { loadShippedFigures } = await import("./lib/marketing/shipped");
+    await loadShippedFigures();
     const { startHourlyJobs } = await import("./lib/orders/hourly");
     startHourlyJobs();
     refreshPagesOnceListening();
